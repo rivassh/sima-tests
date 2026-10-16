@@ -1,0 +1,61 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use App\Modules\HR\Http\Controllers\API\UserController;
+use App\Modules\HR\Http\Controllers\API\DepartmentController;
+use App\Modules\HR\Http\Controllers\API\DocumentController;
+use App\Modules\HR\Http\Controllers\API\OrgChartController;
+
+/*
+|--------------------------------------------------------------------------
+| HR API Routes
+|--------------------------------------------------------------------------
+|
+| Here is where you can register HR API routes for the application.
+| These routes are loaded by the ServiceProvider within a group
+| which contains the "api" middleware group and HR prefix.
+|
+*/
+
+Route::middleware(['auth:sanctum', 'api'])->prefix('hr')->group(function () {
+    // User/Employee routes
+    Route::apiResource('users', UserController::class)
+        ->except(['create', 'edit'])
+        ->scoped([
+            'user' => 'id',
+        ]);
+    
+    Route::get('users/{user}/subordinates', [UserController::class, 'subordinates']);
+    Route::get('users/{user}/reporting-line', [UserController::class, 'reportingLine']);
+    Route::get('users/{user}/documents', [UserController::class, 'documents']);
+    
+    // Department routes
+    Route::apiResource('departments', DepartmentController::class)
+        ->except(['create', 'edit'])
+        ->scoped([
+            'department' => 'id',
+        ]);
+    
+    Route::get('departments/tree', [DepartmentController::class, 'tree']);
+    Route::get('departments/{department}/employees', [DepartmentController::class, 'employees']);
+    Route::get('departments/{department}/budget-history', [DepartmentController::class, 'budgetHistory']);
+    
+    // Document routes
+    Route::apiResource('documents', DocumentController::class)
+        ->except(['create', 'edit'])
+        ->scoped([
+            'document' => 'id',
+        ]);
+    
+    Route::get('documents/download/{document}', [DocumentController::class, 'download']);
+    Route::get('documents/preview/{document}', [DocumentController::class, 'preview']);
+    
+    // Organizational chart routes
+    Route::get('org-chart', [OrgChartController::class, 'generate']);
+    Route::get('org-chart/user/{user}', [OrgChartController::class, 'userChart']);
+    Route::get('org-chart/department/{department}', [OrgChartController::class, 'departmentChart']);
+    
+    // Statistics and reports
+    Route::get('stats/overview', [UserController::class, 'statsOverview']);
+    Route::get('stats/departments', [DepartmentController::class, 'statsByDepartment']);
+});

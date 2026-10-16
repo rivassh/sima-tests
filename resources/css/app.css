@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Custom base styles */
+:root {
+  --color-primary: #c0392b;
+  --color-secondary: #2c3e50;
+  --color-success: #27ae60;
+  --color-warning: #f39c12;
+  --color-error: #e74c3c;
+  --color-neutral: #6c757d;
+}
+
+[dir="rtl"] {
+  font-family: 'Vazirmatn', 'Segoe UI', sans-serif;
+}
+
+body {
+  @apply text-gray-900 bg-gray-50;
+}

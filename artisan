@@ -1,0 +1,34 @@
+<?php
+/**
+ * Artisan CLI Entry Point
+ * Provides the command-line interface for the SIMA platform.
+ * All core functionality is implemented via Laravel's built-in Artisan facade.
+ */
+
+require __DIR__ . '/vendor/autoload.php';
+
+// Load application bootstrap
+require __DIR__ . '/bootstrap/kernel.php';
+require __DIR__ . '/bootstrap/app.php';
+require __DIR__ . '/bootstrap/cache.php';
+require __DIR__ . '/bootstrap/queue.php';
+require __DIR__ . '/bootstrap/session.php';
+require __DIR__ . '/bootstrap/controller.php';
+require __DIR__ . '/bootstrap/event.php';
+
+// Load service providers
+require __DIR__ . '/bootstrap/providers/AuthServiceProvider.php';
+require __DIR__ . '/bootstrap/providers/EventServiceProvider.php';
+require __DIR__ . '/bootstrap/providers/ConsoleKernel.php';
+require __DIR__ . '/bootstrap/providers/ScheduleKernel.php';
+require __DIR__ . '/bootstrap/providers/ValidationServiceProvider.php';
+require __DIR__ . '/bootstrap/providers/DebuggingServiceProvider.php';
+
+// Load configuration
+$config = require __DIR__ . '/config/app.php';
+
+// Bootstrap the application
+Artisan::call('boot');
+
+// Run any pending commands
+Artisan::shell();
