@@ -32,11 +32,13 @@ class GenerativeUISchemaController extends Controller
             'children' => $widgets,
         ]);
 
-        return response()->json([
+        $data = [
             'schema' => $schema,
             'version' => UiSchemaFactory::SCHEMA_VERSION,
             'timestamp' => now()->toISOString(),
-        ]);
+        ];
+
+        return new JsonResponse($data, 200);
     }
 
     protected function createMetricCard(string $title, string $metricKey): array

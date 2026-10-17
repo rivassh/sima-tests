@@ -43,9 +43,9 @@ class WorkflowAdapterTest extends TestCase
         $this->assertTrue(method_exists($adapter, 'reconcile'));
     }
 
-    public function testProcessMakerV4AdapterAcceptsWorkspaceParameter()
+    public function testProcessMakerV4AdapterAcceptsDefaultPort()
     {
-        $adapter = new ProcessMakerV4Adapter('http://localhost:8000', 'test-token', 'default');
+        $adapter = new ProcessMakerV4Adapter('http://localhost:8000', 'test-token');
         $this->assertInstanceOf(WorkflowAdapterInterface::class, $adapter);
     }
 
@@ -53,6 +53,6 @@ class WorkflowAdapterTest extends TestCase
     {
         $adapter = new SyncAdapter('http://localhost:8000', 'test-api-key');
         $adapter->initialize(['base_url' => 'http://new-url:8080', 'api_key' => 'new-key']);
-        $this->assertInstanceOf(SyncAdapter::class, $adapter);
+        $this->assertInstanceOf(SaniranSyncAdapter::class, $adapter);
     }
 }

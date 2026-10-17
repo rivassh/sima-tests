@@ -20,7 +20,7 @@ interface SaniranSyncAdapter
     /**
      * Initialize the Saniran sync connection.
      *
-     * @param string $connectionConfig Connection configuration
+     * @param array<string, mixed> $connectionConfig Connection configuration
      */
     public function initialize(array $connectionConfig): void;
 

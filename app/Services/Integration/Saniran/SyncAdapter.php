@@ -5,7 +5,7 @@ namespace App\Services\Integration\Saniran;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
-class SaniranSyncAdapter implements SaniranSyncAdapter
+class SyncAdapter implements SaniranSyncAdapter
 {
     protected string $baseUrl;
     protected string $apiKey;
