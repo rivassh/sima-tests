@@ -1,0 +1,10 @@
+version: '3.9'
+
+services:
+    sima-app:
+        build:
+            context: ./
+            dockerfile: Dockerfile.dev
+        depends_on:
+            - sima-db
+            - sima-redis
