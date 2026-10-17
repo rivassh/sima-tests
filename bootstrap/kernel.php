@@ -13,7 +13,7 @@ try {
     $input = new ArgvInput();
     $output = new ConsoleOutput();
 
-    $application = new Application();
+    $application = new Application(env('APP_ENV', 'production'));
     
     // Register Laravel core commands
     $application->add(new \Illuminate\Console\Commands\InstallCommand());
