@@ -1,0 +1,22 @@
+services:
+    sima-app:
+        image: sima-app:latest
+        build:
+            context: ./
+            dockerfile: Dockerfile
+        volumes:
+            - './log:/var/www/websites/sima/storage/logs'
+            - './.env:/var/www/websites/sima/.env'
+        restart: always
+        networks:
+            - sail
+        mem_limit: 1g
+        cpus: 0.5
+        environment:
+            - APP_NAME=SIMA
+            - APP_ENV=production
+            - APP_DEBUG=false
+            - APP_URL=http://sima.adlr.ir
+networks:
+    sail:
+        external: true

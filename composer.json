@@ -18,6 +18,11 @@
         "phpunit/phpunit": "^12.5.12",
         "spatie/laravel-permission": "^7.0"
     },
+    "config": {
+        "platform": {
+            "php": "8.3.35"
+        }
+    },
     "autoload": {
         "psr-4": {
             "App\\": "app/"
@@ -25,11 +30,7 @@
         "classmap": [
             "app/Http",
             "app/Models",
-            "app/Observers",
             "app/Providers"
-        ],
-        "files": [
-            "app/Router.php"
         ]
     },
     "autoload-dev": {
