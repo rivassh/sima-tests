@@ -6,7 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class CandidateAssessment extends Model
 {
+    public $incrementing = false;
+
+    protected $keyType = 'string';
+
     protected $fillable = [
+        'id',
         'candidate_id',
         'job_title',
         'technical_score',

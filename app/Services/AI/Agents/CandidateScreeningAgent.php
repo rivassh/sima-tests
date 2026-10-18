@@ -6,6 +6,7 @@ use App\Models\Candidate;
 use App\Models\CandidateAssessment;
 use App\Services\AI\Adapters\MimoAdapterClient;
 use App\Services\Talent\CandidateSourceFactory;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -438,17 +439,18 @@ class CandidateScreeningAgent
      * @param string $source Source identifier
      * @param array $enrichedData Enriched candidate data
      *
-     * @return int Candidate ID
+     * @return string Candidate UUID
      */
-    protected function persistCandidate(array $parsedProfile, string $source, array $enrichedData): int
+    protected function persistCandidate(array $parsedProfile, string $source, array $enrichedData): string
     {
         // Merge parsed and enriched data for raw_profile storage
         $rawProfile = array_merge($parsedProfile, $enrichedData);
 
         $candidate = Candidate::create([
+            'id' => Str::uuid()->toString(),
             'external_id' => $parsedProfile['external_id'] ?? '',
             'source' => $source,
-            'name' => $parsedProfile['full_name'] ?? '',
+            'full_name' => $parsedProfile['full_name'] ?? '',
             'skills' => $parsedProfile['skills'] ?? [],
             'raw_profile' => $rawProfile,
         ]);
@@ -459,13 +461,13 @@ class CandidateScreeningAgent
     /**
      * Persist assessment to database.
      *
-     * @param int $candidateId Candidate database ID
+     * @param string $candidateId Candidate database ID
      * @param array $assessmentData Assessment data from LLM
      * @param string $jobTitle Job title for assessment context
      *
-     * @return int Assessment ID
+     * @return string Assessment UUID
      */
-    protected function persistAssessment(int $candidateId, array $assessmentData, string $jobTitle): int
+    protected function persistAssessment(string $candidateId, array $assessmentData, string $jobTitle): string
     {
         // Calculate overall score if not provided (fallback)
         $technicalScore = $assessmentData['technical_score'] ?? 0;
@@ -473,6 +475,7 @@ class CandidateScreeningAgent
         $overallScore = $assessmentData['overall_score'] ?? ($technicalScore + $culturalScore) / 2;
 
         $assessment = CandidateAssessment::create([
+            'id' => Str::uuid()->toString(),
             'candidate_id' => $candidateId,
             'job_title' => $jobTitle,
             'technical_score' => $technicalScore,

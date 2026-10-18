@@ -128,7 +128,11 @@ class TalentAcquisitionController extends Controller
             $agent = app(CandidateScreeningAgent::class);
 
             // Generate executive shortlist
-            $shortlist = $agent->generateShortlist($candidates, $assessments, $jobRequirements, $limit);
+            $shortlist = $agent->generateShortlist([
+                'candidate_ids' => $candidateIds,
+                'job_requirements' => $jobRequirements,
+                'limit' => $limit,
+            ]);
 
             return response()->json([
                 'success' => true,

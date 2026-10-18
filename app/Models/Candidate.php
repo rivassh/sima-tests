@@ -10,7 +10,12 @@ class Candidate extends Model
 {
     use HasFactory, Notifiable;
 
+    public $incrementing = false;
+
+    protected $keyType = 'string';
+
     protected $fillable = [
+        'id',
         'external_id',
         'source',
         'full_name',

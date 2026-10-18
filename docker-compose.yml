@@ -38,6 +38,8 @@ services:
         depends_on:
             - sima-db
             - sima-redis
+        networks:
+            - sail
         environment:
             - APP_NAME=SIMA
             - APP_ENV=testing
@@ -58,6 +60,7 @@ services:
         restart: unless-stopped
         volumes:
             - 'sima-db-data:/var/lib/postgresql/data'
+            - ./postgres-initdb:/docker-entrypoint-initdb.d
         environment:
             - POSTGRES_DB=sima
             - POSTGRES_USER=sima

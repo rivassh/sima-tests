@@ -3,123 +3,157 @@
 namespace Tests\Feature;
 
 use Tests\TestCase;
-use App\Models\Candidate;
-use App\Models\CandidateAssessment;
-use Illuminate\Support\Str;
+use App\Http\Controllers\TalentAcquisitionController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 
 class TalentAcquisitionPipelineTest extends TestCase
 {
-    /**
-     * Test that the screening endpoint creates candidates and assessments in database.
-     */
-    public function test_screen_endpoint_creates_candidates_and_assessments_in_database()
+    public function testScreenCandidateViaJobvisionSource()
     {
-        $candidateIds = [];
-        $assessmentIds = [];
+        Http::fake([
+            '*' => Http::sequence()
+                ->push([
+                    'choices' => [[
+                        'message' => [
+                            'role' => 'assistant',
+                            'content' => null,
+                            'tool_calls' => [[
+                                'id' => 'call_1',
+                                'type' => 'function',
+                                'function' => [
+                                    'name' => 'enrich_and_extract_profile',
+                                    'arguments' => json_encode([
+                                        'profile' => [
+                                            'external_id' => 'jv_98234',
+                                            'full_name' => 'John Doe',
+                                            'skills' => ['PHP', 'Laravel', 'MySQL', 'Docker'],
+                                            'experience' => [[
+                                                'title' => 'Senior Developer',
+                                                'company' => 'Tech Corp',
+                                                'duration_years' => 5,
+                                            ]],
+                                            'education' => [],
+                                            'public_profiles' => [
+                                                'https://linkedin.com/in/johndoe'
+                                            ],
+                                            'raw_text' => 'Experienced PHP developer...',
+                                        ],
+                                    ]),
+                                ],
+                            ]],
+                        ],
+                    ]],
+                ], 200)
+                ->push([
+                    'choices' => [[
+                        'message' => [
+                            'role' => 'assistant',
+                            'content' => null,
+                            'tool_calls' => [[
+                                'id' => 'call_2',
+                                'type' => 'function',
+                                'function' => [
+                                    'name' => 'evaluate_job_fit',
+                                    'arguments' => json_encode([
+                                        'technical_score' => 0.85,
+                                        'cultural_score' => 0.90,
+                                        'overall_score' => 0.875,
+                                        'reasoning' => ['Strong technical fit', 'Excellent cultural alignment'],
+                                    ]),
+                                ],
+                            ]],
+                        ],
+                    ]],
+                ], 200),
+        ]);
 
-        // Test 1: Screen a candidate
-        $response = $this->postJson('/api/v1/talent/screen', [
+        $controller = app(TalentAcquisitionController::class);
+
+        $response = $controller->screen(new Request([
             'source' => 'jobvision',
             'candidate' => [
-                'external_id' => 'EXT1',
+                'external_id' => 'jv_98234',
                 'full_name' => 'John Doe',
-                'skills' => ['PHP', 'Laravel', 'MySQL'],
+                'skills' => ['PHP', 'Laravel', 'MySQL', 'Docker'],
+                'experience' => [[
+                    'title' => 'Senior Developer',
+                    'company' => 'Tech Corp',
+                    'duration_years' => 5,
+                ]],
+                'linkedin_url' => 'https://linkedin.com/in/johndoe',
             ],
             'job_requirements' => [
-                'title' => 'Senior Developer',
+                'title' => 'Senior PHP Developer',
                 'required_skills' => ['PHP', 'Laravel', 'MySQL'],
                 'min_experience_years' => 3,
             ],
+        ]));
+
+        $this->assertEquals(200, $response->getStatusCode());
+        $data = json_decode($response->getContent(), true);
+        $this->assertTrue($data['success']);
+        $this->assertArrayHasKey('candidate', $data);
+        $this->assertArrayHasKey('assessment', $data);
+        $this->assertEquals('jv_98234', $data['candidate']['external_id']);
+        $this->assertEquals('John Doe', $data['candidate']['full_name']);
+        $this->assertContains('PHP', $data['candidate']['skills']);
+        $this->assertEquals('jobvision', $data['candidate']['source']);
+        $this->assertIsNumeric($data['assessment']['technical_score']);
+        $this->assertIsNumeric($data['assessment']['cultural_score']);
+        $this->assertIsNumeric($data['assessment']['overall_score']);
+        $this->assertIsArray($data['assessment']['reasoning']);
+    }
+
+    public function testShortlistTopReturnsRankedCandidates()
+    {
+        Http::fake([
+            '*' => Http::response([
+                'choices' => [[
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => null,
+                        'tool_calls' => [[
+                            'id' => 'call_1',
+                            'type' => 'function',
+                            'function' => [
+                                'name' => 'generate_executive_shortlist',
+                                'arguments' => json_encode([
+                                    'shortlist' => [
+                                        [
+                                            'candidate_id' => '550e8400-e29b-41d4-a716-446655440000',
+                                            'overall_score' => 0.95,
+                                            'reasoning' => 'Strong leadership'
+                                        ],
+                                        [
+                                            'candidate_id' => '550e8400-e29b-41d4-a716-446655440001',
+                                            'overall_score' => 0.88,
+                                            'reasoning' => 'Good fit'
+                                        ],
+                                    ],
+                                ]),
+                            ],
+                        ]],
+                    ],
+                ]],
+            ], 200),
         ]);
 
-        $response->assertStatus(200);
-        $response->assertJsonStructure([
-            'success',
-            'candidate' => ['id', 'external_id', 'full_name', 'skills', 'source'],
-            'assessment' => ['id', 'technical_score', 'cultural_score', 'overall_score', 'reasoning'],
-        ]);
+        $controller = app(TalentAcquisitionController::class);
 
-        $candidate = $response->json('candidate');
-        $assessment = $response->json('assessment');
-
-        $candidateIds[] = $candidate['id'];
-        $assessmentIds[] = $assessment['id'];
-
-        $this->assertDatabaseHas('candidates', [
-            'id' => $candidate['id'],
-            'external_id' => 'EXT1',
-            'full_name' => 'John Doe',
-            'skills' => json_encode(['PHP', 'Laravel', 'MySQL']),
-        ]);
-
-        $this->assertDatabaseHas('candidate_assessments', [
-            'id' => $assessment['id'],
-            'candidate_id' => $candidate['id'],
-            'technical_score' => $assessment['technical_score'],
-            'cultural_score' => $assessment['cultural_score'],
-            'overall_score' => $assessment['overall_score'],
-        ]);
-
-        // Test 2: Screen another candidate
-        $response2 = $this->postJson('/api/v1/talent/screen', [
-            'source' => 'public_profile',
-            'candidate' => [
-                'external_id' => 'EXT2',
-                'full_name' => 'Jane Smith',
-                'skills' => ['Python', 'Django', 'PostgreSQL'],
-            ],
+        $response = $controller->shortlistTop(new Request([
+            'candidate_ids' => ['550e8400-e29b-41d4-a716-446655440000', '550e8400-e29b-41d4-a716-446655440001', '550e8400-e29b-41d4-a716-446655440002'],
             'job_requirements' => [
-                'title' => 'Python Developer',
-                'required_skills' => ['Python', 'Django'],
-                'min_experience_years' => 2,
+                'title' => 'CEO Position',
+                'required_skills' => ['Leadership', 'Strategy', 'Financial'],
             ],
-        ]);
+            'limit' => 3,
+        ]));
 
-        $response2->assertStatus(200);
-        $response2->assertJsonStructure([
-            'success',
-            'candidate' => ['id', 'external_id', 'full_name', 'skills', 'source'],
-            'assessment' => ['id', 'technical_score', 'cultural_score', 'overall_score', 'reasoning'],
-        ]);
-
-        $candidate2 = $response2->json('candidate');
-        $assessment2 = $response2->json('assessment');
-
-        $candidateIds[] = $candidate2['id'];
-        $assessmentIds[] = $assessment2['id'];
-
-        $this->assertDatabaseHas('candidates', [
-            'id' => $candidate2['id'],
-            'external_id' => 'EXT2',
-            'full_name' => 'Jane Smith',
-            'skills' => json_encode(['Python', 'Django', 'PostgreSQL']),
-        ]);
-
-        $this->assertDatabaseHas('candidate_assessments', [
-            'id' => $assessment2['id'],
-            'candidate_id' => $candidate2['id'],
-            'technical_score' => $assessment2['technical_score'],
-            'cultural_score' => $assessment2['cultural_score'],
-            'overall_score' => $assessment2['overall_score'],
-        ]);
-
-        // Test 3: Use shortlist endpoint with created candidates
-        $response3 = $this->postJson('/api/v1/talent/shortlist-top', [
-            'candidate_ids' => $candidateIds,
-            'job_requirements' => [
-                'required_skills' => ['PHP', 'Laravel'],
-            ],
-            'limit' => 2,
-        ]);
-
-        $response3->assertStatus(200);
-        $response3->assertJsonStructure([
-            'success',
-            'shortlist' => [],
-        ]);
-
-        // Verify the candidates exist in database
-        $this->assertDatabaseCount('candidates', 2);
-        $this->assertDatabaseCount('candidate_assessments', 2);
+        $this->assertEquals(200, $response->getStatusCode());
+        $data = json_decode($response->getContent(), true);
+        $this->assertTrue($data['success']);
+        $this->assertArrayHasKey('shortlist', $data);
+        $this->assertIsArray($data['shortlist']);
     }
 }

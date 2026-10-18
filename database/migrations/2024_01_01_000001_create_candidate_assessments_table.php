@@ -10,7 +10,8 @@ return new class extends Migration
     {
         Schema::create('candidate_assessments', function (Blueprint $table) {
             $table->uuid('id')->primary();
-            $table->foreignId('candidate_id')->constrained('candidates')->onDelete('cascade');
+            $table->uuid('candidate_id');
+            $table->foreign('candidate_id')->references('id')->on('candidates')->onDelete('cascade');
             $table->string('job_title')->nullable();
             $table->decimal('technical_score', 4, 2);
             $table->decimal('cultural_score', 4, 2);
