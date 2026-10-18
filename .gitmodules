@@ -1,0 +1,3 @@
+[submodule "public_airules"]
+	path = public_airules
+	url = https://github.com/hmdshariatig-stack/airules.git
