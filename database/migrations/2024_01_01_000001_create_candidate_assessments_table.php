@@ -4,18 +4,20 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-class CreateCandidateAssessmentsTable extends Migration
+return new class extends Migration
 {
     public function up(): void
     {
         Schema::create('candidate_assessments', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('candidate_id')->constrained()->onDelete('cascade');
-            $table->string('interviewer');
+            $table->uuid('id')->primary();
+            $table->foreignId('candidate_id')->constrained('candidates')->onDelete('cascade');
+            $table->string('job_title')->nullable();
             $table->decimal('technical_score', 4, 2);
             $table->decimal('cultural_score', 4, 2);
-            $table->text('feedback');
-            $table->date('interview_date');
+            $table->decimal('overall_score', 4, 2);
+            $table->jsonb('reasoning')->nullable();
+            $table->boolean('shortlisted')->default(false);
+            $table->timestamp('timestamp')->useCurrent();
             $table->timestamps();
         });
     }
@@ -24,4 +26,4 @@ class CreateCandidateAssessmentsTable extends Migration
     {
         Schema::dropIfExists('candidate_assessments');
     }
-}
+};

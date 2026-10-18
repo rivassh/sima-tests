@@ -20,6 +20,7 @@ use Illuminate\Support\Str;
  * - Non-streaming and streaming (SSE) request support
  * - Persian text normalization and RTL support
  * - Retry and fallback policies
+ * - Tool-calling support (function calling)
  *
  * @package App\Services\AI\Adapters
  */
@@ -128,6 +129,92 @@ class MimoAdapterClient implements LLMClientInterface
                 yield $this->parseSseChunk($data);
             }
         }
+    }
+
+    /**
+     * Send a chat completion request with tool-calling support.
+     *
+     * @param array $messages Array of message objects/arrays
+     * @param array $tools Array of tool definitions
+     * @param string $model Optional model name
+     * @param float $temperature Optional temperature
+     * @param ?int $maxTokens Optional max tokens
+     * @return array The raw response data including tool_calls
+     */
+    public function chatWithTools(
+        array $messages,
+        array $tools,
+        string $model = '',
+        float $temperature = 0.7,
+        ?int $maxTokens = null
+    ): array {
+        $model = $model ?: config('llm.default_model', 'youse');
+
+        $payload = [
+            'model' => $model,
+            'messages' => array_map(fn($m) => $this->normalizeMessage($m), $messages),
+            'tools' => $tools,
+            'stream' => false,
+            'temperature' => $temperature,
+            'max_tokens' => $maxTokens,
+        ];
+
+        $response = Http::withHeaders([
+            'Authorization' => 'Bearer ' . $this->apiKey,
+            'Content-Type' => 'application/json',
+        ])->withBody(json_encode($payload), 'application/json')
+            ->post("{$this->baseUrl}/chat/completions");
+
+        if ($response->failed()) {
+            throw new \Exception(
+                "Tool-calling request failed: " . $response->status() . ' ' . $response->body()
+            );
+        }
+
+        $body = $response->json();
+
+        if ($response->status() !== 200) {
+            $message = $body['detail'] ?? ($body['message'] ?? 'Unknown error');
+            throw new \Exception("LLM tool-calling request failed: {$response->status()} - {$message}");
+        }
+
+        return $body;
+    }
+
+    /**
+     * Normalize a message to the OpenAI format.
+     *
+     * @param mixed $message Message object or array
+     * @return array Normalized message array
+     */
+    private function normalizeMessage(mixed $message): array
+    {
+        if (is_object($message)) {
+            return [
+                'role' => $message->getRole(),
+                'content' => $message->getContent(),
+                'name' => $message->getName() ?? null,
+            ];
+        }
+
+        if (is_array($message)) {
+            $normalized = [
+                'role' => $message['role'] ?? 'user',
+                'content' => $message['content'] ?? '',
+            ];
+            if (isset($message['name'])) {
+                $normalized['name'] = $message['name'];
+            }
+            if (isset($message['tool_calls'])) {
+                $normalized['tool_calls'] = $message['tool_calls'];
+            }
+            if (isset($message['tool_call_id'])) {
+                $normalized['tool_call_id'] = $message['tool_call_id'];
+            }
+            return $normalized;
+        }
+
+        return ['role' => 'user', 'content' => (string) $message];
     }
 
     /**

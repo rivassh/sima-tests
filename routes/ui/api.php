@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\GenerativeUI\GenerativeUISchemaController;
+use App\Http\Controllers\TalentAcquisitionController;
 use App\Modules\Assessment\AssessmentController;
 
 /*
@@ -27,4 +28,8 @@ Route::middleware(['auth:sanctum', 'api'])->prefix('v1')->group(function () {
 
     Route::post('assessments/{candidateId}', [AssessmentController::class, 'assess'])
         ->where('candidateId', '[0-9a-f-]+');
+
+    // Talent acquisition endpoints
+    Route::post('talent/screen', [TalentAcquisitionController::class, 'screen']);
+    Route::post('talent/shortlist-top', [TalentAcquisitionController::class, 'shortlistTop']);
 });

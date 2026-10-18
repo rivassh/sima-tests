@@ -1,0 +1,87 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Notifications\Notifiable;
+
+class Candidate extends Model
+{
+    use HasFactory, Notifiable;
+
+    protected $fillable = [
+        'external_id',
+        'source',
+        'full_name',
+        'first_name',
+        'last_name',
+        'email',
+        'phone',
+        'location',
+        'status',
+        'experience_years',
+        'expected_salary',
+        'currency',
+        'skills',
+        'employment_type',
+        'education_level',
+        'source_url',
+        'hash',
+        'document_id',
+        'raw_profile',
+    ];
+
+    protected $casts = [
+        'skills' => 'array',
+        'raw_profile' => 'array',
+        'experience_years' => 'integer',
+        'created_at' => 'datetime',
+        'updated_at' => 'datetime',
+    ];
+
+    public const STATUS_APPLIED = 'applied';
+    public const STATUS_REVIEWED = 'reviewed';
+    public const STATUS_SHORTLISTED = 'shortlisted';
+    public const STATUS_REJECTED = 'rejected';
+    public const STATUS_HIRED = 'hired';
+    public const STATUS_ARCHIVED = 'archived';
+
+    public function assessments()
+    {
+        return $this->hasMany(CandidateAssessment::class);
+    }
+
+    public function hasSkill(string $skill): bool
+    {
+        return in_array(strtolower($skill), array_map('strtolower', $this->skills ?? []), true);
+    }
+
+    public function addSkill(string $skill): void
+    {
+        $skills = $this->skills ?? [];
+        if (!in_array($skill, $skills, true)) {
+            $skills[] = $skill;
+            $this->skills = $skills;
+        }
+    }
+
+    public function hasStatus(string ...$statuses): bool
+    {
+        return in_array($this->status, $statuses, true);
+    }
+
+    public function updateStatus(string $status): void
+    {
+        if (in_array($status, [
+            self::STATUS_APPLIED,
+            self::STATUS_REVIEWED,
+            self::STATUS_SHORTLISTED,
+            self::STATUS_REJECTED,
+            self::STATUS_HIRED,
+            self::STATUS_ARCHIVED,
+        ], true)) {
+            $this->status = $status;
+        }
+    }
+}
