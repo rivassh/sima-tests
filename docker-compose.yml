@@ -21,6 +21,8 @@ services:
             - DB_DATABASE=sima
             - DB_USERNAME=sima
             - DB_PASSWORD=secret
+        ports:
+          - 8089:8000
         depends_on:
             - sima-db
             - sima-redis
@@ -74,7 +76,7 @@ services:
         image: phpmyadmin/phpmyadmin
         restart: unless-stopped
         ports:
-            - '8080:80'
+            - '8087:80'
         environment:
             - PMA_HOST=sima-db
             - MYSQL_ROOT_PASSWORD=secret

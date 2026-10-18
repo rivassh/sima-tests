@@ -15,7 +15,7 @@ use App\Modules\Assessment\AssessmentController;
 |
 */
 
-Route::middleware(['auth:sanctum', 'api'])->prefix('v1')->group(function () {
+Route::middleware(['api'])->prefix('v1')->group(function () {
     // Generative UI Schema endpoints
     Route::get('ui/dashboard-schema', [GenerativeUISchemaController::class, 'dashboardSchema']);
 

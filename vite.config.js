@@ -1,39 +1,24 @@
-import { defineConfig } from 'vite'
-import laravel from 'laravel-vite-plugin'
-import vue from '@vitejs/plugin-vue'
+import { defineConfig } from 'vite';
+import laravel from 'laravel-vite-plugin';
+import { bunny } from 'laravel-vite-plugin/fonts';
+import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
     plugins: [
         laravel({
-            input: [
-                'resources/css/app.css',
-                'resources/js/app.js',
+            input: ['resources/css/app.css', 'resources/js/app.js'],
+            refresh: true,
+            fonts: [
+                bunny('Instrument Sans', {
+                    weights: [400, 500, 600],
+                }),
             ],
-            refresh: ['resources/js/**/*.vue', 'resources/**/*.blade.php'],
         }),
-        vue(),
+        tailwindcss(),
     ],
     server: {
-        host: true,
-        hmr: {
-            protocol: 'ws',
-            host: 'localhost',
+        watch: {
+            ignored: ['**/storage/framework/views/**'],
         },
     },
-    resolve: {
-        alias: {
-            '@': '/resources/js',
-        },
-    },
-    build: {
-        target: ['es2022', 'chrome89'],
-        cssMinify: false,
-        rollupOptions: {
-          output: {
-            entryFileNames: 'assets/[name].[contenthash].js',
-            chunkFileNames: 'assets/[name].[contenthash].js',
-            assetFileNames: 'assets/[name].[contenthash].[ext]',
-          },
-        },
-    },
-})
+});
