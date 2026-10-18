@@ -36,7 +36,8 @@ RUN docker-php-ext-configure gd --with-freetype --with-jpeg && \
         sodium
 
 # Install Redis extension
-RUN curl -L -o /tmp/redis.tar.gz https://github.com/phpredis/phpredis/archive/6.3.0.tar.gz && \
+RUN mkdir -p /usr/src/php/ext/redis && \
+    curl -L -o /tmp/redis.tar.gz https://github.com/phpredis/phpredis/archive/6.3.0.tar.gz && \
     tar xfz /tmp/redis.tar.gz -C /usr/src/php/ext/redis --strip-components=1 && \
     rm /tmp/redis.tar.gz && \
     docker-php-ext-install redis
