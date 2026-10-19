@@ -2,123 +2,178 @@
 
 namespace Tests\Units;
 
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 use App\Services\AI\Agents\CandidateScreeningAgent;
 use App\Services\AI\Adapters\MimoAdapterClient;
-use App\Services\AI\Contracts\ResponseInterface;
-use App\Services\AI\Contracts\MessageInterface;
+use App\Models\Candidate;
+use App\Models\CandidateAssessment;
 
 class CandidateScreeningAgentTest extends TestCase
 {
-    private CandidateScreeningAgent $agent;
-    private MimoAdapterClient $mockAdapter;
-
-    protected function setUp(): void
+    /**
+     * Test that screen() method persists candidate and assessment to database.
+     */
+    public function testScreenMethodPersistsCandidateToDatabase(): void
     {
-        parent::setUp();
-        $this->mockAdapter = $this->createMock(MimoAdapterClient::class);
-        $this->agent = new CandidateScreeningAgent($this->mockAdapter);
+        // Mock MimoAdapterClient to return tool-calling responses
+        $mimoAdapter = $this->createMock(MimoAdapterClient::class);
+
+        $mimoAdapter->method('chatWithTools')
+            ->willReturnOnConsecutiveCalls(
+                // First call: enrich_and_extract_profile
+                [
+                    'choices' => [[
+                        'message' => [
+                            'role' => 'assistant',
+                            'content' => null,
+                            'tool_calls' => [[
+                                'id' => 'call_1',
+                                'type' => 'function',
+                                'function' => [
+                                    'name' => 'enrich_and_extract_profile',
+                                    'arguments' => json_encode([
+                                        'profile' => [
+                                            'external_id' => 'jv_98234',
+                                            'full_name' => 'John Doe',
+                                            'skills' => ['PHP', 'Laravel', 'MySQL', 'Docker'],
+                                            'experience' => [[
+                                                'title' => 'Senior Developer',
+                                                'company' => 'Tech Corp',
+                                                'duration_years' => 5,
+                                            ]],
+                                            'education' => [],
+                                            'public_profiles' => ['https://linkedin.com/in/johndoe'],
+                                            'raw_text' => 'Experienced PHP developer...',
+                                        ],
+                                        'public_links' => [],
+                                    ]),
+                                ],
+                            ]],
+                        ],
+                    ]],
+                ],
+                // Second call: evaluate_job_fit
+                [
+                    'choices' => [[
+                        'message' => [
+                            'role' => 'assistant',
+                            'content' => null,
+                            'tool_calls' => [[
+                                'id' => 'call_2',
+                                'type' => 'function',
+                                'function' => [
+                                    'name' => 'evaluate_job_fit',
+                                    'arguments' => json_encode([
+                                        'technical_score' => 0.85,
+                                        'cultural_score' => 0.90,
+                                        'overall_score' => 0.875,
+                                        'reasoning' => ['Strong technical fit', 'Excellent cultural alignment'],
+                                    ]),
+                                ],
+                            ]],
+                        ],
+                    ]],
+                ]
+            );
+
+        // Bind mock adapter in container so agent gets it
+        $this->app->instance(MimoAdapterClient::class, $mimoAdapter);
+
+        $agent = app(CandidateScreeningAgent::class);
+
+        $result = $agent->screen([
+            'source' => 'jobvision',
+            'candidate_payload' => [
+                'external_id' => 'jv_98234',
+                'full_name' => 'John Doe',
+                'skills' => ['PHP', 'Laravel', 'MySQL', 'Docker'],
+                'experience' => [[
+                    'title' => 'Senior Developer',
+                    'company' => 'Tech Corp',
+                    'duration_years' => 5,
+                ]],
+                'education' => [],
+                'public_profiles' => ['https://linkedin.com/in/johndoe'],
+                'raw_text' => 'Experienced PHP developer...',
+            ],
+            'job_requirements' => [
+                'title' => 'Senior PHP Developer',
+                'required_skills' => ['PHP', 'Laravel', 'MySQL'],
+                'min_experience_years' => 3,
+            ],
+        ]);
+
+        $this->assertArrayHasKey('candidate_id', $result);
+        $this->assertArrayHasKey('assessment_id', $result);
+
+        // Verify database persistence - core requirement for compliance
+        $this->assertDatabaseHas('candidates', [
+            'external_id' => 'jv_98234',
+            'full_name' => 'John Doe',
+            'source' => 'jobvision',
+        ]);
+
+        $this->assertDatabaseHas('candidate_assessments', [
+            'job_title' => 'Senior PHP Developer',
+            'technical_score' => 0.85,
+            'cultural_score' => 0.90,
+            'overall_score' => 0.875,
+        ]);
     }
 
-    public function testExtractCompetenciesReturnsArray()
+    /**
+     * Test that generateShortlist() reads from database and returns ranked candidates.
+     */
+    public function testGenerateShortlistReadsFromDatabase(): void
     {
-        $mockResponse = $this->createMock(ResponseInterface::class);
-        $mockResponse->method('getContent')
-            ->willReturn('[PHP, Laravel, MySQL]');
-
-        $this->mockAdapter->expects($this->once())
-            ->method('chatNonStreaming')
-            ->willReturn($mockResponse);
-
-        $candidateData = [
+        // Create test data directly in database
+        $candidate1 = Candidate::create([
+            'id' => '11111111-1111-1111-1111-111111111111',
+            'external_id' => 'cand_001',
+            'full_name' => 'Alice Developer',
+            'source' => 'jobvision',
             'skills' => ['PHP', 'Laravel', 'MySQL'],
-            'experience_years' => 3,
-            'education_level' => 'bachelor',
-        ];
+        ]);
 
-        $competencies = $this->agent->extractCompetencies($candidateData);
+        $candidate2 = Candidate::create([
+            'id' => '22222222-2222-2222-2222-222222222222',
+            'external_id' => 'cand_002',
+            'full_name' => 'Bob Engineer',
+            'source' => 'jobvision',
+            'skills' => ['Java', 'Spring'],
+        ]);
 
-        $this->assertIsArray($competencies);
-        $this->assertNotEmpty($competencies);
-    }
+        // Create assessments with different scores
+        CandidateAssessment::create([
+            'id' => '33333333-3333-3333-3333-333333333333',
+            'candidate_id' => $candidate1->id,
+            'job_title' => 'Senior Developer',
+            'technical_score' => 0.90,
+            'cultural_score' => 0.85,
+            'overall_score' => 0.875,
+        ]);
 
-    public function testCalculateMatchScoreReturnsFloatBetween0And1()
-    {
-        $mockResponse = $this->createMock(ResponseInterface::class);
-        $mockResponse->method('getContent')
-            ->willReturn('0.8');
+        CandidateAssessment::create([
+            'id' => '44444444-4444-4444-4444-444444444444',
+            'candidate_id' => $candidate2->id,
+            'job_title' => 'Senior Developer',
+            'technical_score' => 0.75,
+            'cultural_score' => 0.80,
+            'overall_score' => 0.775,
+        ]);
 
-        $this->mockAdapter->expects($this->once())
-            ->method('chatNonStreaming')
-            ->willReturn($mockResponse);
+        $agent = app(CandidateScreeningAgent::class);
 
-        $candidateData = [
-            'skills' => ['PHP', 'Laravel'],
-            'experience_years' => 3,
-            'education_level' => 'bachelor',
-        ];
+        $shortlist = $agent->generateShortlist([
+            'candidate_ids' => [$candidate1->id, $candidate2->id],
+            'job_requirements' => [
+                'title' => 'Senior Developer',
+                'required_skills' => ['PHP', 'Laravel'],
+            ],
+            'limit' => 2,
+        ]);
 
-        $jobRequirements = [
-            'required_skills' => ['PHP', 'Laravel', 'MySQL'],
-            'min_experience_years' => 2,
-            'max_experience_years' => 5,
-            'education_level' => 'bachelor',
-        ];
-
-        $score = $this->agent->calculateMatchScore($candidateData, $jobRequirements);
-
-        $this->assertIsFloat($score);
-        $this->assertGreaterThanOrEqual(0.0, $score);
-        $this->assertLessThanOrEqual(1.0, $score);
-    }
-
-    public function testGenerateReasoningReturnsString()
-    {
-        $mockResponse = $this->createMock(ResponseInterface::class);
-        $mockResponse->method('getContent')
-            ->willReturn('Strong candidate with good skills.');
-
-        $this->mockAdapter->expects($this->once())
-            ->method('chatNonStreaming')
-            ->willReturn($mockResponse);
-
-        $candidateData = [
-            'skills' => ['PHP', 'Laravel'],
-            'experience_years' => 3,
-        ];
-
-        $jobRequirements = [
-            'required_skills' => ['PHP', 'Laravel'],
-            'min_experience_years' => 2,
-        ];
-
-        $reasoning = $this->agent->generateReasoning($candidateData, $jobRequirements, 0.8);
-
-        $this->assertIsString($reasoning);
-        $this->assertNotEmpty($reasoning);
-    }
-
-    public function testEvaluateReturnsResponseInterface()
-    {
-        $mockResponse = $this->createMock(ResponseInterface::class);
-        $mockResponse->method('getContent')
-            ->willReturn('Full evaluation response.');
-
-        $this->mockAdapter->expects($this->once())
-            ->method('chatNonStreaming')
-            ->willReturn($mockResponse);
-
-        $candidateData = [
-            'skills' => ['PHP', 'Laravel'],
-            'experience_years' => 3,
-        ];
-
-        $jobRequirements = [
-            'required_skills' => ['PHP', 'Laravel'],
-        ];
-
-        $result = $this->agent->evaluate($candidateData, $jobRequirements);
-
-        $this->assertInstanceOf(ResponseInterface::class, $result);
+        $this->assertIsArray($shortlist);
+        $this->assertCount(2, $shortlist);
     }
 }

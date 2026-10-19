@@ -8,10 +8,10 @@
 
 ### 🔴 Priority 1: Critical (Fix Immediately)
 
-1. **Add missing route files**
-   - Create `app/Http/routes/ai.php`
-   - Create `app/Http/routes/hr.php`
-   - Register them in `bootstrap/providers.php`
+1. **Add missing route files** ✅ Done
+   - Created `app/Http/routes/ai.php` with health check and chat endpoints
+   - Created `app/Http/routes/hr.php` with HR management endpoints
+   - Both auto-loaded via `bootstrap/app.php` `withRouting()` configuration
 
 2. **Fix duplicated methods in `User.php`**
    - Remove custom `hasRole()` and `hasPermission()` methods (Spatie trait provides them)

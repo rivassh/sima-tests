@@ -116,17 +116,57 @@ class MimoAdapterClient implements LLMClientInterface
             );
         }
 
-        $lines = $response->body()->getContents();
-        $chunks = explode("\n", $lines);
+        $buffer = '';
+        $chunkId = 'chatcmpl-' . time();
+        $created = time();
 
-        foreach ($chunks as $line) {
-            $line = trim($line);
-            if (!empty($line) && str_starts_with($line, 'data: ')) {
-                $data = substr($line, 6);
-                if ($data === '[DONE]') {
+        foreach ($response->stream() as $line) {
+            $buffer .= $line;
+
+            while (true) {
+                $pos = strpos($buffer, "\n\n");
+                if ($pos === false) {
                     break;
                 }
-                yield $this->parseSseChunk($data);
+
+                $chunk = substr($buffer, 0, $pos + 2);
+                $buffer = substr($buffer, $pos + 2);
+
+                $chunk = trim($chunk);
+                if (empty($chunk)) {
+                    continue;
+                }
+
+                if (str_starts_with($chunk, 'data: ')) {
+                    $data = substr($chunk, 6);
+                    if ($data === '[DONE]') {
+                        return;
+                    }
+
+                    $parsed = json_decode($data, true);
+                    if (json_last_error() !== JSON_ERROR_NONE) {
+                        continue;
+                    }
+
+                    yield new class($parsed, $chunkId, $created) implements ResponseInterface {
+                        private array $data;
+                        private string $chunkId;
+                        private int $created;
+
+                        public function __construct(array $data, string $chunkId, int $created)
+                        {
+                            $this->data = $data;
+                            $this->chunkId = $chunkId;
+                            $this->created = $created;
+                        }
+
+                        public function getRole(): string { return 'assistant'; }
+                        public function getContent(): string { return $this->data['choices'][0]['delta']['content'] ?? ''; }
+                        public function getModel(): string { return $this->data['model'] ?? 'youse'; }
+                        public function getRaw(): mixed { return $this->data; }
+                        public function isSuccessful(): bool { return true; }
+                    };
+                }
             }
         }
     }
@@ -278,30 +318,7 @@ class MimoAdapterClient implements LLMClientInterface
         };
     }
 
-    /**
-     * Parse an SSE chunk from the streaming response.
-     *
-     * @param string $data The raw data string from an SSE event
-     *
-     * @return ResponseInterface A response chunk
-     */
-    protected function parseSseChunk(string $data): ResponseInterface
-    {
-        try {
-            $chunk = json_decode($data, true) ?? [];
 
-            $content = $chunk['choices'][0]['delta']['content'] ?? '';
-            $model = $chunk['model'] ?? 'youse';
-
-            return new class($content, $model) implements ResponseInterface {
-                private string $content;
-                private string $model;
-
-                public function __construct(string $content, string $model)
-                {
-                    $this->content = $content;
-                    $this->model = $model;
-                }
 
                 public function getRole(): string { return 'assistant'; }
                 public function getContent(): string { return $this->content; }

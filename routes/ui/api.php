@@ -30,6 +30,11 @@ Route::middleware(['api'])->prefix('v1')->group(function () {
         ->where('candidateId', '[0-9a-f-]+');
 
     // Talent acquisition endpoints
-    Route::post('talent/screen', [TalentAcquisitionController::class, 'screen']);
-    Route::post('talent/shortlist-top', [TalentAcquisitionController::class, 'shortlistTop']);
+    Route::post('talent/screen', [TalentAcquisitionController::class, 'screen'])
+        ->middleware('throttle:screen,1');
+    Route::post('talent/shortlist-top', [TalentAcquisitionController::class, 'shortlistTop'])
+        ->middleware('throttle:screen,1');
+    Route::get('talent/screening/{jobId}', [TalentAcquisitionController::class, 'screeningStatus'])
+        ->where('jobId', '[0-9a-f-]+')
+        ->middleware('throttle:screen,1');
 });

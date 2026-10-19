@@ -17,6 +17,12 @@ return [
     // Default model to use for chat completions
     'default_model' => env('LLM_DEFAULT_MODEL', 'youse'),
 
+    // Model alias mapping
+    'model_aliases' => [
+        'youse' => env('DEFAULT_MODEL', 'cohere/north-mini-code:free'),
+        'mimo' => env('DEFAULT_MODEL', 'cohere/north-mini-code:free'),
+    ],
+
     // Base URL for the LLM gateway service (modular-mimo-adapter)
     'base_url' => env('LLM_BASE_URL', 'http://localhost:8000'),
 

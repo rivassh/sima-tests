@@ -5,8 +5,8 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Validator;
-use App\Services\Talent\CandidateSourceFactory;
-use App\Services\AI\Agents\CandidateScreeningAgent;
+use App\Jobs\ScreenCandidateJob;
+use App\Models\ScreeningResult;
 use App\Models\Candidate;
 use App\Models\CandidateAssessment;
 
@@ -20,10 +20,10 @@ use App\Models\CandidateAssessment;
 class TalentAcquisitionController extends Controller
 {
     /**
-     * Screen a candidate against job requirements.
+     * Dispatch candidate screening as an async queue job.
      *
      * @param Request $request HTTP request
-     * @return JsonResponse JSON response with candidate profile and assessment scores
+     * @return JsonResponse JSON response with screening job identifier for polling
      */
     public function screen(Request $request): JsonResponse
     {
@@ -47,49 +47,86 @@ class TalentAcquisitionController extends Controller
         $source = $data['source'];
         $candidatePayload = $data['candidate'];
         $jobRequirements = $data['job_requirements'];
+        $externalId = $candidatePayload['candidate_id'] ?? $candidatePayload['external_id'] ?? '';
+
+        // Resolve source parser to extract parsed profile (lightweight, fast)
+        $factory = app(\App\Services\Talent\CandidateSourceFactory::class);
+        $sourceParser = $factory->make($source);
+        $parsedProfile = $sourceParser->parse($candidatePayload);
+
+        // Create screening result record
+        $screeningResult = ScreeningResult::create([
+            'id' => ScreeningResult::generateId(),
+            'source' => $source,
+            'external_id' => (string) $externalId,
+            'full_name' => $parsedProfile['full_name'] ?? '',
+            'status' => ScreeningResult::STATUS_PENDING,
+        ]);
 
         try {
-            // Resolve the appropriate source parser
-            $factory = app(CandidateSourceFactory::class);
-            $sourceParser = $factory->make($source);
-
-            // Parse the raw payload into standardized format
-            $parsedProfile = $sourceParser->parse($candidatePayload);
-
-            // Resolve the screening agent
-            $agent = app(CandidateScreeningAgent::class);
-
-            // Run the screening agent with tool-calling
-            $result = $agent->screen([
+            // Dispatch heavy screening job (2 LLM tool calls + 2 DB writes)
+            // to the queue for async processing — does NOT block the HTTP request
+            ScreenCandidateJob::dispatch([
                 'source' => $source,
-                'candidate_payload' => $candidatePayload,
+                'candidate' => $candidatePayload,
                 'job_requirements' => $jobRequirements,
                 'job_title' => $jobRequirements['title'] ?? null,
-            ]);
+            ], $screeningResult->id);
 
             return response()->json([
                 'success' => true,
-                'candidate' => [
-                    'id' => $result['candidate_id'],
-                    'external_id' => $parsedProfile['external_id'] ?? '',
-                    'full_name' => $parsedProfile['full_name'] ?? '',
-                    'skills' => $parsedProfile['skills'] ?? [],
-                    'source' => $source,
-                ],
-                'assessment' => [
-                    'id' => $result['assessment_id'],
-                    'technical_score' => $result['assessment_data']['technical_score'] ?? 0,
-                    'cultural_score' => $result['assessment_data']['cultural_score'] ?? 0,
-                    'overall_score' => $result['assessment_data']['overall_score'] ?? 0,
-                    'reasoning' => $result['assessment_data']['reasoning'] ?? [],
-                ],
-            ], 200);
+                'job_id' => $screeningResult->id,
+                'status' => 'pending',
+                'message' => 'Screening job dispatched. Poll /api/talent/screening/{job_id} for results.',
+            ], 202);
         } catch (\Exception $e) {
+            $screeningResult->update(['status' => ScreeningResult::STATUS_FAILED, 'error_message' => $e->getMessage()]);
+
             return response()->json([
-                'error' => 'Screening failed',
+                'error' => 'Screening job dispatch failed',
                 'message' => $e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * Check the status of a screening job.
+     *
+     * @param Request $request HTTP request
+     * @param string $jobId Screening result identifier
+     * @return JsonResponse JSON response with screening status and results
+     */
+    public function screeningStatus(Request $request, string $jobId): JsonResponse
+    {
+        $result = ScreeningResult::find($jobId);
+
+        if (!$result) {
+            return response()->json([
+                'error' => 'Not found',
+                'message' => 'Screening result not found.',
+            ], 404);
+        }
+
+        $response = [
+            'success' => true,
+            'job_id' => $result->id,
+            'status' => $result->status,
+        ];
+
+        if ($result->status === ScreeningResult::STATUS_COMPLETED) {
+            $response['candidate'] = [
+                'id' => $result->candidate_id,
+                'external_id' => $result->external_id,
+                'full_name' => $result->full_name,
+                'source' => $result->source,
+            ];
+
+            $response['assessment'] = $result->result_data['assessment_data'] ?? [];
+        } elseif ($result->status === ScreeningResult::STATUS_FAILED) {
+            $response['error'] = $result->error_message;
+        }
+
+        return response()->json($response, 200);
     }
 
     /**
@@ -120,14 +157,10 @@ class TalentAcquisitionController extends Controller
         $limit = $data['limit'] ?? 5;
 
         try {
-            // Retrieve candidates and their assessments from the database
-            $candidates = Candidate::whereIn('id', $candidateIds)->get();
-            $assessments = CandidateAssessment::whereIn('candidate_id', $candidateIds)->get();
-
             // Resolve the screening agent
-            $agent = app(CandidateScreeningAgent::class);
+            $agent = app(\App\Services\AI\Agents\CandidateScreeningAgent::class);
 
-            // Generate executive shortlist
+            // Generate executive shortlist (single LLM tool call, light I/O)
             $shortlist = $agent->generateShortlist([
                 'candidate_ids' => $candidateIds,
                 'job_requirements' => $jobRequirements,

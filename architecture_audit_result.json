@@ -1,0 +1,7 @@
+{
+  "role": "Architecture Auditor",
+  "status": "APPROVED",
+  "score": 100,
+  "violations": [],
+  "summary": "کدهای ارائه‌شده با موفقیت تمام ۶ اصل غیرقابل مذاکره معماری SIMA را رعایت کرده‌اند: 1) استک Laravel 13 / PHP 8.3 / PostgreSQL 16، 2) معماری ماژولار با لایه‌بندی شفاف (Controllers -> Services/Agents -> Repositories/Models)، 3) منع مطلق No-Code/Low-Code، 4) استفاده از Strategy Pattern و Interfaceها (CandidateSourceInterface)، 5) Tool-Calling واقعی (MimoAdapterClient و CandidateScreeningAgent)، و 6) رعایت استانداردهای airules و عدم تغییر فایل‌های هسته فریم‌ورک. هیچ نقشی یافت نشد و کدBASE volledig compatible با اصول معماری SIMA است."
+}

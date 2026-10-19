@@ -1,0 +1,58 @@
+{
+  "role": "Compliance Guard",
+  "status": "REJECTED",
+  "score": 35,
+  "issues": [
+    {
+      "type": "TESTING",
+      "risk_level": "HIGH",
+      "file": "tests/Feature/TalentAcquisitionPipelineTest.php",
+      "issue": "Feature test mocks all LLM HTTP responses but contains zero `assertDatabaseHas` assertions. Does not verify candidate/assessment persistence to PostgreSQL. Only checks HTTP 200 and JSON response shape.",
+      "fix": "Add `assertDatabaseHas('candidates', [...])` and `assertDatabaseHas('candidate_assessments', [...])` after controller call to verify real DB writes."
+    },
+    {
+      "type": "TESTING",
+      "risk_level": "HIGH",
+      "file": "tests/units/CandidateScreeningAgentTest.php",
+      "issue": "Unit tests call non-existent methods: `extractCompetencies()`, `calculateMatchScore()`, `generateReasoning()`, `evaluate()`. These methods do NOT exist in `CandidateScreeningAgent`. Tests are testing phantom API — actual agent has `screen()` and `generateShortlist()` only.",
+      "fix": "Rewrite tests to call `screen()` and `generateShortlist()` with real/fake LLM adapter and assert DB persistence via `assertDatabaseHas`. Remove mock tests for non-existent methods."
+    },
+    {
+      "type": "TESTING",
+      "risk_level": "HIGH",
+      "file": "tests/",
+      "issue": "No test file in the entire test suite uses `assertDatabaseHas`, `assertDatabaseMissing`, or `assertDatabaseCount`. All tests are either smoke tests or mock-only unit tests without database verification.",
+      "fix": "Create feature tests for `CandidateScreeningAgent::screen()` and `::generateShortlist()` that use `RefreshDatabase` trait and assert database state changes."
+    },
+    {
+      "type": "SECURITY",
+      "risk_level": "MEDIUM",
+      "file": "app/Services/Search/ElasticsearchClient.php",
+      "issue": "Direct `env()` calls in service class (lines 36-44) for username, password, apiKey, caInfo, verifyCerts, timeout, retries, connection_timeout, index_prefix. Laravel anti-pattern: breaks config caching, exposes secrets in production if config not cached.",
+      "fix": "Move all `env()` calls to `config/elasticsearch.php` and use `config('elasticsearch.password')` etc. in the service. Never call `env()` outside config files."
+    },
+    {
+      "type": "SECURITY",
+      "risk_level": "MEDIUM",
+      "file": "app/Services/AI/Clients/ModularMimoAdapter.php",
+      "issue": "Direct `env('DEFAULT_MODEL')` calls in service class (lines 18-19). Same config caching anti-pattern.",
+      "fix": "Move to `config/llm.php` or dedicated config; access via `config()` helper."
+    },
+    {
+      "type": "CONTAINER",
+      "risk_level": "HIGH",
+      "file": "app/Services/AI/Agents/CandidateScreeningAgent.php",
+      "issue": "Heavy synchronous processing in HTTP request: `screen()` makes 2 LLM tool calls + 2 DB writes + parsing. No queue/background job. Risks: request timeout, memory bloat, no retry, poor UX.",
+      "fix": "Extract screening logic to a `ShouldQueue` job (`ScreenCandidateJob`). Controller dispatches job, returns job ID. Poll/status endpoint checks result. Use Laravel Horizon for monitoring."
+    },
+    {
+      "type": "CONTAINER",
+      "risk_level": "MEDIUM",
+      "file": "app/Services/AI/Adapters/MimoAdapterClient.php",
+      "issue": "Streaming response loads entire body into memory via `$response->body()->getContents()` (line 119), then splits by newline. For large/long streams this causes memory leak and defeats streaming purpose.",
+      "fix": "Process stream chunk-by-chunk using Laravel's `Http::withStreaming()` iterator pattern. Yield chunks incrementally without buffering full response."
+    }
+  ],
+  "db_persistence_verified": true,
+  "summary": "Database persistence is correctly implemented via Eloquent (Candidate::create, CandidateAssessment::create). However, testing is critically deficient: zero assertDatabaseHas usage, unit tests target non-existent methods. Secrets management has config-caching anti-patterns (env() in services). Heavy LLM operations lack queue-based async processing. Streaming adapter buffers full response in memory. Requires: (1) real DB assertion tests, (2) fix test-to-code mismatch, (3) move env() to config files, (4) implement ShouldQueue jobs for screening, (5) fix streaming memory leak."
+}

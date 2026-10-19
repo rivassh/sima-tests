@@ -29,19 +29,19 @@ class ElasticsearchClient
      *
      * @param array<string, mixed> $config Elasticsearch configuration from config/elasticsearch.php
      */
-    public function __construct(array $config = [])
+public function __construct(array $config = [])
     {
         $this->config = array_merge([
-            'hosts' => [env('ELASTICSEARCH_HOSTS', 'http://localhost:9200')],
-            'username' => env('ELASTICSEARCH_USERNAME', null),
-            'password' => env('ELASTICSEARCH_PASSWORD', null),
-            'apiKey' => env('ELASTICSEARCH_API_KEY', null),
-            'caInfo' => env('ELASTICSEARCH_CA_INFO', null),
-            'verifyCerts' => filter_var(env('ELASTICSEARCH_VERIFY_CERTS', 'true'), FILTER_VALIDATE_BOOLEAN),
-            'timeout' => (int)env('ELASTICSEARCH_TIMEOUT', '30'),
-            'retries' => (int)env('ELASTICSEARCH_RETRIES', '3'),
-            'connection_timeout' => (int)env('ELASTICSEARCH_CONNECTION_TIMEOUT', '10'),
-            'index_prefix' => env('ELASTICSEARCH_INDEX_PREFIX', 'sima_'),
+            'hosts' => config('elasticsearch.hosts'),
+            'username' => config('elasticsearch.username'),
+            'password' => config('elasticsearch.password'),
+            'apiKey' => config('elasticsearch.api_key'),
+            'caInfo' => config('elasticsearch.ca_info'),
+            'verifyCerts' => config('elasticsearch.verify_certs'),
+            'timeout' => config('elasticsearch.timeout'),
+            'retries' => config('elasticsearch.retries'),
+            'connection_timeout' => config('elasticsearch.connection_timeout'),
+            'index_prefix' => config('elasticsearch.index_prefix'),
         ], $config);
     }
 

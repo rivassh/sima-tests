@@ -15,8 +15,8 @@ use Generator;
 class ModularMimoAdapter implements LLMClientInterface
 {
     protected array $modelAliases = [
-        'youse' => env('DEFAULT_MODEL', 'cohere/north-mini-code:free'),
-        'mimo' => env('DEFAULT_MODEL', 'cohere/north-mini-code:free'),
+        'youse' => config('llm.model_aliases.youse'),
+        'mimo' => config('llm.model_aliases.mimo'),
     ];
 
     public function __construct(
