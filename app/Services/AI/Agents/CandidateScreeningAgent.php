@@ -5,6 +5,7 @@ namespace App\Services\AI\Agents;
 use App\Models\Candidate;
 use App\Models\CandidateAssessment;
 use App\Services\AI\Adapters\MimoAdapterClient;
+use App\Services\AI\Contracts\LLMClientInterface;
 use App\Services\Talent\CandidateSourceFactory;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -33,7 +34,7 @@ class CandidateScreeningAgent
      * @param CandidateSourceFactory $sourceFactory Resolves candidate sources via factory
      */
     public function __construct(
-        MimoAdapterClient $mimoAdapter,
+        LLMClientInterface $mimoAdapter,
         CandidateSourceFactory $sourceFactory
     ) {
         $this->mimoAdapter = $mimoAdapter;

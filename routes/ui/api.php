@@ -30,11 +30,37 @@ Route::middleware(['api'])->prefix('v1')->group(function () {
         ->where('candidateId', '[0-9a-f-]+');
 
     // Talent acquisition endpoints
-    Route::post('talent/screen', [TalentAcquisitionController::class, 'screen'])
-        ->middleware('throttle:screen,1');
-    Route::post('talent/shortlist-top', [TalentAcquisitionController::class, 'shortlistTop'])
-        ->middleware('throttle:screen,1');
+    Route::post('talent/screen', [TalentAcquisitionController::class, 'screen']);
+    Route::post('talent/shortlist-top', [TalentAcquisitionController::class, 'shortlistTop']);
     Route::get('talent/screening/{jobId}', [TalentAcquisitionController::class, 'screeningStatus'])
-        ->where('jobId', '[0-9a-f-]+')
-        ->middleware('throttle:screen,1');
+        ->where('jobId', '[0-9a-f-]+');
+
+    // HR department management endpoints
+    Route::prefix('hr')->group(function () {
+        Route::get('departments', [App\Modules\HR\Http\Controllers\API\DepartmentController::class, 'index']);
+        Route::post('departments', [App\Modules\HR\Http\Controllers\API\DepartmentController::class, 'store']);
+        Route::get('departments/{id}', [App\Modules\HR\Http\Controllers\API\DepartmentController::class, 'show']);
+        Route::put('departments/{id}', [App\Modules\HR\Http\Controllers\API\DepartmentController::class, 'update']);
+        Route::delete('departments/{id}', [App\Modules\HR\Http\Controllers\API\DepartmentController::class, 'destroy']);
+        Route::get('departments/{id}/employees', [App\Modules\HR\Http\Controllers\API\DepartmentController::class, 'employees']);
+        Route::get('stats', [App\Modules\HR\Http\Controllers\API\UserController::class, 'statsOverview']);
+    });
+
+    // Audit log endpoints
+    Route::prefix('audit')->group(function () {
+        Route::get('logs', [App\Http\Controllers\RBAC\AuditController::class, 'index']);
+        Route::get('stats', [App\Http\Controllers\RBAC\AuditController::class, 'statistics']);
+    });
+
+    // Candidate search endpoints
+    Route::prefix('search')->group(function () {
+        Route::get('candidates', [App\Http\Controllers\Search\SearchController::class, 'searchCandidates']);
+        Route::get('autocomplete', [App\Http\Controllers\Search\SearchController::class, 'autocomplete']);
+    });
+
+    // Permission escalation endpoints
+    Route::prefix('escalation')->group(function () {
+        Route::post('grant', [App\Http\Controllers\EscalationController::class, 'grant']);
+        Route::post('revoke', [App\Http\Controllers\EscalationController::class, 'revoke']);
+    });
 });

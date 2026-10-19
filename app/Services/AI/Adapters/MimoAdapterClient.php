@@ -317,23 +317,4 @@ class MimoAdapterClient implements LLMClientInterface
             public function isSuccessful(): bool { return true; }
         };
     }
-
-
-
-                public function getRole(): string { return 'assistant'; }
-                public function getContent(): string { return $this->content; }
-                public function getModel(): string { return $this->model; }
-                public function getRaw(): mixed { return ['delta' => ['content' => $this->content]]; }
-                public function isSuccessful(): bool { return true; }
-            };
-        } catch (\Exception $e) {
-            return new class('', 'youse') implements ResponseInterface {
-                public function getRole(): string { return 'assistant'; }
-                public function getContent(): string { return ''; }
-                public function getModel(): string { return 'youse'; }
-                public function getRaw(): mixed { return null; }
-                public function isSuccessful(): bool { return false; }
-            };
-        }
-    }
 }
