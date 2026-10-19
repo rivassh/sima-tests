@@ -119,7 +119,7 @@ interface ElasticsearchClientInterface
     /**
      * Get the underlying client for advanced operations.
      *
-     * @return \Elasticsearch\Client
+     * @return mixed
      */
-    public function getClient(): \Elasticsearch\Client;
+    public function getClient(): mixed;
 }

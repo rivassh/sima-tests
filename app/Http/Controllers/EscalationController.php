@@ -18,8 +18,8 @@ class EscalationController extends Controller
     public function grant(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'user_id' => 'required|exists:rbac_users,id',
-            'permission_id' => 'required|exists:rbac_permissions,id',
+            'user_id' => 'required|exists:users,id',
+            'permission_id' => 'required|exists:permissions,id',
             'duration_minutes' => 'required|integer|min:1',
         ]);
 
@@ -48,8 +48,8 @@ class EscalationController extends Controller
     public function revoke(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'user_id' => 'required|exists:rbac_users,id',
-            'permission_id' => 'required|exists:rbac_permissions,id',
+            'user_id' => 'required|exists:users,id',
+            'permission_id' => 'required|exists:permissions,id',
         ]);
 
         $permission = Permission::find($validated['permission_id']);

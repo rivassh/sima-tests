@@ -5,6 +5,7 @@ namespace App\Providers;
 use Illuminate\Support\ServiceProvider;
 use App\Services\Search\Contracts\ElasticsearchClientInterface;
 use App\Services\Search\Adapters\ElasticsearchAdapter;
+use App\Services\Search\Adapters\NoOpElasticsearchAdapter;
 use App\Services\Search\Services\SearchService;
 use App\Services\Search\Schema\IndexSchemaFactory;
 
@@ -25,11 +26,15 @@ class SearchServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        // Bind Elasticsearch client interface
+        // Bind Elasticsearch client interface — falls back to NoOp adapter if ES package unavailable
         $this->app->singleton(ElasticsearchClientInterface::class, function ($app) {
-            return new ElasticsearchAdapter(
-                config('elasticsearch')
-            );
+            try {
+                return new ElasticsearchAdapter(
+                    config('elasticsearch')
+                );
+            } catch (\Throwable $e) {
+                return new NoOpElasticsearchAdapter(config('elasticsearch'));
+            }
         });
 
         // Bind schema factory

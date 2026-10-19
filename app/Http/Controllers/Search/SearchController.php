@@ -95,14 +95,13 @@ class SearchController
             ];
         }
 
-        // Ensure the index exists
-        if (!$this->client->indexExists('candidates')) {
-            $schema = $this->schemaFactory->candidate(768, true);
-            $this->client->createIndex('candidates', $schema);
-        }
-
-        // Execute search via Elasticsearch with fallback to database
+        // Ensure the index exists and execute search via Elasticsearch with fallback to database
         try {
+            if (!$this->client->indexExists('candidates')) {
+                $schema = $this->schemaFactory->candidate(768, true);
+                $this->client->createIndex('candidates', $schema);
+            }
+
             $result = $this->client->search('candidates', [
                 'query' => $esQuery,
                 'from' => $offset,

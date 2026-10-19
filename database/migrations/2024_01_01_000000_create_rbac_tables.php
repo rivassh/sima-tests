@@ -81,16 +81,12 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::disableForeignKeyConstraints();
-        Schema::dropAll([
-            'audit_logs',
-            'permission_user',
-            'role_user',
-            'permission_role',
-            'permissions',
-            'roles',
-            'users',
-        ]);
-        Schema::enableForeignKeyConstraints();
+        Schema::dropIfExists('audit_logs');
+        Schema::dropIfExists('permission_user');
+        Schema::dropIfExists('role_user');
+        Schema::dropIfExists('permission_role');
+        Schema::dropIfExists('permissions');
+        Schema::dropIfExists('roles');
+        Schema::dropIfExists('users');
     }
 };
