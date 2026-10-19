@@ -4,6 +4,7 @@ import DashboardView from '@/views/DashboardView.vue'
 export default createRouter({
     history: createWebHistory(),
     routes: [
+        { path: '/', name: 'dashboard', component: DashboardView },
         { path: '/dashboard', name: 'dashboard', component: DashboardView },
     ],
 })

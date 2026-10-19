@@ -42,5 +42,8 @@ class AIServiceProvider extends ServiceProvider
         $this->publishes([
             __DIR__ . '/../config/llm.php' => config_path('llm.php'),
         ], 'llm-config');
+
+        // Load AI routes
+        $this->loadRoutesFrom(__DIR__ . '/../Http/routes/ai.php');
     }
 }
