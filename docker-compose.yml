@@ -1,6 +1,23 @@
 services:
+    # ----------------------------------------------------------------------
+    # Every service carries an explicit `profiles:` tag, so a bare
+    # `docker compose up -d` starts NOTHING. Select a profile on the
+    # command line (never via COMPOSE_PROFILES in .env — that file is the
+    # Laravel runtime env and a line there would replace the active set):
+    #
+    #   "dev"       = full development stack (app + nginx + test + db +
+    #                 redis + phpmyadmin)
+    #                 -> docker compose --profile dev up -d
+    #   "sima-core" = lightweight production stack (app + db + redis only)
+    #                 -> docker compose --profile sima-core up -d
+    #
+    # All outbound NLP runs out-of-band on the workstation; the core stack
+    # holds no Python/Hazm daemon and stays below 1.5 GB.
+    # ----------------------------------------------------------------------
     sima-app:
         image: sima-app:latest
+        profiles: ["dev", "sima-core"]
+        mem_limit: 640m
         build:
             context: ./
             dockerfile: Dockerfile
@@ -21,6 +38,12 @@ services:
             - DB_DATABASE=sima
             - DB_USERNAME=sima
             - DB_PASSWORD=secret
+            - REDIS_HOST=sima-redis
+            - REDIS_PASSWORD=null
+            - REDIS_PORT=6379
+            - CACHE_CONNECTION=redis
+            - QUEUE_CONNECTION=redis
+            - SESSION_DRIVER=redis
         ports:
           - 8089:8000
         depends_on:
@@ -29,6 +52,7 @@ services:
 
     sima-nginx:
         image: nginx:alpine
+        profiles: ["dev"]
         restart: unless-stopped
         volumes:
             - './:/var/www/websites/sima:cached'
@@ -45,6 +69,7 @@ services:
         build:
             context: ./
             dockerfile: Dockerfile
+        profiles: ["dev"]
         volumes:
             - './:/var/www/websites/sima:cached'
             - './.env:/var/www/websites/sima/.env'
@@ -69,8 +94,10 @@ services:
         command: ["tail", "-f", "/dev/null"]  # Keep container running for exec
 
     sima-db:
-        image: postgres:15-alpine
+        image: pgvector/pgvector:pg16
         restart: unless-stopped
+        profiles: ["dev", "sima-core"]
+        mem_limit: 512m
         volumes:
             - 'sima-db-data:/var/lib/postgresql/data'
             - ./postgres-initdb:/docker-entrypoint-initdb.d
@@ -79,18 +106,22 @@ services:
             - POSTGRES_USER=sima
             - POSTGRES_PASSWORD=secret
             - POSTGRES_DB_TESTING=sima_testing
+            - PG_WORKMEM=32MB
         networks:
             - sail
 
     sima-redis:
         image: redis:7-alpine
         restart: unless-stopped
+        profiles: ["dev", "sima-core"]
+        mem_limit: 128m
         networks:
             - sail
 
     sima-phpmyadmin:
         image: phpmyadmin/phpmyadmin
         restart: unless-stopped
+        profiles: ["dev"]
         ports:
             - '8087:80'
         environment:

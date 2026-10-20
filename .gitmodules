@@ -1,3 +1,6 @@
 [submodule "public_airules"]
 	path = public_airules
 	url = https://github.com/hmdshariatig-stack/airules.git
+[submodule "modules/nlp-worker"]
+	path = modules/nlp-worker
+	url = /opt/ymls/sima-nlp-worker.git

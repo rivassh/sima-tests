@@ -13,9 +13,9 @@ return new class extends Migration
             $table->uuid('candidate_id');
             $table->foreign('candidate_id')->references('id')->on('candidates')->onDelete('cascade');
             $table->string('job_title')->nullable();
-            $table->decimal('technical_score', 4, 2);
-            $table->decimal('cultural_score', 4, 2);
-            $table->decimal('overall_score', 4, 2);
+            $table->decimal('technical_score', 5, 3);
+            $table->decimal('cultural_score', 5, 3);
+            $table->decimal('overall_score', 5, 3);
             $table->jsonb('reasoning')->nullable();
             $table->boolean('shortlisted')->default(false);
             $table->timestamp('timestamp')->useCurrent();
