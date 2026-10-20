@@ -65,4 +65,13 @@ Route::middleware(['api'])->prefix('v1')->group(function () {
         Route::post('grant', [App\Http\Controllers\EscalationController::class, 'grant']);
         Route::post('revoke', [App\Http\Controllers\EscalationController::class, 'revoke']);
     });
+
+    // Chat endpoints (ported from cchat.adlr.ir)
+    // 1st evaluation: plain OpenAI chat-completions payload
+    Route::post('chat/completions', [App\Modules\Chat\Http\Controllers\ChatController::class, 'completions'])
+        ->name('chat.completions');
+
+    // 2nd evaluation: legacy RAG payload with collection_id + top_k
+    Route::post('chat/query', [App\Modules\Chat\Http\Controllers\ChatController::class, 'query'])
+        ->name('chat.query');
 });
