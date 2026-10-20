@@ -40,3 +40,9 @@ test*.php
 debug*.php
 laravel
 *.bak
+
+# Scratch/dev artifacts (never commit)
+probe_llm.php
+seed_candidates.php
+seed_candidates2.php
+sima
