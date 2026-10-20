@@ -35,19 +35,8 @@ class DepartmentController extends Controller
         $departments = $query->withCount('employees')->get();
 
         return response()->json([
-            'data' => $departments->map(fn($d) => [
-                'id' => $d->id,
-                'name' => $d->name,
-                'description' => $d->description,
-                'parent_id' => $d->parent_id,
-                'location' => $d->location,
-                'budget' => $d->budget,
-                'headcount' => $d->headcount,
-                'type' => $d->type,
-                'employee_count' => $d->employees_count,
-                'created_at' => $d->created_at,
-                'updated_at' => $d->updated_at,
-            ]),
+            'success' => true,
+            'departments' => $departments->map(fn($d) => $this->present($d))->toArray(),
         ]);
     }
 
@@ -61,55 +50,46 @@ class DepartmentController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
+            'code' => 'sometimes|string|max:50|unique:departments,code',
             'description' => 'nullable|string',
             'parent_id' => 'nullable|exists:departments,id',
+            'manager_id' => 'nullable|exists:users,id',
             'location' => 'nullable|string|max:255',
             'budget' => 'nullable|numeric|min:0',
             'headcount' => 'nullable|integer|min:0',
             'type' => 'nullable|string|max:50',
+            'is_active' => 'sometimes|boolean',
         ]);
 
         $department = Department::create($validated);
 
         return response()->json([
-            'message' => 'Department created successfully.',
-            'data' => [
-                'id' => $department->id,
-                'name' => $department->name,
-                'parent_id' => $department->parent_id,
-                'type' => $department->type,
-            ],
+            'success' => true,
+            'department' => $this->present($department),
         ], 201);
     }
 
     /**
      * Display the specified department.
      *
-     * @param int $id
+     * @param string $id
      * @return JsonResponse
      */
-    public function show(int $id): JsonResponse
+    public function show(string $id): JsonResponse
     {
         $department = Department::with(['employees', 'manager', 'parent', 'children'])
             ->find($id);
 
         if (! $department) {
-            return response()->json(['message' => 'Department not found.'], 404);
+            return response()->json([
+                'error' => 'Not found',
+                'message' => 'Department not found.',
+            ], 404);
         }
 
         return response()->json([
-            'data' => [
-                'id' => $department->id,
-                'name' => $department->name,
-                'description' => $department->description,
-                'parent_id' => $department->parent_id,
-                'location' => $department->location,
-                'budget' => $department->budget,
-                'headcount' => $department->headcount,
-                'type' => $department->type,
-                'created_at' => $department->created_at,
-                'updated_at' => $department->updated_at,
-            ],
+            'success' => true,
+            'department' => $this->present($department),
         ]);
     }
 
@@ -117,36 +97,65 @@ class DepartmentController extends Controller
      * Update the specified department.
      *
      * @param Request $request
-     * @param int $id
+     * @param string $id
      * @return JsonResponse
      */
-    public function update(Request $request, int $id): JsonResponse
+    public function update(Request $request, string $id): JsonResponse
     {
         $department = Department::find($id);
 
         if (! $department) {
-            return response()->json(['message' => 'Department not found.'], 404);
+            return response()->json([
+                'error' => 'Not found',
+                'message' => 'Department not found.',
+            ], 404);
         }
 
         $validated = $request->validate([
             'name' => 'sometimes|string|max:255',
+            'code' => 'sometimes|string|max:50|unique:departments,code,'.$department->id,
             'description' => 'nullable|string',
             'parent_id' => 'nullable|exists:departments,id',
+            'manager_id' => 'nullable|exists:users,id',
             'location' => 'nullable|string|max:255',
             'budget' => 'nullable|numeric|min:0',
             'headcount' => 'nullable|integer|min:0',
             'type' => 'nullable|string|max:50',
+            'is_active' => 'sometimes|boolean',
         ]);
 
         $department->update($validated);
 
         return response()->json([
-            'message' => 'Department updated successfully.',
-            'data' => [
-                'id' => $department->id,
-                'name' => $department->name,
-            ],
+            'success' => true,
+            'department' => $this->present($department->refresh()),
         ]);
+    }
+
+    /**
+     * Present a department in the API envelope shape.
+     *
+     * @param Department $department
+     * @return array
+     */
+    protected function present(Department $department): array
+    {
+        return [
+            'id' => $department->id,
+            'name' => $department->name,
+            'code' => $department->code,
+            'description' => $department->description,
+            'parent_id' => $department->parent_id,
+            'manager_id' => $department->manager_id,
+            'location' => $department->location,
+            'budget' => $department->budget,
+            'headcount' => $department->headcount,
+            'type' => $department->type,
+            'is_active' => (bool) $department->is_active,
+            'employee_count' => $department->employees_count ?? 0,
+            'created_at' => optional($department->created_at)->toIso8601String(),
+            'updated_at' => optional($department->updated_at)->toIso8601String(),
+        ];
     }
 
     /**

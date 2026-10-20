@@ -2,18 +2,123 @@
 
 namespace App\Modules\Assessment;
 
-use App\Database\Models\Candidate;
-use App\Database\Repositories\CandidateRepository;
+use App\Models\Candidate;
+use App\Models\CandidateAssessment;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Support\Carbon;
 
 class AssessmentController
 {
-    protected CandidateRepository $candidateRepository;
-
-    public function __construct(?CandidateRepository $candidateRepository = null)
+    public function store(Request $request): JsonResponse
     {
-        $this->candidateRepository = $candidateRepository ?? new CandidateRepository();
+        $validated = $request->validate([
+            'candidate_id' => 'required|string|exists:candidates,id',
+            'job_title' => 'sometimes|string|max:255',
+            'technical_score' => 'required|numeric|between:0,1',
+            'cultural_score' => 'required|numeric|between:0,1',
+            'reasoning' => 'sometimes|array',
+            'shortlisted' => 'sometimes|boolean',
+        ]);
+
+        $candidate = Candidate::find($validated['candidate_id']);
+        if ($candidate === null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Candidate not found',
+            ], 404);
+        }
+
+        $overallScore = ($validated['technical_score'] + $validated['cultural_score']) / 2;
+
+        $assessment = CandidateAssessment::create([
+            'id' => Str::uuid(),
+            'candidate_id' => $validated['candidate_id'],
+            'job_title' => $validated['job_title'] ?? null,
+            'technical_score' => $validated['technical_score'],
+            'cultural_score' => $validated['cultural_score'],
+            'overall_score' => $overallScore,
+            'reasoning' => $validated['reasoning'] ?? null,
+            'shortlisted' => $validated['shortlisted'] ?? false,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'assessment' => $assessment->toArray(),
+        ], 201);
+    }
+
+    public function update(Request $request, string $assessmentId): JsonResponse
+    {
+        $validated = $request->validate([
+            'technical_score' => 'sometimes|numeric|between:0,1',
+            'cultural_score' => 'sometimes|numeric|between:0,1',
+            'reasoning' => 'sometimes|array',
+            'shortlisted' => 'sometimes|boolean',
+            'job_title' => 'sometimes|string|max:255',
+        ]);
+
+        $assessment = CandidateAssessment::find($assessmentId);
+        if ($assessment === null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Assessment not found',
+            ], 404);
+        }
+
+        $assessment->fill($validated);
+        
+        // Recalculate overall score if either score was updated
+        if (array_key_exists('technical_score', $validated) || array_key_exists('cultural_score', $validated)) {
+            $technical = $validated['technical_score'] ?? $assessment->technical_score;
+            $cultural = $validated['cultural_score'] ?? $assessment->cultural_score;
+            $assessment->overall_score = ($technical + $cultural) / 2;
+        }
+
+        $assessment->save();
+
+        return response()->json([
+            'success' => true,
+            'assessment' => $assessment->toArray(),
+        ]);
+    }
+
+    public function show(string $assessmentId): JsonResponse
+    {
+        $assessment = CandidateAssessment::with('candidate')->find($assessmentId);
+        if ($assessment === null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Assessment not found',
+            ], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'assessment' => $assessment->toArray(),
+        ]);
+    }
+
+    public function index(Request $request): JsonResponse
+    {
+        $page = (int)($request->input('page', 1));
+        $perPage = (int)($request->input('per_page', 20));
+
+        $assessments = CandidateAssessment::with('candidate')
+            ->orderBy('created_at', 'desc')
+            ->paginate($perPage, ['*'], 'page', $page);
+
+        return response()->json([
+            'success' => true,
+            'assessments' => $assessments->map(fn($a) => $a->toArray())->toArray(),
+            'pagination' => [
+                'current_page' => $assessments->currentPage(),
+                'last_page' => $assessments->lastPage(),
+                'total' => $assessments->total(),
+                'per_page' => $assessments->perPage(),
+            ],
+        ]);
     }
 
     public function assess(Request $request, string $candidateId): JsonResponse
@@ -26,7 +131,7 @@ class AssessmentController
             'interview_date' => 'sometimes|date',
         ]);
 
-        $candidate = $this->candidateRepository->findById($candidateId);
+        $candidate = Candidate::find($candidateId);
         if ($candidate === null) {
             return response()->json([
                 'success' => false,
@@ -34,57 +139,24 @@ class AssessmentController
             ], 404);
         }
 
-        $overallScore = ($validated['technical_score'] + $validated['cultural_score']) / 2;
+        // Convert from percentage to decimal for internal storage
+        $technicalScore = $validated['technical_score'] / 100;
+        $culturalScore = $validated['cultural_score'] / 100;
 
-        $assessment = [
-            'candidate_id' => $candidateId,
-            'technical_score' => $validated['technical_score'],
-            'cultural_score' => $validated['cultural_score'],
-            'overall_score' => round($overallScore, 2),
-            'feedback' => $validated['feedback'],
-            'interviewer' => $validated['interviewer'],
-            'interview_date' => $validated['interview_date'] ?? now()->toDateString(),
-            'created_at' => now()->toISOString(),
-        ];
+        $overallScore = ($technicalScore + $culturalScore) / 2;
 
         return response()->json([
             'success' => true,
-            'assessment' => $assessment,
-        ]);
-    }
-
-    public function show(string $candidateId): JsonResponse
-    {
-        $candidate = $this->candidateRepository->findById($candidateId);
-        if ($candidate === null) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Candidate not found',
-            ], 404);
-        }
-
-        return response()->json([
-            'success' => true,
-            'candidate_id' => $candidateId,
-            'candidate' => $candidate->toArray(),
-        ]);
-    }
-
-    public function index(Request $request): JsonResponse
-    {
-        $page = (int)($request->input('page', 1));
-        $perPage = (int)($request->input('per_page', 20));
-
-        $result = $this->candidateRepository->findAll($page, $perPage);
-
-        $data = array_map(fn($c) => $c->toArray(), $result['data']);
-
-        return response()->json([
-            'success' => true,
-            'data' => $data,
-            'total' => $result['total'],
-            'page' => $result['page'],
-            'per_page' => $result['per_page'],
+            'assessment' => [
+                'candidate_id' => $candidateId,
+                'technical_score' => round($technicalScore, 3),
+                'cultural_score' => round($culturalScore, 3),
+                'overall_score' => round($overallScore, 3),
+                'feedback' => $validated['feedback'],
+                'interviewer' => $validated['interviewer'],
+                'interview_date' => $validated['interview_date'] ?? now()->toDateString(),
+                'created_at' => now()->toISOString(),
+            ],
         ]);
     }
 

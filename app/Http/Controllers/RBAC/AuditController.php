@@ -39,24 +39,18 @@ class AuditController extends Controller
         $logs = $query->latest()->paginate($request->input('per_page', 20));
 
         return response()->json([
-            'data' => $logs->map(fn($log) => [
+            'success' => true,
+            'logs' => $logs->map(fn($log) => [
                 'id' => $log->id,
                 'action' => $log->action,
-                'target_type' => $log->target_type,
-                'target_id' => $log->target_id,
-                'changes' => $log->changes,
-                'ip_address' => $log->ip_address,
-                'user' => $log->user ? [
-                    'id' => $log->user->id,
-                    'name' => $log->user->name,
-                    'email' => $log->user->email,
-                ] : null,
+                'model' => $log->target_type,
                 'created_at' => $log->created_at->toIso8601String(),
             ]),
-            'meta' => [
+            'pagination' => [
                 'current_page' => $logs->currentPage(),
-                'last_page' => $logs->lastPage(),
+                'per_page' => $logs->perPage(),
                 'total' => $logs->total(),
+                'last_page' => $logs->lastPage(),
             ],
         ]);
     }
@@ -77,21 +71,26 @@ class AuditController extends Controller
             ->groupBy('action')
             ->get();
 
-        $userStats = AuditLog::where('created_at', '>=', $since)
-            ->selectRaw('user_id, COUNT(*) as count')
-            ->groupBy('user_id')
-            ->with('user')
-            ->get();
+        $totalLogs = AuditLog::where('created_at', '>=', $since)->count();
+
+        $recentActivity = AuditLog::where('created_at', '>=', $since)
+            ->latest()
+            ->limit(10)
+            ->get()
+            ->map(fn($log) => [
+                'id' => $log->id,
+                'action' => $log->action,
+                'model' => $log->target_type,
+                'created_at' => $log->created_at->toIso8601String(),
+            ]);
 
         return response()->json([
-            'period_days' => $days,
-            'total_events' => AuditLog::where('created_at', '>=', $since)->count(),
-            'by_action' => $stats->pluck('count', 'action'),
-            'by_user' => $userStats->map(fn($s) => [
-                'user_id' => $s->user_id,
-                'name' => $s->user?->name ?? 'Unknown',
-                'count' => $s->count,
-            ]),
+            'success' => true,
+            'stats' => [
+                'total_logs' => $totalLogs,
+                'actions_breakdown' => $stats->pluck('count', 'action'),
+                'recent_activity' => $recentActivity,
+            ],
         ]);
     }
 }

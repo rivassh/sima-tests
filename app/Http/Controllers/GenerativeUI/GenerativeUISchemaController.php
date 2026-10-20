@@ -3,90 +3,85 @@
 namespace App\Http\Controllers\GenerativeUI;
 
 use App\Http\Controllers\Controller;
-use App\Services\UI\Schema\UiSchemaFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class GenerativeUISchemaController extends Controller
 {
     public function dashboardSchema(Request $request): JsonResponse
     {
-        $widgets = [
-            $this->createMetricCard('Total Candidates', 'candidates'),
-            $this->createMetricCard('Active Jobs', 'jobs'),
-            $this->createBarChart('Hiring Pipeline'),
-            $this->createDataTable('Recent Candidates'),
+        $validated = $request->validate([
+            'widgets' => 'required|array',
+            'layout' => 'sometimes|string',
+            'filters' => 'sometimes|array',
+        ]);
+
+        $widgetsInput = $validated['widgets'];
+        $layout = $validated['layout'] ?? 'grid';
+        $filters = $validated['filters'] ?? [];
+
+        $widgets = [];
+        foreach ($widgetsInput as $index => $widgetType) {
+            $widgets[] = $this->createWidgetSchema($widgetType, $index, $filters);
+        }
+
+        return response()->json([
+            'success' => true,
+            'schema' => [
+                'version' => '1.0',
+                'widgets' => $widgets,
+                'layout' => $layout,
+            ],
+        ]);
+    }
+
+    protected function createWidgetSchema(string $type, int $index, array $filters): array
+    {
+        $config = $this->getWidgetConfig($type, $filters);
+
+        return [
+            'type' => $type,
+            'id' => Str::uuid()->toString(),
+            'title' => ucfirst($type) . ' Widget',
+            'config' => $config,
         ];
-
-        $schema = UiSchemaFactory::createFromData([
-            'type' => 'container',
-            'title' => 'Talent Acquisition Dashboard',
-            'props' => [
-                'class' => 'dashboard-grid',
-                'tag' => 'section',
-                'direction' => 'ltr',
-                'gap' => 16,
-                'padding' => 24,
-                'margin' => 8,
-            ],
-            'children' => $widgets,
-        ]);
-
-        $data = [
-            'schema' => $schema,
-            'version' => UiSchemaFactory::SCHEMA_VERSION,
-            'timestamp' => now()->toISOString(),
-        ];
-
-        return new JsonResponse($data, 200);
     }
 
-    protected function createMetricCard(string $title, string $metricKey): array
+    protected function getWidgetConfig(string $type, array $filters): array
     {
-        return UiSchemaFactory::createFromData([
-            'type' => 'card',
-            'title' => $title,
-            'props' => [
-                'metricKey' => $metricKey,
-                'value' => null,
-                'trend' => null,
-                'format' => 'number',
-                'elevation' => true,
-                'bordered' => false,
-            ],
-        ]);
-    }
-
-    protected function createBarChart(string $title): array
-    {
-        return UiSchemaFactory::createFromData([
-            'type' => 'chart',
-            'title' => $title,
-            'props' => [
-                'chart_type' => 'bar',
-                'metricKey' => 'pipeline_by_stage',
-                'data' => [],
-                'options' => [
-                    'responsive' => true,
-                    'scales' => ['y' => ['beginAtZero' => true]],
-                ],
-                'height' => 300,
-            ],
-        ]);
-    }
-
-    protected function createDataTable(string $title): array
-    {
-        return UiSchemaFactory::createFromData([
-            'type' => 'grid',
-            'title' => $title,
-            'props' => [
-                'columns' => 1,
-                'gap' => 8,
-                'responsive' => true,
-                'resource' => 'candidates.recent',
-                'fields' => ['name', 'position', 'status', 'applied_at'],
-            ],
-        ]);
+        switch ($type) {
+            case 'chart':
+                return [
+                    'chart_type' => 'bar',
+                    'metric_key' => 'pipeline_by_stage',
+                    'filters' => $filters,
+                    'height' => 300,
+                ];
+            case 'table':
+                return [
+                    'columns' => ['name', 'position', 'status', 'applied_at'],
+                    'resource' => 'candidates.recent',
+                    'filters' => $filters,
+                ];
+            case 'card':
+                return [
+                    'metric_key' => 'total_candidates',
+                    'format' => 'number',
+                    'filters' => $filters,
+                ];
+            case 'form':
+                return [
+                    'fields' => ['name', 'email', 'skills'],
+                    'action' => '/api/v1/candidates',
+                    'method' => 'POST',
+                    'filters' => $filters,
+                ];
+            default:
+                return [
+                    'type' => $type,
+                    'filters' => $filters,
+                ];
+        }
     }
 }
