@@ -3,85 +3,76 @@
 namespace App\Http\Controllers\AI;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Chat\Services\ChatQueryService;
 use App\Services\AI\Contracts\LLMClientInterface;
-use App\Services\AI\DTO\ChatCompletionRequest;
-use App\Services\AI\Exceptions\LLMClientException;
-use App\Services\AI\Streaming\SSEHandler;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
+use Throwable;
 
+/**
+ * Legacy AI chat endpoints (backward-compatible surface for the SIMA chatbot).
+ *
+ * The canonical, tested API lives in the Chat module at
+ * /api/v1/chat/completions and /api/v1/chat/query. These controllers mirror
+ * that contract under the older /api/ai/* family so callers can switch without
+ * changing their URL shape.
+ */
 class ChatController extends Controller
 {
     protected LLMClientInterface $llmClient;
-    protected SSEHandler $sseHandler;
+    protected ChatQueryService $chatService;
 
-    public function __construct(LLMClientInterface $llmClient, SSEHandler $sseHandler)
+    public function __construct(LLMClientInterface $llmClient, ChatQueryService $chatService)
     {
         $this->llmClient = $llmClient;
-        $this->sseHandler = $sseHandler;
+        $this->chatService = $chatService;
     }
 
-    public function chat(Request $request): \Illuminate\Http\JsonResponse
+    public function chat(Request $request): JsonResponse
     {
-        $validated = $request->validate([
-            'model' => 'required|string',
-            'messages' => 'required|array',
-            'messages.*.role' => 'required|in:system,user,assistant',
-            'messages.*.content' => 'required|string',
-            'temperature' => 'sometimes|numeric|between:0,2',
-            'max_tokens' => 'sometimes|integer|min:1',
-        ]);
+        $validated = $this->validateChatRequest($request);
 
-        try {
-            $chatRequest = new ChatCompletionRequest(
-                model: $validated['model'],
-                messages: $validated['messages'],
-                temperature: $validated['temperature'] ?? 0.7,
-                max_tokens: $validated['max_tokens'] ?? null,
-                stream: false
-            );
-
-            $response = $this->llmClient->chat($chatRequest);
-
-            return response()->json([
-                'status' => 'success',
-                'data' => [
-                    'id' => $response->id,
-                    'object' => $response->object,
-                    'created' => $response->created,
-                    'model' => $response->model,
-                    'choices' => $response->choices,
-                ],
-            ]);
-        } catch (LLMClientException $e) {
-            return response()->json([
-                'status' => 'error',
-                'message' => $e->getMessage(),
-                'code' => $e->getCode(),
-            ], $e->getCode() >= 400 && $e->getCode() < 600 ? $e->getCode() : 500);
-        }
+        return $this->chatService->complete(
+            messages: $validated['messages'],
+            model: $validated['model'],
+            temperature: $validated['temperature'] ?? 0.7,
+            maxTokens: $validated['max_tokens'] ?? null,
+        );
     }
 
-    public function stream(Request $request): Response
+    public function stream(Request $request): \Illuminate\Http\StreamResponse
     {
-        $validated = $request->validate([
-            'model' => 'required|string',
-            'messages' => 'required|array',
-            'messages.*.role' => 'required|in:system,user,assistant',
-            'messages.*.content' => 'required|string',
-            'temperature' => 'sometimes|numeric|between:0,2',
-            'max_tokens' => 'sometimes|integer|min:1',
-        ]);
+        $validated = $this->validateChatRequest($request);
 
-        return response()->stream(function () use ($validated) {
-            foreach ($this->sseHandler->streamChat(
-                messages: $validated['messages'],
-                model: $validated['model'],
-                temperature: $validated['temperature'] ?? 0.7
-            ) as $event) {
-                echo $event;
-                ob_flush();
-                flush();
+        $model = $validated['model'];
+        $temperature = $validated['temperature'] ?? 0.7;
+        $messages = $validated['messages'];
+
+        return response()->stream(function () use ($messages, $model, $temperature) {
+            echo $this->formatSSE('data: {"type":"start","model":"' . $model . '"}\n\n');
+            ob_flush();
+            flush();
+
+            try {
+                foreach ($this->llmClient->chatStreaming($messages, $model, $temperature) as $chunk) {
+                    $content = $chunk->getContent();
+                    if ($content !== '') {
+                        echo $this->formatSSE(json_encode([
+                            'type' => 'content',
+                            'content' => $content,
+                            'model' => $chunk->getModel(),
+                        ], JSON_UNESCAPED_UNICODE) . "\n\n");
+                    }
+                    ob_flush();
+                    flush();
+                }
+
+                echo $this->formatSSE('data: {"type":"complete","model":"' . $model . '"}\n\n');
+            } catch (Throwable $e) {
+                echo $this->formatSSE(json_encode([
+                    'type' => 'error',
+                    'message' => $e->getMessage(),
+                ], JSON_UNLCAPED_UNICODE) . "\n\n");
             }
         }, 200, [
             'Content-Type' => 'text/event-stream',
@@ -89,5 +80,22 @@ class ChatController extends Controller
             'Connection' => 'keep-alive',
             'X-Accel-Buffering' => 'no',
         ]);
+    }
+
+    protected function validateChatRequest(Request $request): array
+    {
+        return $request->validate([
+            'model' => 'required|string',
+            'messages' => 'required|array',
+            'messages.*.role' => 'required|in:system,user,assistant',
+            'messages.*.content' => 'required|string',
+            'temperature' => 'sometimes|numeric|between:0,2',
+            'max_tokens' => 'sometimes|integer|min:1',
+        ]);
+    }
+
+    protected function formatSSE(string $event): string
+    {
+        return $event;
     }
 }

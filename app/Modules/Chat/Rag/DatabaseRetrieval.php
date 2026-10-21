@@ -2,6 +2,7 @@
 
 namespace App\Modules\Chat\Rag;
 
+use App\Modules\Chat\Contracts\CollectionRegistryInterface;
 use App\Modules\Chat\Contracts\RagRetrieverInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -9,16 +10,20 @@ use Illuminate\Support\Facades\Log;
 /**
  * Postgres-backed RAG retrieval implementation.
  *
- * Searches the job_posts and candidates tables using ILIKE for Persian text
+ * Searches the tables backing each collection using ILIKE for Persian text
  * matching. Does not require Elasticsearch, so the RAG leg works with only
  * Postgres running. Compatible with SQLite for testing.
  */
 class DatabaseRetrieval implements RagRetrieverInterface
 {
     /**
-     * Per-collection field mapping: searchable text fields and display fields.
+     * Backward-compatible default collections used when the registry has no
+     * entry. Kept in sync with config/collections.php and updated as new
+     * domain collections are added.
+     *
+     * @var array<string, array{table: string, text: array<int, string>, display: array<int, string>, label: string, doc_type: string}>
      */
-    protected array $collectionSources = [
+    protected static array $defaults = [
         'jobvision-chat' => [
             'table' => 'job_posts',
             'text' => ['title', 'description', 'skills'],
@@ -35,9 +40,19 @@ class DatabaseRetrieval implements RagRetrieverInterface
         ],
     ];
 
+    public function __construct(protected CollectionRegistryInterface $registry)
+    {
+    }
+
     public function retrieve(string $collectionName, string $query, int $topK): array
     {
-        $source = $this->collectionSources[$collectionName] ?? $this->collectionSources['jobvision-chat'];
+        $source = $this->resolveSource($collectionName);
+
+        if (! $source) {
+            Log::warning('Unknown collection for RAG', ['collection' => $collectionName]);
+
+            return [];
+        }
 
         if (! $this->tableExists($source['table'])) {
             Log::warning('RAG collection table missing', [
@@ -127,6 +142,45 @@ class DatabaseRetrieval implements RagRetrieverInterface
     /**
      * @return array<int, string>
      */
+    /**
+     * Resolve the source fields for a collection.
+     *
+     * Falls back to the hardcoded defaults (kept in sync with config/collections.php)
+     * when the registry does not declare the collection explicitly. For file-backed
+     * collections there is no table to scan, so this returns null and retrieval is
+     * delegated to the vector layer instead.
+     */
+    protected function resolveSource(string $collectionName): ?array
+    {
+        $registry = $this->registry->get($collectionName);
+
+        if ($registry !== null) {
+            if (($registry['source_type'] ?? 'table') === 'files') {
+                return null;
+            }
+
+            if (($registry['table'] ?? '') === '') {
+                return null;
+            }
+
+            $source = [
+                'table' => (string) $registry['table'],
+                'text' => array_values(array_filter((array) $registry['text_columns'] ?? [])),
+                'display' => array_values(array_filter((array) $registry['display_columns'] ?? [])),
+                'label' => (string) ($registry['label_column'] ?? 'id'),
+                'doc_type' => (string) ($registry['doc_type'] ?? 'document'),
+            ];
+
+            return $source;
+        }
+
+        if (isset(self::$defaults[$collectionName])) {
+            return self::$defaults[$collectionName];
+        }
+
+        return null;
+    }
+
     protected function tokenize(string $query): array
     {
         $normalized = mb_strtolower(trim($query), 'UTF-8');

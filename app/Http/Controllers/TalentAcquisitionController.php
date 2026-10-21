@@ -34,6 +34,13 @@ class TalentAcquisitionController extends Controller
             'job_requirements.title' => 'nullable|string',
             'job_requirements.required_skills' => 'nullable|array',
             'job_requirements.min_experience_years' => 'nullable|numeric',
+            'job_requirements.requirements' => 'nullable|array',
+            'job_requirements.requirements.*.skill' => 'nullable|string',
+            'job_requirements.requirements.*.weight' => 'nullable|numeric',
+            'job_requirements.requirements.*.min_experience' => 'nullable|numeric',
+            'job_requirements.requirements.*.priority' => 'nullable|string',
+            'job_requirements.requirements.*.category' => 'nullable|string',
+            'job_requirements.requirements.*.description' => 'nullable|string',
         ]);
 
         if ($validator->fails()) {

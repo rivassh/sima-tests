@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    'jobvision' => [
+        'source_key' => env('JOBVISION_SOURCE_KEY', 'jobvision'),
+        'corpus_key' => env('JOBVISION_CORPUS_KEY', 'job_posts'),
+        'page_size' => env('JOBVISION_PAGE_SIZE', 20),
+        'base_url' => env('JOBVISION_BASE_URL', 'https://employerapi.jobvision.ir'),
+        'endpoint' => env('JOBVISION_ENDPOINT', 'api/v1.0/JobPost/GetListOfJobPosts'),
+        'auth_token' => env('JOBVISION_AUTH_TOKEN', ''),
+    ],
 ];

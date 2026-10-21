@@ -66,12 +66,19 @@ Route::middleware(['api'])->prefix('v1')->group(function () {
         Route::post('revoke', [App\Http\Controllers\EscalationController::class, 'revoke']);
     });
 
-    // Chat endpoints (ported from cchat.adlr.ir)
-    // 1st evaluation: plain OpenAI chat-completions payload
-    Route::post('chat/completions', [App\Modules\Chat\Http\Controllers\ChatController::class, 'completions'])
-        ->name('chat.completions');
+// Chat endpoints (ported from cchat.adlr.ir)
+// 1st evaluation: plain OpenAI chat-completions payload
+Route::post('chat/completions', [App\Modules\Chat\Http\Controllers\ChatController::class, 'completions'])
+    ->name('chat.completions')
+    ->middleware('throttle:chat_completions');
 
-    // 2nd evaluation: legacy RAG payload with collection_id + top_k
-    Route::post('chat/query', [App\Modules\Chat\Http\Controllers\ChatController::class, 'query'])
-        ->name('chat.query');
+// 2nd evaluation: legacy RAG payload with collection_id + top_k
+Route::post('chat/query', [App\Modules\Chat\Http\Controllers\ChatController::class, 'query'])
+    ->name('chat.query')
+    ->middleware('throttle:chat_query');
+
+// Knowledge collections available for RAG-grounded queries
+Route::get('chat/collections', [App\Modules\Chat\Http\Controllers\ChatController::class, 'collections'])
+    ->name('chat.collections')
+    ->middleware('throttle:chat_query');
 });

@@ -6,6 +6,7 @@ use App\Services\AI\Contracts\LLMClientInterface;
 use App\Services\AI\Contracts\MessageInterface;
 use App\Services\AI\Contracts\ResponseInterface;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
@@ -50,6 +51,20 @@ class MimoAdapterClient implements LLMClientInterface
     }
 
     /**
+     * Pending request with an explicit timeout.
+     *
+     * Every outbound call must be bounded: the adapter proxies an upstream LLM
+     * that can stall for minutes, and an unbounded request hangs the worker.
+     *
+     * @return \Illuminate\Http\Client\PendingRequest
+     */
+    protected function http(): \Illuminate\Http\Client\PendingRequest
+    {
+        return Http::timeout((int) config('llm.timeout', 120))
+            ->connectTimeout((int) config('llm.connect_timeout', 10));
+    }
+
+    /**
      * {@inheritdoc}
      */
     public function chatNonStreaming(
@@ -60,7 +75,7 @@ class MimoAdapterClient implements LLMClientInterface
     ): ResponseInterface {
         $model = $model ?: config('llm.default_model', 'youse');
 
-        $response = Http::withHeaders([
+        $response = $this->http()->withHeaders([
             'Authorization' => 'Bearer ' . $this->apiKey,
             'Content-Type' => 'application/json',
         ])->withBody(
@@ -92,7 +107,7 @@ class MimoAdapterClient implements LLMClientInterface
     ): \Generator {
         $model = $model ?: config('llm.default_model', 'youse');
 
-        $response = Http::withHeaders([
+        $response = $this->http()->withHeaders([
             'Authorization' => 'Bearer ' . $this->apiKey,
             'Content-Type' => 'application/json',
         ])->withBody(
@@ -199,7 +214,7 @@ class MimoAdapterClient implements LLMClientInterface
             'max_tokens' => $maxTokens,
         ];
 
-        $response = Http::withHeaders([
+        $response = $this->http()->withHeaders([
             'Authorization' => 'Bearer ' . $this->apiKey,
             'Content-Type' => 'application/json',
         ])->withBody(json_encode($payload), 'application/json')
@@ -255,6 +270,44 @@ class MimoAdapterClient implements LLMClientInterface
         }
 
         return ['role' => 'user', 'content' => (string) $message];
+    }
+
+    /**
+     * Lightweight HTTP health probe of the adapter gateway.
+     */
+    public function healthCheck(): bool
+    {
+        try {
+            $response = Http::timeout(5)->connectTimeout(2)->get($this->baseUrl . '/health');
+
+            return $response->successful();
+        } catch (\Throwable $e) {
+            Log::error('Health check failed', ['error' => $e->getMessage()]);
+
+            return false;
+        }
+    }
+
+    /**
+     * List available models from the gateway API (legacy copy of GatewayApi.listModels()).
+     */
+    public function listModels(): array
+    {
+        $paths = ['/', '/v1/'];
+
+        foreach ($paths as $suffix) {
+            try {
+                $response = Http::timeout(5)->connectTimeout(2)->get($this->baseUrl . $suffix . 'models');
+
+                if ($response->successful()) {
+                    return $response->json('data', []);
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Failed to list models (' . $suffix . ')', ['error' => $e->getMessage()]);
+            }
+        }
+
+        return [];
     }
 
     /**

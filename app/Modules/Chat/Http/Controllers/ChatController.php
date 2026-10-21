@@ -3,6 +3,7 @@
 namespace App\Modules\Chat\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Chat\Contracts\CollectionRegistryInterface;
 use App\Modules\Chat\Services\ChatQueryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -30,18 +31,35 @@ class ChatController extends Controller
      * Accepts the 1st.prmpt.hlp payload shape:
      *   { model, messages, temperature, max_tokens }
      *
+     * Optionally accepts `conversation_id` so the server can keep the thread
+     * and send the previous turns back with every prompt.
+     *
+     * Optionally accepts `tools` — OpenAI-function-tool definitions. When present,
+     * the LLM may return `tool_calls` in the response; these will be executed
+     * via the ToolRegistry and the conversation fed back for a final answer.
+     *
      * @param Request $request
      * @return JsonResponse
      */
     public function completions(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'model' => 'required|string',
-            'messages' => 'required|array',
+            'model' => 'required|string|max:64',
+            'messages' => 'required|array|max:50',
             'messages.*.role' => 'required|in:system,user,assistant',
-            'messages.*.content' => 'required|string',
+            'messages.*.content' => 'required|string|max:4000',
+            'messages.*.name' => 'sometimes|string|max:64',
             'temperature' => 'sometimes|numeric|between:0,2',
-            'max_tokens' => 'sometimes|integer|min:1',
+            'max_tokens' => 'sometimes|integer|between:1,8192',
+            'conversation_id' => 'sometimes|string|max:64',
+            'context_collection' => 'sometimes|string|max:64',
+            'tools' => 'sometimes|array|max:10',
+            'tools.*.type' => 'required|in:function',
+            'tools.*.function.name' => 'required|string|max:64',
+            'tools.*.function.description' => 'required|string|max:500',
+            'tools.*.function.parameters' => 'required|array',
+            'tools.*.function.parameters.properties' => 'sometimes|array',
+            'tool_choice' => 'sometimes|in:auto,none,required',
         ]);
 
         return $this->chatService->complete(
@@ -49,6 +67,11 @@ class ChatController extends Controller
             model: $validated['model'] ?? 'youse',
             temperature: $validated['temperature'] ?? 0.7,
             maxTokens: $validated['max_tokens'] ?? null,
+            conversationId: $validated['conversation_id'] ?? null,
+            userId: $this->resolveUserId($request),
+            contextCollection: $validated['context_collection'] ?? null,
+            tools: $validated['tools'] ?? null,
+            toolChoice: $validated['tool_choice'] ?? null,
         );
     }
 
@@ -64,14 +87,15 @@ class ChatController extends Controller
     public function query(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'model' => 'required|string',
-            'messages' => 'required|array',
+            'model' => 'required|string|max:64',
+            'messages' => 'required|array|max:50',
             'messages.*.role' => 'required|in:system,user,assistant',
-            'messages.*.content' => 'required|string',
+            'messages.*.content' => 'required|string|max:4000',
             'temperature' => 'sometimes|numeric|between:0,2',
-            'max_tokens' => 'sometimes|integer|min:1',
-            'collection_id' => 'required|string',
-            'top_k' => 'required|integer|min:1',
+            'max_tokens' => 'sometimes|integer|between:1,8192',
+            'collection_id' => 'required|string|max:64',
+            'top_k' => 'sometimes|integer|between:1,100',
+            'conversation_id' => 'sometimes|string|max:64',
         ]);
 
         return $this->chatService->completeWithCollection(
@@ -81,6 +105,50 @@ class ChatController extends Controller
             topK: $validated['top_k'],
             temperature: $validated['temperature'] ?? 0.3,
             maxTokens: $validated['max_tokens'] ?? null,
+            conversationId: $validated['conversation_id'] ?? null,
+            userId: $this->resolveUserId($request),
         );
+    }
+
+    /**
+     * List the registered knowledge collections.
+     *
+     * Every collection is a searchable corpus (job posts, candidates,
+     * organizational docs, HR policies, engineering standards). Clients use
+     * this to offer a topic picker and to target `collection_id` on the
+     * query endpoint.
+     */
+    public function collections(CollectionRegistryInterface $registry): JsonResponse
+    {
+        $items = [];
+
+        foreach ($registry->all() as $name => $config) {
+            if (($config['enabled'] ?? true) === false) {
+                continue;
+            }
+
+            $items[] = [
+                'id' => $name,
+                'label' => (string) ($config['label'] ?? $name),
+                'description' => (string) ($config['description'] ?? ''),
+                'source_type' => (string) ($config['source_type'] ?? 'table'),
+                'doc_type' => (string) ($config['doc_type'] ?? 'document'),
+            ];
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $items,
+        ]);
+    }
+
+    /**
+     * Identify the caller when the request is authenticated; guests stay null.
+     */
+    protected function resolveUserId(Request $request): ?string
+    {
+        $user = $request->user();
+
+        return $user?->getAuthIdentifier() !== null ? (string) $user->getAuthIdentifier() : null;
     }
 }

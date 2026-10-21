@@ -15,6 +15,10 @@ use Illuminate\Http\JsonResponse;
  * Mirrors cchat's ChatQueryService::query() flow:
  *   parseIntent() -> deterministic match / LLM path
  *   LlmService::complete() -> OpenWebUIProvider::complete()
+ *
+ * Conversation history is handled by ConversationHistoryService: every prompt
+ * carries the previous turns, and both the question and the answer are
+ * persisted so the next turn can be grounded in them.
  */
 
 class ChatQueryService
@@ -23,43 +27,179 @@ class ChatQueryService
     protected IntentParser $intentParser;
     protected PromptBuilder $promptBuilder;
     protected RagRetrieverInterface $retriever;
+    protected ConversationHistoryService $history;
+    protected \App\Modules\Chat\Tools\ToolRegistry $toolRegistry;
 
     public function __construct(
         ChatProviderInterface $llmProvider,
         IntentParser $intentParser,
         PromptBuilder $promptBuilder,
-        RagRetrieverInterface $retriever
+        RagRetrieverInterface $retriever,
+        ConversationHistoryService $history,
+        \App\Modules\Chat\Tools\ToolRegistry $toolRegistry
     ) {
         $this->llmProvider = $llmProvider;
         $this->intentParser = $intentParser;
         $this->promptBuilder = $promptBuilder;
         $this->retriever = $retriever;
+        $this->history = $history;
+        $this->toolRegistry = $toolRegistry;
+    }
+
+    /**
+     * Handle a chat completion request with native tool-calling support.
+     *
+     * When $tools is provided, the LLM may return `tool_calls` in the
+     * response. Each tool call is executed against the ToolRegistry, the
+     * result is appended to the conversation, and the LLM is called again
+     * for a final answer. This repeats up to $maxToolRounds times.
+     *
+     * @param array $messages Array of message objects (each with role, content, name).
+     * @param string $model Optional model name.
+     * @param float $temperature Optional temperature.
+     * @param int|null $maxTokens Optional max tokens.
+     * @param array $tools Array of OpenAI-function-tool definitions.
+     * @param int $maxToolRounds Maximum number of tool-call round trips (default 5).
+     * @param string|null $toolChoice Optional tool_choice directive for the first round.
+     * @return JsonResponse
+     */
+    public function completeWithTools(array $messages, string $model, float $temperature, ?int $maxTokens, array $tools, int $maxToolRounds = 5, ?string $conversationId = null, ?string $userId = null, ?string $toolChoice = null): JsonResponse
+    {
+        // Parse intent for metrics/routing (does not alter flow).
+        $intent = $this->intentParser->classify($messages);
+
+        $conversation = $this->history->resolveConversation($conversationId, $userId);
+        $stored = $this->history->recentMessages((int) $conversation->id);
+        $messages = $this->history->merge($messages, $stored);
+
+        // Ground the prompt with retrieved knowledge BEFORE the tool loop, so
+        // a tool-calling turn still sees the same context a plain turn does.
+        $enhancedMessages = $this->groundWithContext($messages);
+
+        $response = $this->llmProvider->completeWithTools($enhancedMessages, $tools, $model, $temperature, $maxTokens, $toolChoice);
+
+        $round = 0;
+        $executedToolCalls = [];
+
+        while (isset($response['choices'][0]['message']['tool_calls']) && $round < $maxToolRounds) {
+            $round++;
+            $assistantMessage = $response['choices'][0]['message'];
+            $enhancedMessages[] = $assistantMessage;
+
+            foreach ($assistantMessage['tool_calls'] as $toolCall) {
+                $function = $toolCall['function'] ?? [];
+                $name = $function['name'] ?? '';
+                $args = isset($function['arguments'])
+                    ? (is_string($function['arguments'])
+                        ? json_decode($function['arguments'], true)
+                        : $function['arguments'])
+                    : [];
+
+                try {
+                    $result = $this->toolRegistry->call($name, $args);
+                } catch (\Throwable $e) {
+                    $result = ['error' => $e->getMessage()];
+                }
+
+                $executedToolCalls[] = [
+                    'id' => $toolCall['id'] ?? '',
+                    'type' => $toolCall['type'] ?? 'function',
+                    'function' => [
+                        'name' => $name,
+                        'arguments' => is_string($function['arguments'] ?? '') ? $function['arguments'] : json_encode($args, JSON_UNESCAPED_UNICODE),
+                    ],
+                    'result' => $result,
+                ];
+
+                $enhancedMessages[] = [
+                    'role' => 'tool',
+                    'tool_call_id' => $toolCall['id'] ?? '',
+                    'content' => json_encode($result, JSON_UNESCAPED_UNICODE),
+                ];
+            }
+
+            // Follow-up rounds must not force another tool call, otherwise the
+            // model can never produce the final answer.
+            $response = $this->llmProvider->completeWithTools($enhancedMessages, $tools, $model, $temperature, $maxTokens, 'auto');
+        }
+
+        $answer = $response['choices'][0]['message']['content'] ?? $response['content'] ?? '';
+        $this->history->persist($messages, $stored, $conversation, (string) $answer, [
+            'intent' => $intent['intent'] ?? null,
+            'channel' => 'completions',
+            'tool_rounds' => $round,
+        ]);
+
+        return $this->formatResponse($response, $model, (int) $conversation->id, $executedToolCalls);
     }
 
     /**
      * Handle a chat completion request without explicit RAG context
      * (the "1st prompt" shape: plain chat-completions body).
+     *
+     * When a collection is configured and job data is present, the last user
+     * message is used as a grounded query: matching job posts are retrieved
+     * and injected into the system prompt so the LLM answers from the
+     * knowledge base. This makes the OpenAI-compatible endpoint behave like
+     * the legacy RAG endpoint for questions about jobs/candidates.
+     *
+     * When $tools is provided, the LLM may request tool calls; those are
+     * executed via the ToolRegistry and the conversation is re-sent.
      */
-    public function complete(array $messages, string $model, float $temperature, ?int $maxTokens): JsonResponse
+    public function complete(array $messages, string $model, float $temperature, ?int $maxTokens, ?string $conversationId = null, ?string $userId = null, ?string $contextCollection = null, ?array $tools = null, ?string $toolChoice = null): JsonResponse
     {
+        $tools = $this->resolveTools($tools);
+
+        if (!empty($tools)) {
+            return $this->completeWithTools($messages, $model, $temperature, $maxTokens, $tools, (int) config('chat.tools.max_rounds', 5), $conversationId, $userId, $toolChoice);
+        }
+
         // Parse intent for metrics/routing (does not alter flow for chat-only queries).
         $intent = $this->intentParser->classify($messages);
 
-        $response = $this->llmProvider->complete($messages, $model, $temperature, $maxTokens);
+        $contextCollection = $contextCollection
+            ?? config('chat.rag.auto_context_collection', 'jobvision-chat');
 
-        return $this->formatResponse($response, $model);
+        $conversation = $this->history->resolveConversation($conversationId, $userId);
+        $stored = $this->history->recentMessages((int) $conversation->id);
+        $messages = $this->history->merge($messages, $stored);
+
+        $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
+
+        $response = $this->llmProvider->complete($enhancedMessages, $model, $temperature, $maxTokens);
+
+        $answer = $response['choices'][0]['message']['content'] ?? $response['content'] ?? '';
+        $this->history->persist($messages, $stored, $conversation, (string) $answer, [
+            'intent' => $intent['intent'] ?? null,
+            'channel' => 'completions',
+        ]);
+
+        return $this->formatResponse($response, $model, (int) $conversation->id);
     }
 
     /**
      * Handle a RAG-grounded chat query (the "2nd prompt" shape: collection_id + top_k).
      */
-    public function completeWithCollection(array $messages, string $model, string $collectionName, int $topK, float $temperature = 0.3, ?int $maxTokens = null): JsonResponse
+    public function completeWithCollection(array $messages, string $model, string $collectionName, int $topK, float $temperature = 0.3, ?int $maxTokens = null, ?string $conversationId = null, ?string $userId = null): JsonResponse
     {
         $intent = $this->intentParser->classify($messages);
 
+        $conversation = $this->history->resolveConversation($conversationId, $userId);
+        $stored = $this->history->recentMessages((int) $conversation->id);
+        $messages = $this->history->merge($messages, $stored);
+
         $lastUserMessage = $this->getLastUserMessage($messages);
+
         if (!$lastUserMessage) {
-            return $this->complete($messages, $model, $temperature, $maxTokens);
+            $response = $this->llmProvider->complete($messages, $model, $temperature, $maxTokens);
+
+            $answer = $response['choices'][0]['message']['content'] ?? $response['content'] ?? '';
+            $this->history->persist($messages, $stored, $conversation, (string) $answer, [
+                'intent' => $intent['intent'] ?? null,
+                'channel' => 'query',
+            ]);
+
+            return $this->formatResponse($response, $model, (int) $conversation->id);
         }
 
         $query = $lastUserMessage['content'] ?? '';
@@ -79,11 +219,126 @@ class ChatQueryService
         // Call LLM provider
         $response = $this->llmProvider->complete($enhancedMessages, $model, $temperature, $maxTokens);
 
-        return $this->formatResponse($response, $model);
+        $answer = $response['choices'][0]['message']['content'] ?? $response['content'] ?? '';
+        $this->history->persist($messages, $stored, $conversation, (string) $answer, [
+            'intent' => $intent['intent'] ?? null,
+            'channel' => 'query',
+            'collection_id' => $collectionName,
+            'retrieved_chunks' => count($chunks),
+        ]);
+
+        return $this->formatResponse($response, $model, (int) $conversation->id);
     }
 
-    protected function formatResponse(array $response, string $model): JsonResponse
+    /**
+     * Inject retrieved knowledge into the messages when the corpus has rows
+     * and the last user turn is usable as a query.
+     *
+     * Both the plain chat path and the tool-calling path ground their
+     * messages here, so a tool-calling turn sees the same context.
+     */
+    protected function groundWithContext(array $messages, ?string $contextCollection = null): array
     {
+        $contextCollection = $contextCollection
+            ?? config('chat.rag.auto_context_collection', 'jobvision-chat');
+
+        if (! $this->shouldRetrieveContext($messages)) {
+            return $messages;
+        }
+
+        $lastUserMessage = $this->getLastUserMessage($messages);
+
+        if (! $lastUserMessage) {
+            return $messages;
+        }
+
+        $query = $lastUserMessage['content'] ?? '';
+        $topK = (int) config('chat.top_k', 5);
+
+        // Two-step retrieval: fetch chunks, then validate confidence
+        $chunks = $this->promptBuilder->retrieveContext($contextCollection, $query, $topK);
+
+        if (! $this->promptBuilder->validateContextConfidence($chunks)) {
+            return $messages;
+        }
+
+        $ragContext = $this->promptBuilder->formatContext($chunks);
+
+        if ($ragContext === '') {
+            return $messages;
+        }
+
+        return $this->promptBuilder->injectContext($messages, $ragContext);
+    }
+
+    /**
+     * Resolve the tool set for a request.
+     *
+     * A caller-supplied `tools` array wins. Otherwise the server-side
+     * registry is used when chat tools are enabled — the LLM then sees the
+     * registered tools and may request a tool call.
+     *
+     * @param  array<int,array<string,mixed>>|null  $tools
+     * @return array<int,array<string,mixed>>
+     */
+    protected function resolveTools(?array $tools): array
+    {
+        if (!empty($tools)) {
+            return $tools;
+        }
+
+        if (! config('chat.tools.enabled', true)) {
+            return [];
+        }
+
+        return $this->toolRegistry->definitions();
+    }
+
+    /**
+     * Decide whether the request should be grounded with retrieved context.
+     *
+     * Retrieval is skipped when the conversation carries no user turn, and it
+     * is only attempted when the knowledge base actually holds job data —
+     * otherwise the LLM would be told "no data available" for a greeting.
+     */
+    protected function shouldRetrieveContext(array $messages): bool
+    {
+        if (! config('chat.rag.auto_context', true)) {
+            return false;
+        }
+
+        if (! $this->getLastUserMessage($messages)) {
+            return false;
+        }
+
+        return $this->hasKnowledgeBaseRows();
+    }
+
+    protected function hasKnowledgeBaseRows(): bool
+    {
+        try {
+            return \Illuminate\Support\Facades\DB::table('job_posts')->limit(1)->count() > 0;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    protected function formatResponse(array $response, string $model, ?int $conversationId = null, array $executedToolCalls = []): JsonResponse
+    {
+        $message = [
+            'role' => 'assistant',
+            'content' => $response['choices'][0]['message']['content'] ?? $response['content'] ?? '',
+        ];
+
+        // Surface the tool calls so the client can render what was produced.
+        // Prefer the calls actually executed during the round-trip; fall back
+        // to whatever the final upstream response carried.
+        if (!empty($executedToolCalls)) {
+            $message['tool_calls'] = $executedToolCalls;
+        } elseif (isset($response['choices'][0]['message']['tool_calls'])) {
+            $message['tool_calls'] = $response['choices'][0]['message']['tool_calls'];
+        }
+
         return response()->json([
             'status' => 'success',
             'data' => [
@@ -91,13 +346,11 @@ class ChatQueryService
                 'object' => 'chat.completion',
                 'created' => $response['created'] ?? time(),
                 'model' => $response['model'] ?? $model,
+                'conversation_id' => $conversationId,
                 'choices' => [
                     [
                         'index' => 0,
-                        'message' => [
-                            'role' => 'assistant',
-                            'content' => $response['choices'][0]['message']['content'] ?? $response['content'] ?? '',
-                        ],
+                        'message' => $message,
                         'finish_reason' => $response['choices'][0]['finish_reason'] ?? 'stop',
                     ],
                 ],

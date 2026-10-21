@@ -32,6 +32,9 @@ return [
     // Request timeout in seconds
     'timeout' => env('LLM_TIMEOUT', 120),
 
+    // Connection timeout in seconds
+    'connect_timeout' => env('LLM_CONNECT_TIMEOUT', 10),
+
     // Default temperature for generation (0.0 - 1.0)
     'temperature' => env('LLM_TEMPERATURE', 0.7),
 

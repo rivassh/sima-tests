@@ -62,7 +62,7 @@ class CandidateScreeningAgent
     {
         // Step 1: Parse candidate via source factory
         $source = $payload['source'] ?? '';
-        $rawPayload = $payload['candidate_payload'] ?? $payload;
+        $rawPayload = $payload['candidate_payload'] ?? $payload['candidate'] ?? $payload;
 
         try {
             $parser = $this->sourceFactory->make($source);
@@ -72,7 +72,7 @@ class CandidateScreeningAgent
         }
 
         // Step 2: Prepare tool-calling setup
-        $tools = $this->buildTools();
+        $tools = $this->toolOnly('enrich_and_extract_profile');
 
         // Step 3: First tool call - enrich_and_extract_profile
         $messages = $this->buildEnrichMessages($parsed);
@@ -89,7 +89,7 @@ class CandidateScreeningAgent
 
         // Step 5: Second tool call - evaluate_job_fit
         $messages = $this->buildEvaluateMessages($enrichedData, $jobRequirements);
-        $evalResponse = $this->mimoAdapter->chatWithTools($messages, $tools);
+        $evalResponse = $this->mimoAdapter->chatWithTools($messages, $this->toolOnly('evaluate_job_fit'));
         $assessmentData = $this->executeToolCall($evalResponse, 'evaluate_job_fit');
 
         if (!$assessmentData) {
@@ -139,7 +139,7 @@ class CandidateScreeningAgent
                 'id' => $candidate->id,
                 'external_id' => $candidate->external_id,
                 'source' => $candidate->source,
-                'name' => $candidate->name,
+                'name' => $candidate->full_name,
                 'skills' => $candidate->skills,
                 'experience' => $candidate->raw_profile['experience'] ?? [],
                 'education' => $candidate->raw_profile['education'] ?? [],
@@ -152,7 +152,7 @@ class CandidateScreeningAgent
             ];
         }
 
-        $tools = $this->buildTools();
+        $tools = $this->toolOnly('generate_executive_shortlist');
 
         // Third tool call - generate_executive_shortlist
         $messages = $this->buildShortlistMessages($enrichedCandidates, $jobRequirements, $limit);
@@ -207,14 +207,13 @@ class CandidateScreeningAgent
             }
         }
 
-        // If no expected tool found but there's a tool call, try to parse any
-        if (!empty($toolCalls)) {
-            $toolCall = $toolCalls[0];
-            $arguments = $toolCall['function']['arguments'] ?? '{}';
-            return $this->parseJsonContent($arguments);
-        }
-
-        return null;
+        // Do not silently swallow a tool-name mismatch: this would turn a wrong
+        // LLM choice into a 0.0 score without any visible signal. Surface it so
+        // the caller can either retry or decide the candidate genuinely failed.
+        $got = $toolCalls ? implode(', ', array_map(fn ($tc) => $tc['function']['name'], $toolCalls)) : 'no tool call';
+        throw new \InvalidArgumentException(
+            "LLM returned a tool call but not '$expectedToolName': got [$got]"
+        );
     }
 
     /**
@@ -271,20 +270,47 @@ class CandidateScreeningAgent
                 'type' => 'function',
                 'function' => [
                     'name' => 'enrich_and_extract_profile',
-                    'description' => 'Extracts unified candidate competency data from standardized profile and public links. Returns enriched profile with competencies, normalized skills, and structured experience/education data.',
+                    'description' => 'Extracts unified candidate competency data from standardized profile and public links. Call it with the enriched profile you derived from the standardized profile: competencies, normalized skills, and structured experience/education data.',
                     'parameters' => [
                         'type' => 'object',
                         'properties' => [
-                            'profile' => [
+                            'enriched_profile' => [
                                 'type' => 'object',
-                                'description' => 'Standardized candidate profile with external_id, full_name, skills, experience, education, public_profiles, raw_text'
-                            ],
-                            'public_links' => [
-                                'type' => 'array',
-                                'description' => 'Array of public profile links (LinkedIn, etc.) for additional context'
+                                'description' => 'The enriched candidate profile',
+                                'properties' => [
+                                    'full_name' => ['type' => 'string', 'description' => 'Candidate full name as written in the source profile'],
+                                    'core_competencies' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Seniority and role competencies'],
+                                    'normalized_skills' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Unified skill list, keeping the original language of the CV'],
+                                    'experience' => [
+                                        'type' => 'array',
+                                        'items' => [
+                                            'type' => 'object',
+                                            'properties' => [
+                                                'title' => ['type' => 'string'],
+                                                'company' => ['type' => 'string'],
+                                                'duration_years' => ['type' => 'number', 'description' => 'Total years of experience'],
+                                                'description' => ['type' => 'string']
+                                            ]
+                                        ]
+                                    ],
+                                    'education' => [
+                                        'type' => 'array',
+                                        'items' => [
+                                            'type' => 'object',
+                                            'properties' => [
+                                                'degree' => ['type' => 'string'],
+                                                'institution' => ['type' => 'string'],
+                                                'field_of_study' => ['type' => 'string'],
+                                                'graduation_date' => ['type' => 'string']
+                                            ]
+                                        ]
+                                    ],
+                                    'raw_text' => ['type' => 'string']
+                                ],
+                                'required' => ['full_name', 'normalized_skills', 'experience', 'education']
                             ]
                         ],
-                        'required' => ['profile', 'public_links']
+                        'required' => ['enriched_profile']
                     ]
                 ]
             ],
@@ -292,20 +318,65 @@ class CandidateScreeningAgent
                 'type' => 'function',
                 'function' => [
                     'name' => 'evaluate_job_fit',
-                    'description' => 'Evaluates candidate against job requirements matrix and returns technical, cultural, overall scores (0.0-1.0) with detailed justification and reasoning.',
+                    'description' => 'Evaluates candidate against the job requirements matrix and returns technical, cultural, overall scores (0.0-1.0) with detailed justification and reasoning. Call it with the evaluation RESULT, not with the inputs.',
                     'parameters' => [
                         'type' => 'object',
                         'properties' => [
-                            'enriched_data' => [
-                                'type' => 'object',
-                                'description' => 'Enriched candidate profile data from enrich_and_extract_profile tool'
+                            'technical_score' => [
+                                'type' => 'number',
+                                'minimum' => 0,
+                                'maximum' => 1,
+                                'description' => 'Technical competency fit score between 0.0 and 1.0'
                             ],
-                            'requirements_matrix' => [
-                                'type' => 'array',
-                                'description' => 'Array of job requirement objects with skill, weight, min_experience, priority'
+                            'cultural_score' => [
+                                'type' => 'number',
+                                'minimum' => 0,
+                                'maximum' => 1,
+                                'description' => 'Cultural and soft-skill fit score between 0.0 and 1.0'
+                            ],
+                            'overall_score' => [
+                                'type' => 'number',
+                                'minimum' => 0,
+                                'maximum' => 1,
+                                'description' => 'Overall fit score between 0.0 and 1.0'
+                            ],
+                            'reasoning' => [
+                                'type' => 'object',
+                                'description' => 'Justification for the decision',
+                                'properties' => [
+                                    'technical' => [
+                                        'type' => 'array',
+                                        'items' => [
+                                            'type' => 'object',
+                                            'properties' => [
+                                                'skill' => ['type' => 'string'],
+                                                'met' => ['type' => 'boolean'],
+                                                'evidence' => ['type' => 'string']
+                                            ]
+                                        ],
+                                        'description' => 'Per-requirement verdict taken from the candidate profile, quoting the evidence'
+                                    ],
+                                    'cultural' => [
+                                        'type' => 'array',
+                                        'items' => [
+                                            'type' => 'object',
+                                            'properties' => [
+                                                'aspect' => ['type' => 'string'],
+                                                'met' => ['type' => 'boolean'],
+                                                'evidence' => ['type' => 'string']
+                                            ]
+                                        ]
+                                    ],
+                                    'summary' => ['type' => 'string']
+                                ],
+                                'required' => ['technical', 'summary']
+                            ],
+                            'shortlisted' => [
+                                'type' => 'boolean',
+                                'description' => 'True when every required requirement is met'
                             ]
                         ],
-                        'required' => ['enriched_data', 'requirements_matrix']
+                        'required' => ['technical_score', 'cultural_score', 'overall_score', 'reasoning', 'shortlisted']
                     ]
                 ]
             ],
@@ -313,26 +384,52 @@ class CandidateScreeningAgent
                 'type' => 'function',
                 'function' => [
                     'name' => 'generate_executive_shortlist',
-                    'description' => 'Generates top-k ranked executive shortlist with rationale for CEO/Deputy decision-making. Returns candidates sorted by overall_score with executive decision rationale.',
+                    'description' => 'Generates top-k ranked executive shortlist with rationale for CEO/Deputy decision-making. Call it with the ranked shortlist, not with the candidate ids.',
                     'parameters' => [
                         'type' => 'object',
                         'properties' => [
-                            'candidate_ids' => [
+                            'shortlist' => [
                                 'type' => 'array',
-                                'description' => 'Array of candidate database IDs to evaluate'
-                            ],
-                            'limit' => [
-                                'type' => 'number',
-                                'description' => 'Maximum number of candidates to return (default: 5, max: 10)',
-                                'minimum' => 1,
-                                'maximum' => 10
+                                'description' => 'Ranked shortlist, best first',
+                                'items' => [
+                                    'type' => 'object',
+                                    'properties' => [
+                                        'candidate_id' => ['type' => 'string'],
+                                        'name' => ['type' => 'string'],
+                                        'rank' => ['type' => 'number'],
+                                        'overall_score' => ['type' => 'number'],
+                                        'rationale' => ['type' => 'string']
+                                    ],
+                                    'required' => ['candidate_id', 'rank', 'rationale']
+                                ]
                             ]
                         ],
-                        'required' => ['candidate_ids', 'limit']
+                        'required' => ['shortlist']
                     ]
                 ]
             ]
         ];
+    }
+
+    /**
+     * Build a tool array containing only the named tool.
+     *
+     * Each screening step sends exactly the tool it needs, so the LLM cannot
+     * pick a sibling tool and return its payload where a score is expected.
+     *
+     * @param string $name Tool name
+     *
+     * @return array Single-element tools array
+     */
+    protected function toolOnly(string $name): array
+    {
+        foreach ($this->buildTools() as $tool) {
+            if (($tool['function']['name'] ?? null) === $name) {
+                return [$tool];
+            }
+        }
+
+        return [];
     }
 
     /**
@@ -347,7 +444,7 @@ class CandidateScreeningAgent
         return [
             [
                 'role' => 'system',
-                'content' => 'You are an expert technical recruiter. Use the enrich_and_extract_profile function to extract unified competency data from the standardized profile. Extract key skills, normalize experience and education data, and identify patterns for candidate matching. Always call the tool to process the profile.'
+                'content' => 'You are an expert technical recruiter. Extract unified competency data from the standardized profile and report it by calling the enrich_and_extract_profile function. Do NOT call any other function. Its single argument is enriched_profile: full_name, core_competencies, normalized_skills, experience and education, keeping the language of the CV.'
             ],
             [
                 'role' => 'user',
@@ -369,11 +466,11 @@ class CandidateScreeningAgent
         return [
             [
                 'role' => 'system',
-                'content' => 'You are an expert technical recruiter. Use the evaluate_job_fit function to assess candidate fit against job requirements. Provide comprehensive evaluation with technical competency scores, cultural alignment scores, overall score (0.0-1.0), and detailed reasoning for hiring decision.'
+                'content' => 'You are an expert technical recruiter. Assess the candidate fit against the job requirements and report the result by calling the evaluate_job_fit function. Do NOT call any other function. The evaluate_job_fit arguments are the evaluation RESULT: technical_score, cultural_score, overall_score (each 0.0-1.0), reasoning (with a per-requirement technical verdict and a summary) and shortlisted. Never pass the enriched profile or the requirements matrix back as arguments.'
             ],
             [
                 'role' => 'user',
-                'content' => 'Please evaluate this candidate against the job requirements. Use the evaluate_job_fit function with the enriched candidate data and requirements matrix.' . json_encode(['enriched_data' => $enrichedData, 'requirements_matrix' => $requirementsMatrix])
+                'content' => 'Please evaluate this candidate against the job requirements. The enriched candidate data and the requirements matrix are below - read them, then call evaluate_job_fit with your scores and reasoning.' . json_encode(['enriched_data' => $enrichedData, 'requirements_matrix' => $requirementsMatrix])
             ]
         ];
     }
@@ -392,11 +489,11 @@ class CandidateScreeningAgent
         return [
             [
                 'role' => 'system',
-                'content' => 'You are an expert technical recruiter preparing an executive shortlist for CEO/Deputy decision-making. Use the generate_executive_shortlist function to rank candidates by overall fit score and provide compelling rationale for top selections. Focus on strategic impact and leadership potential.'
+                'content' => 'You are an expert technical recruiter preparing an executive shortlist for CEO/Deputy decision-making. The candidates below have already been screened and scored by the technical pipeline. Rank the provided candidates by overall fit (best first), up to "limit" entries, and emit that ranking via the generate_executive_shortlist function. Preserve each candidate\'s real name and score; do not fabricate values.'
             ],
             [
                 'role' => 'user',
-                'content' => 'Please generate an executive shortlist for these evaluated candidates. Use the generate_executive_shortlist function with candidate IDs, limit, and job requirements matrix. Candidates have already been scored and evaluated.' . json_encode(['candidate_ids' => array_column($candidates, 'id'), 'limit' => $limit, 'requirements_matrix' => $requirementsMatrix])
+                'content' => 'Generate an executive shortlist, best first, for the candidates below. Each already carries its screening scores and reasoning. Use the generate_executive_shortlist function with the shortlist array (rank, candidate_id, name, overall_score, rationale).' . json_encode(['candidates' => $candidates, 'limit' => $limit, 'requirements_matrix' => $requirementsMatrix])
             ]
         ];
     }
@@ -404,30 +501,49 @@ class CandidateScreeningAgent
     /**
      * Build job requirements matrix from input data.
      *
+     * Three shapes are accepted:
+     *   - a list of requirement objects (already the matrix)
+     *   - `['requirements' => [...]]` (the weighted matrix under a key)
+     *   - `['required_skills' => [...], 'min_experience_years' => N]` (flat)
+     *
      * @param array $requirementsInput Raw requirements input
      *
      * @return array Normalized requirements matrix
      */
     protected function buildRequirementsMatrix(array $requirementsInput): array
     {
+        if ($requirementsInput === []) {
+            return [];
+        }
+
+        if (array_is_list($requirementsInput)) {
+            return array_values($requirementsInput);
+        }
+
+        $explicit = $requirementsInput['requirements'] ?? null;
+
+        if (is_array($explicit) && $explicit !== []) {
+            return array_values($explicit);
+        }
+
+        $skills = (array) ($requirementsInput['required_skills'] ?? []);
+
+        if ($skills === []) {
+            return [];
+        }
+
+        $minExperience = (int) ($requirementsInput['min_experience_years'] ?? 0);
+
         $matrix = [];
 
-        if (!empty($requirementsInput)) {
-            $matrix = $requirementsInput;
-        } elseif (isset($requirementsInput['required_skills'])) {
-            // Flatten to simple requirement objects
-            $skills = (array) $requirementsInput['required_skills'];
-            $minExperience = (int) ($requirementsInput['min_experience_years'] ?? 0);
-
-            foreach ($skills as $skill) {
-                $matrix[] = [
-                    'skill' => $skill,
-                    'weight' => 1.0,
-                    'min_experience' => $minExperience,
-                    'priority' => 'required',
-                    'category' => 'technical'
-                ];
-            }
+        foreach ($skills as $skill) {
+            $matrix[] = [
+                'skill' => is_array($skill) ? ($skill['skill'] ?? json_encode($skill)) : $skill,
+                'weight' => 1.0,
+                'min_experience' => $minExperience,
+                'priority' => 'required',
+                'category' => 'technical',
+            ];
         }
 
         return $matrix;
@@ -447,14 +563,28 @@ class CandidateScreeningAgent
         // Merge parsed and enriched data for raw_profile storage
         $rawProfile = array_merge($parsedProfile, $enrichedData);
 
-        $candidate = Candidate::create([
-            'id' => Str::uuid()->toString(),
-            'external_id' => $parsedProfile['external_id'] ?? '',
+        $externalId = (string) ($parsedProfile['external_id'] ?? '');
+
+        // Candidates crawled from a source already exist in the table, so the
+        // screening pass must upsert on (external_id, source) instead of
+        // inserting a duplicate row.
+        $candidate = Candidate::firstOrNew([
+            'external_id' => $externalId,
             'source' => $source,
+        ]);
+
+        if (! $candidate->exists) {
+            $candidate->id = (string) Str::uuid();
+        }
+
+        $candidate->fill([
             'full_name' => $parsedProfile['full_name'] ?? '',
             'skills' => $parsedProfile['skills'] ?? [],
-            'raw_profile' => $rawProfile,
-        ]);
+            'raw_profile' => array_merge(
+                (array) ($candidate->raw_profile ?? []),
+                $rawProfile
+            ),
+        ])->save();
 
         return $candidate->id;
     }

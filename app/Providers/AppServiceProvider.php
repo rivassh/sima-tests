@@ -29,5 +29,15 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('screen', function (Request $request) {
             return Limit::perMinute(5)->by($request->user()?->id ?: $request->ip());
         });
+
+        // Rate limiter for chat completions (max 10 requests per minute per user/IP)
+        RateLimiter::for('chat_completions', function (Request $request) {
+            return Limit::perMinute(10)->by($request->user()?->id ?: $request->ip());
+        });
+
+        // Rate limiter for chat query (max 10 requests per minute per user/IP)
+        RateLimiter::for('chat_query', function (Request $request) {
+            return Limit::perMinute(10)->by($request->user()?->id ?: $request->ip());
+        });
     }
 }

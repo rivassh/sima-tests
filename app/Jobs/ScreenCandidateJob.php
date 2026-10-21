@@ -12,7 +12,7 @@ use App\Services\Talent\CandidateSourceFactory;
 use Illuminate\Bus\Batchable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Foundation\Events\Dispatchable;
+use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Str;
@@ -39,11 +39,12 @@ class ScreenCandidateJob implements ShouldQueue
      * Create a new job instance.
      *
      * @param array $payload Request payload
+     * @param string|null $jobId Pre-allocated screening result id (from controller)
      */
-    public function __construct(array $payload)
+    public function __construct(array $payload, ?string $jobId = null)
     {
         $this->payload = $payload;
-        $this->jobId = ScreeningResult::generateId();
+        $this->jobId = $jobId ?? ScreeningResult::generateId();
     }
 
     /**

@@ -41,11 +41,43 @@ services:
             - REDIS_HOST=sima-redis
             - REDIS_PASSWORD=null
             - REDIS_PORT=6379
-            - CACHE_CONNECTION=redis
+            - CACHE_STORE=redis
             - QUEUE_CONNECTION=redis
             - SESSION_DRIVER=redis
         ports:
           - 8089:8000
+        depends_on:
+            - sima-db
+            - sima-redis
+
+    sima-worker:
+        image: sima-app:latest
+        profiles: ["dev", "sima-core"]
+        mem_limit: 256m
+        restart: unless-stopped
+        volumes:
+            - './:/var/www/websites/sima:cached'
+            - './.env:/var/www/websites/sima/.env'
+        networks:
+            - sail
+        environment:
+            - APP_NAME=SIMA
+            - APP_ENV=production
+            - APP_DEBUG=false
+            - APP_URL=http://localhost
+            - DB_CONNECTION=pgsql
+            - DB_HOST=sima-db
+            - DB_PORT=5432
+            - DB_DATABASE=sima
+            - DB_USERNAME=sima
+            - DB_PASSWORD=secret
+            - REDIS_HOST=sima-redis
+            - REDIS_PASSWORD=null
+            - REDIS_PORT=6379
+            - CACHE_STORE=redis
+            - QUEUE_CONNECTION=redis
+            - SESSION_DRIVER=redis
+        command: ["php", "artisan", "queue:work", "--sleep=2", "--tries=3", "--max-time=3600"]
         depends_on:
             - sima-db
             - sima-redis
