@@ -5,22 +5,22 @@ namespace App\Http\Controllers\RBAC;
 use App\Http\Controllers\Controller;
 use App\Models\RBAC\Permission;
 use App\Models\RBAC\Role;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class PermissionController extends Controller
 {
     /**
      * Display a listing of permissions.
-     *
-     * @return JsonResponse
      */
     public function index(): JsonResponse
     {
+        $this->authorize('admin.access');
+
         $permissions = Permission::with('roles')->get();
 
         return response()->json([
-            'data' => $permissions->map(fn($p) => [
+            'data' => $permissions->map(fn ($p) => [
                 'id' => $p->id,
                 'name' => $p->name,
                 'display_name' => $p->display_name,
@@ -33,12 +33,11 @@ class PermissionController extends Controller
 
     /**
      * Store a newly created permission.
-     *
-     * @param Request $request
-     * @return JsonResponse
      */
     public function store(Request $request): JsonResponse
     {
+        $this->authorize('admin.configure');
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'display_name' => 'required|string|max:255',
@@ -77,12 +76,11 @@ class PermissionController extends Controller
 
     /**
      * Display the specified permission.
-     *
-     * @param int $id
-     * @return JsonResponse
      */
     public function show(int $id): JsonResponse
     {
+        $this->authorize('admin.access');
+
         $permission = Permission::with('roles')->find($id);
 
         if (! $permission) {
@@ -103,13 +101,11 @@ class PermissionController extends Controller
 
     /**
      * Update the specified permission.
-     *
-     * @param Request $request
-     * @param int $id
-     * @return JsonResponse
      */
     public function update(Request $request, int $id): JsonResponse
     {
+        $this->authorize('admin.configure');
+
         $permission = Permission::find($id);
 
         if (! $permission) {
@@ -148,12 +144,11 @@ class PermissionController extends Controller
 
     /**
      * Remove the specified permission.
-     *
-     * @param int $id
-     * @return JsonResponse
      */
     public function destroy(int $id): JsonResponse
     {
+        $this->authorize('admin.configure');
+
         $permission = Permission::find($id);
 
         if (! $permission) {

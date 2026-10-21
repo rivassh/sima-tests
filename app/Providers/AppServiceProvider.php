@@ -2,10 +2,12 @@
 
 namespace App\Providers;
 
-use Illuminate\Http\Request;
-use Illuminate\Support\ServiceProvider;
+use App\Models\RBAC\User;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -39,5 +41,13 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('chat_query', function (Request $request) {
             return Limit::perMinute(10)->by($request->user()?->id ?: $request->ip());
         });
+
+        // Map the single morph type used by every user class onto the canonical
+        // RBAC auth model. Spatie's permission tables store `model_type`; without
+        // this map a role assignment made through one user class could not be
+        // read back through another.
+        Relation::morphMap([
+            'user' => User::class,
+        ]);
     }
 }

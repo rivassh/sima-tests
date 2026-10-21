@@ -4,17 +4,13 @@ namespace App\Http\Controllers\RBAC;
 
 use App\Http\Controllers\Controller;
 use App\Models\RBAC\AuditLog;
-use App\Models\RBAC\User;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class AuditController extends Controller
 {
     /**
      * Display audit logs with filtering.
-     *
-     * @param Request $request
-     * @return JsonResponse
      */
     public function index(Request $request): JsonResponse
     {
@@ -40,7 +36,7 @@ class AuditController extends Controller
 
         return response()->json([
             'success' => true,
-            'logs' => $logs->map(fn($log) => [
+            'logs' => $logs->map(fn ($log) => [
                 'id' => $log->id,
                 'action' => $log->action,
                 'model' => $log->target_type,
@@ -57,9 +53,6 @@ class AuditController extends Controller
 
     /**
      * Get audit statistics.
-     *
-     * @param Request $request
-     * @return JsonResponse
      */
     public function statistics(Request $request): JsonResponse
     {
@@ -77,7 +70,7 @@ class AuditController extends Controller
             ->latest()
             ->limit(10)
             ->get()
-            ->map(fn($log) => [
+            ->map(fn ($log) => [
                 'id' => $log->id,
                 'action' => $log->action,
                 'model' => $log->target_type,

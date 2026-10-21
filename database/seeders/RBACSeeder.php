@@ -1,11 +1,11 @@
 <?php
 
-namespace Database\Seeders\RBAC;
+namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
-use App\Models\RBAC\User;
-use App\Models\RBAC\Role;
 use App\Models\RBAC\Permission;
+use App\Models\RBAC\Role;
+use App\Models\RBAC\User;
+use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 
 class RBACSeeder extends Seeder
@@ -68,7 +68,7 @@ class RBACSeeder extends Seeder
                 'name' => $permission,
                 'display_name' => Str::replaceFirst('.', ucfirst(explode('.', $permission)[1]), $permission),
                 'guard_name' => 'web',
-                'description' => 'Default permission: ' . $permission,
+                'description' => 'Default permission: '.$permission,
             ]);
         }
     }

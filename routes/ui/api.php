@@ -1,9 +1,17 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\EscalationController;
 use App\Http\Controllers\GenerativeUI\GenerativeUISchemaController;
+use App\Http\Controllers\RBAC\AuditController;
+use App\Http\Controllers\RBAC\PermissionController;
+use App\Http\Controllers\RBAC\RoleController;
+use App\Http\Controllers\RBAC\UserController;
+use App\Http\Controllers\Search\SearchController;
 use App\Http\Controllers\TalentAcquisitionController;
 use App\Modules\Assessment\AssessmentController;
+use App\Modules\Chat\Http\Controllers\ChatController;
+use App\Modules\HR\Http\Controllers\API\DepartmentController;
+use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
@@ -43,49 +51,68 @@ Route::middleware(['api'])->prefix('v1')->group(function () {
 
     // HR department management endpoints
     Route::prefix('hr')->group(function () {
-        Route::get('departments', [App\Modules\HR\Http\Controllers\API\DepartmentController::class, 'index']);
-        Route::post('departments', [App\Modules\HR\Http\Controllers\API\DepartmentController::class, 'store']);
-        Route::get('departments/{id}', [App\Modules\HR\Http\Controllers\API\DepartmentController::class, 'show']);
-        Route::put('departments/{id}', [App\Modules\HR\Http\Controllers\API\DepartmentController::class, 'update']);
-        Route::delete('departments/{id}', [App\Modules\HR\Http\Controllers\API\DepartmentController::class, 'destroy']);
-        Route::get('departments/{id}/employees', [App\Modules\HR\Http\Controllers\API\DepartmentController::class, 'employees']);
+        Route::get('departments', [DepartmentController::class, 'index']);
+        Route::post('departments', [DepartmentController::class, 'store']);
+        Route::get('departments/{id}', [DepartmentController::class, 'show']);
+        Route::put('departments/{id}', [DepartmentController::class, 'update']);
+        Route::delete('departments/{id}', [DepartmentController::class, 'destroy']);
+        Route::get('departments/{id}/employees', [DepartmentController::class, 'employees']);
         Route::get('stats', [App\Modules\HR\Http\Controllers\API\UserController::class, 'statsOverview']);
     });
 
     // Audit log endpoints
     Route::prefix('audit')->group(function () {
-        Route::get('logs', [App\Http\Controllers\RBAC\AuditController::class, 'index']);
-        Route::get('stats', [App\Http\Controllers\RBAC\AuditController::class, 'statistics']);
+        Route::get('logs', [AuditController::class, 'index']);
+        Route::get('stats', [AuditController::class, 'statistics']);
     });
 
     // Candidate search endpoints
     Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->prefix('search')->group(function () {
-        Route::get('candidates', [App\Http\Controllers\Search\SearchController::class, 'searchCandidates']);
-        Route::get('autocomplete', [App\Http\Controllers\Search\SearchController::class, 'autocomplete']);
-        Route::get('facets', [App\Http\Controllers\Search\SearchController::class, 'facets']);
-        Route::get('popular', [App\Http\Controllers\Search\SearchController::class, 'popular']);
-        Route::get('dashboard-stats', [App\Http\Controllers\Search\SearchController::class, 'dashboardStats']);
+        Route::get('candidates', [SearchController::class, 'searchCandidates']);
+        Route::get('autocomplete', [SearchController::class, 'autocomplete']);
+        Route::get('facets', [SearchController::class, 'facets']);
+        Route::get('popular', [SearchController::class, 'popular']);
+        Route::get('dashboard-stats', [SearchController::class, 'dashboardStats']);
     });
 
     // Permission escalation endpoints
     Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->prefix('escalation')->group(function () {
-        Route::post('grant', [App\Http\Controllers\EscalationController::class, 'grant']);
-        Route::post('revoke', [App\Http\Controllers\EscalationController::class, 'revoke']);
+        Route::post('grant', [EscalationController::class, 'grant']);
+        Route::post('revoke', [EscalationController::class, 'revoke']);
     });
 
-// Chat endpoints (ported from cchat.adlr.ir)
-// 1st evaluation: plain OpenAI chat-completions payload
-Route::post('chat/completions', [App\Modules\Chat\Http\Controllers\ChatController::class, 'completions'])
-    ->name('chat.completions')
-    ->middleware('throttle:chat_completions');
+    // RBAC management endpoints (authenticated, role-gated)
+    Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->prefix('rbac')->group(function () {
+        Route::get('roles', [RoleController::class, 'index']);
+        Route::post('roles', [RoleController::class, 'store']);
+        Route::get('roles/{id}', [RoleController::class, 'show']);
+        Route::put('roles/{id}', [RoleController::class, 'update']);
+        Route::delete('roles/{id}', [RoleController::class, 'destroy']);
+        Route::get('permissions', [PermissionController::class, 'index']);
+        Route::post('permissions', [PermissionController::class, 'store']);
+        Route::get('permissions/{id}', [PermissionController::class, 'show']);
+        Route::put('permissions/{id}', [PermissionController::class, 'update']);
+        Route::delete('permissions/{id}', [PermissionController::class, 'destroy']);
+        Route::get('users', [UserController::class, 'index']);
+        Route::get('users/{user}', [UserController::class, 'show']);
+        Route::put('users/{user}', [UserController::class, 'update']);
+        Route::delete('users/{user}', [UserController::class, 'destroy']);
+        Route::get('users/{user}/audit-logs', [UserController::class, 'auditLogs']);
+    });
 
-// 2nd evaluation: legacy RAG payload with collection_id + top_k
-Route::post('chat/query', [App\Modules\Chat\Http\Controllers\ChatController::class, 'query'])
-    ->name('chat.query')
-    ->middleware('throttle:chat_query');
+    // Chat endpoints (ported from cchat.adlr.ir)
+    // 1st evaluation: plain OpenAI chat-completions payload
+    Route::post('chat/completions', [ChatController::class, 'completions'])
+        ->name('chat.completions')
+        ->middleware('throttle:chat_completions');
 
-// Knowledge collections available for RAG-grounded queries
-Route::get('chat/collections', [App\Modules\Chat\Http\Controllers\ChatController::class, 'collections'])
-    ->name('chat.collections')
-    ->middleware('throttle:chat_query');
+    // 2nd evaluation: legacy RAG payload with collection_id + top_k
+    Route::post('chat/query', [ChatController::class, 'query'])
+        ->name('chat.query')
+        ->middleware('throttle:chat_query');
+
+    // Knowledge collections available for RAG-grounded queries
+    Route::get('chat/collections', [ChatController::class, 'collections'])
+        ->name('chat.collections')
+        ->middleware('throttle:chat_query');
 });

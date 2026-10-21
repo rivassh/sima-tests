@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware\RBAC;
 
+use App\Models\RBAC\Permission;
+use App\Models\RBAC\User;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -17,11 +19,10 @@ class RBACMiddleware
     /**
      * Handle an incoming request.
      *
-     * @param \Closure(Request): mixed $next
-     * @param string|null $role Required role name (single or comma-separated)
-     * @param string|null $permission Required permission name (single or comma-separated)
-     * @param string|null $guard Guard name (default: web)
-     * @return mixed
+     * @param  Closure(Request): mixed  $next
+     * @param  string|null  $role  Required role name (single or comma-separated)
+     * @param  string|null  $permission  Required permission name (single or comma-separated)
+     * @param  string|null  $guard  Guard name (default: web)
      */
     public function handle(Request $request, Closure $next, ?string $role = null, ?string $permission = null, ?string $guard = null): mixed
     {
@@ -34,7 +35,7 @@ class RBACMiddleware
         // Check role if specified
         if ($role !== null) {
             $roles = array_map('trim', explode(',', $role));
-            if (!$user->hasRole($roles)) {
+            if (! $user->hasRole($roles)) {
                 throw new HttpException(403, 'Insufficient role permissions.');
             }
         }
@@ -42,7 +43,7 @@ class RBACMiddleware
         // Check permission if specified
         if ($permission !== null) {
             $permissions = array_map('trim', explode(',', $permission));
-            if (!$this->checkPermissions($user, $permissions)) {
+            if (! $this->checkPermissions($user, $permissions)) {
                 throw new HttpException(403, 'Insufficient permission access.');
             }
         }
@@ -53,9 +54,8 @@ class RBACMiddleware
     /**
      * Check if user has any of the specified permissions (with wildcard support).
      *
-     * @param \App\Models\RBAC\User $user
-     * @param array<string> $permissions
-     * @return bool
+     * @param  User  $user
+     * @param  array<string>  $permissions
      */
     private function checkPermissions($user, array $permissions): bool
     {

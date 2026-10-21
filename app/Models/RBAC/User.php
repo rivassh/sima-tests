@@ -2,16 +2,20 @@
 
 namespace App\Models\RBAC;
 
-use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Models\Concerns\HasUserIdentity;
+use App\Models\Concerns\HasWildcardPermissions;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
-use Illuminate\Database\Eloquent\SoftDeletes;
 
 class User extends Authenticatable
 {
-    use HasApiTokens, HasRoles, Notifiable, SoftDeletes;
+    use HasApiTokens, HasRoles, HasUserIdentity, Notifiable, SoftDeletes;
+    use HasWildcardPermissions {
+        HasWildcardPermissions::hasAnyPermission insteadof HasRoles;
+    }
 
     /**
      * The attributes that are mass assignable.
@@ -22,6 +26,11 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'department_id',
+        'manager_id',
+        'hire_date',
+        'employment_type',
+        'status',
     ];
 
     /**
@@ -47,7 +56,7 @@ class User extends Authenticatable
     // Custom audit log method
     public function auditLog(string $action, $targetType = null, $targetId = null, array $changes = []): void
     {
-        \App\Models\RBAC\AuditLog::create([
+        AuditLog::create([
             'user_id' => $this->id,
             'action' => $action,
             'target_type' => $targetType,

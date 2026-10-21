@@ -3,25 +3,24 @@
 namespace App\Http\Controllers\RBAC;
 
 use App\Http\Controllers\Controller;
-use App\Models\RBAC\Role;
 use App\Models\RBAC\Permission;
-use App\Models\RBAC\User;
-use Illuminate\Http\Request;
+use App\Models\RBAC\Role;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class RoleController extends Controller
 {
     /**
      * Display a listing of roles.
-     *
-     * @return JsonResponse
      */
     public function index(): JsonResponse
     {
+        $this->authorize('admin.access');
+
         $roles = Role::with(['permissions', 'users'])->get();
 
         return response()->json([
-            'data' => $roles->map(fn($r) => [
+            'data' => $roles->map(fn ($r) => [
                 'id' => $r->id,
                 'name' => $r->name,
                 'display_name' => $r->display_name,
@@ -35,12 +34,11 @@ class RoleController extends Controller
 
     /**
      * Store a newly created role.
-     *
-     * @param Request $request
-     * @return JsonResponse
      */
     public function store(Request $request): JsonResponse
     {
+        $this->authorize('admin.configure');
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'display_name' => 'required|string|max:255',
@@ -77,12 +75,11 @@ class RoleController extends Controller
 
     /**
      * Display the specified role.
-     *
-     * @param int $id
-     * @return JsonResponse
      */
     public function show(int $id): JsonResponse
     {
+        $this->authorize('admin.access');
+
         $role = Role::with(['permissions', 'users'])->find($id);
 
         if (! $role) {
@@ -97,20 +94,18 @@ class RoleController extends Controller
                 'description' => $role->description,
                 'is_active' => $role->is_active,
                 'permissions' => $role->permissions->pluck('name'),
-                'users' => $role->users->map(fn($u) => ['id' => $u->id, 'name' => $u->name]),
+                'users' => $role->users->map(fn ($u) => ['id' => $u->id, 'name' => $u->name]),
             ],
         ]);
     }
 
     /**
      * Update the specified role.
-     *
-     * @param Request $request
-     * @param int $id
-     * @return JsonResponse
      */
     public function update(Request $request, int $id): JsonResponse
     {
+        $this->authorize('admin.configure');
+
         $role = Role::find($id);
 
         if (! $role) {
@@ -149,12 +144,11 @@ class RoleController extends Controller
 
     /**
      * Remove the specified role.
-     *
-     * @param int $id
-     * @return JsonResponse
      */
     public function destroy(int $id): JsonResponse
     {
+        $this->authorize('admin.configure');
+
         $role = Role::find($id);
 
         if (! $role) {

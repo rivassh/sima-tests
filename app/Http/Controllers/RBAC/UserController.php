@@ -3,16 +3,18 @@
 namespace App\Http\Controllers\RBAC;
 
 use App\Http\Controllers\Controller;
+use App\Models\RBAC\AuditLog;
+use App\Models\RBAC\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
 
 class UserController extends Controller
 {
-    public function index(Request $request): \Illuminate\Http\JsonResponse
+    public function index(Request $request): JsonResponse
     {
         $this->authorize('users.view');
 
-        $users = \App\Models\RBAC\User::with(['roles', 'permissions'])
+        $users = User::with(['roles', 'permissions'])
             ->paginate($request->input('per_page', 20));
 
         return response()->json([
@@ -25,7 +27,7 @@ class UserController extends Controller
         ]);
     }
 
-    public function show(\App\Models\RBAC\User $user): \Illuminate\Http\JsonResponse
+    public function show(User $user): JsonResponse
     {
         $this->authorize('users.view');
 
@@ -41,7 +43,7 @@ class UserController extends Controller
         ]);
     }
 
-    public function update(Request $request, \App\Models\RBAC\User $user): \Illuminate\Http\JsonResponse
+    public function update(Request $request, User $user): JsonResponse
     {
         $this->authorize('users.edit', $user);
 
@@ -68,7 +70,7 @@ class UserController extends Controller
         ]);
     }
 
-    public function destroy(\App\Models\RBAC\User $user): \Illuminate\Http\JsonResponse
+    public function destroy(User $user): JsonResponse
     {
         $this->authorize('users.delete', $user);
 
@@ -81,11 +83,11 @@ class UserController extends Controller
         return response()->json(['message' => 'User deleted.']);
     }
 
-    public function auditLogs(\App\Models\RBAC\User $user, Request $request): \Illuminate\Http\JsonResponse
+    public function auditLogs(User $user, Request $request): JsonResponse
     {
         $this->authorize('audit.access');
 
-        $logs = \App\Models\RBAC\AuditLog::where('user_id', $user->id)
+        $logs = AuditLog::where('user_id', $user->id)
             ->latest()
             ->limit(50)
             ->get();
