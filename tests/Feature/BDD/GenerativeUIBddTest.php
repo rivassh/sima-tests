@@ -3,6 +3,7 @@
 namespace Tests\Feature\BDD;
 
 use Tests\TestCase;
+use App\Models\User;
 
 /**
  * BDD Feature: Generative UI Dashboard Schema
@@ -13,6 +14,12 @@ use Tests\TestCase;
  */
 class GenerativeUIBddTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->actingAs(User::factory()->create());
+    }
+
 #[Test]
     public function testAUser_can_request_dashboard_schema()
     {
@@ -70,9 +77,12 @@ class GenerativeUIBddTest extends TestCase
         $this->assertContains('card', $widgetTypes);
     }
 
-#[Test]
+    #[Test]
     public function testDashboard_schema_requires_authentication()
     {
+        // Given no authenticated user
+        $this->app['auth']->guard()->logout();
+
         // When a request is made without authentication
         $response = $this->postJson('/api/v1/generative-ui/dashboard-schema', []);
 

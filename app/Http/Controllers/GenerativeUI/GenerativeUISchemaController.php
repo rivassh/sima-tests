@@ -9,10 +9,13 @@ use Illuminate\Support\Str;
 
 class GenerativeUISchemaController extends Controller
 {
+    public const ALLOWED_WIDGET_TYPES = ['chart', 'table', 'card', 'form'];
+
     public function dashboardSchema(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'widgets' => 'required|array',
+            'widgets.*' => 'string|in:'.implode(',', self::ALLOWED_WIDGET_TYPES),
             'layout' => 'sometimes|string',
             'filters' => 'sometimes|array',
         ]);

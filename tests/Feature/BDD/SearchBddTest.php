@@ -4,6 +4,7 @@ namespace Tests\Feature\BDD;
 
 use Tests\TestCase;
 use App\Models\Candidate;
+use App\Models\User;
 use Illuminate\Support\Str;
 
 /**
@@ -15,6 +16,11 @@ use Illuminate\Support\Str;
  */
 class SearchBddTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->actingAs(User::factory()->create());
+    }
 #[Test]
     public function testARecruiter_can_search_candidates_by_skills()
     {
@@ -134,6 +140,9 @@ class SearchBddTest extends TestCase
 #[Test]
     public function search_endpoints_require_authentication()
     {
+        // Given no authenticated user
+        $this->app['auth']->guard()->logout();
+
         // When a request is made without authentication
         $response = $this->getJson('/api/v1/search/candidates');
 

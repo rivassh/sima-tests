@@ -3,6 +3,8 @@
 namespace Tests\Feature\BDD;
 
 use Tests\TestCase;
+use App\Models\User;
+use App\Models\RBAC\RbacPermission;
 use Illuminate\Support\Str;
 
 /**
@@ -14,12 +16,19 @@ use Illuminate\Support\Str;
  */
 class EscalationBddTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->actingAs(User::factory()->create());
+    }
+
 #[Test]
     public function testAnAdmin_can_grant_permission_to_user()
     {
         // Given an admin is authenticated and a user exists
+        $target = User::factory()->create();
         $permissionPayload = [
-            'user_id' => Str::uuid()->toString(),
+            'user_id' => $target->id,
             'permission' => 'admin.access',
             'resource_type' => 'system',
             'resource_id' => null,
@@ -50,11 +59,17 @@ class EscalationBddTest extends TestCase
     public function testAnAdmin_can_revoke_permission_from_user()
     {
         // Given a permission was previously granted
-        $permissionId = Str::uuid()->toString();
+        $target = User::factory()->create();
+        $granted = RbacPermission::create([
+            'permission' => 'admin.access',
+            'user_id' => $target->id,
+            'resource_type' => 'system',
+            'expires_at' => now()->addDays(7),
+        ]);
 
         // When the admin submits the revoke request
         $response = $this->postJson('/api/v1/escalation/revoke', [
-            'permission_id' => $permissionId,
+            'permission_id' => $granted->id,
         ]);
 
         // Then the system should revoke the permission
@@ -68,6 +83,9 @@ class EscalationBddTest extends TestCase
 #[Test]
     public function testEscalation_endpoints_require_authentication()
     {
+        // Given no authenticated user
+        $this->app['auth']->guard()->logout();
+
         // When a request is made without authentication
         $response = $this->postJson('/api/v1/escalation/grant', [
             'user_id' => Str::uuid(),
@@ -83,10 +101,13 @@ class EscalationBddTest extends TestCase
     public function grant_returns_422_for_invalid_permission()
     {
         // Given an invalid permission name
+        $target = User::factory()->create();
+
         // When the admin submits the grant request
         $response = $this->postJson('/api/v1/escalation/grant', [
-            'user_id' => Str::uuid(),
+            'user_id' => $target->id,
             'permission' => '', // empty permission
+            'expires_at' => now()->addDays(7)->toIso8601String(),
         ]);
 
         // Then the system should return 422 validation error
@@ -98,9 +119,11 @@ class EscalationBddTest extends TestCase
     public function grant_returns_422_for_invalid_expiration_date()
     {
         // Given an invalid expiration date (past date)
+        $target = User::factory()->create();
+
         // When the admin submits the grant request
         $response = $this->postJson('/api/v1/escalation/grant', [
-            'user_id' => Str::uuid(),
+            'user_id' => $target->id,
             'permission' => 'test.permission',
             'expires_at' => '2020-01-01T00:00:00Z', // past date
         ]);

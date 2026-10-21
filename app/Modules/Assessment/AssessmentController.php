@@ -26,6 +26,7 @@ class AssessmentController
         if ($candidate === null) {
             return response()->json([
                 'success' => false,
+                'error' => 'Not found',
                 'message' => 'Candidate not found',
             ], 404);
         }
@@ -63,6 +64,7 @@ class AssessmentController
         if ($assessment === null) {
             return response()->json([
                 'success' => false,
+                'error' => 'Not found',
                 'message' => 'Assessment not found',
             ], 404);
         }
@@ -90,6 +92,7 @@ class AssessmentController
         if ($assessment === null) {
             return response()->json([
                 'success' => false,
+                'error' => 'Not found',
                 'message' => 'Assessment not found',
             ], 404);
         }
@@ -135,6 +138,7 @@ class AssessmentController
         if ($candidate === null) {
             return response()->json([
                 'success' => false,
+                'error' => 'Not found',
                 'message' => 'Candidate not found',
             ], 404);
         }

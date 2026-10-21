@@ -17,17 +17,21 @@ use App\Modules\Assessment\AssessmentController;
 
 Route::middleware(['api'])->prefix('v1')->group(function () {
     // Generative UI Schema endpoints
-    Route::get('ui/dashboard-schema', [GenerativeUISchemaController::class, 'dashboardSchema']);
+    Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->group(function () {
+        Route::post('generative-ui/dashboard-schema', [GenerativeUISchemaController::class, 'dashboardSchema']);
+    });
 
-    // Assessment endpoints
-    Route::apiResource('assessments', AssessmentController::class)
-        ->only(['index', 'show', 'store'])
-        ->scoped([
-            'assessment' => 'candidate_id',
-        ]);
+    // Assessment endpoints (authenticated)
+    Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->group(function () {
+        Route::apiResource('assessments', AssessmentController::class)
+            ->only(['index', 'show', 'store', 'update'])
+            ->scoped([
+                'assessment' => 'candidate_id',
+            ]);
 
-    Route::post('assessments/{candidateId}', [AssessmentController::class, 'assess'])
-        ->where('candidateId', '[0-9a-f-]+');
+        Route::post('assessments/{candidateId}', [AssessmentController::class, 'assess'])
+            ->where('candidateId', '[0-9a-f-]+');
+    });
 
     // Talent acquisition endpoints
     Route::middleware('\\App\\Http\\Middleware\\ApiAuthMiddleware')->group(function () {
@@ -55,13 +59,16 @@ Route::middleware(['api'])->prefix('v1')->group(function () {
     });
 
     // Candidate search endpoints
-    Route::prefix('search')->group(function () {
+    Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->prefix('search')->group(function () {
         Route::get('candidates', [App\Http\Controllers\Search\SearchController::class, 'searchCandidates']);
         Route::get('autocomplete', [App\Http\Controllers\Search\SearchController::class, 'autocomplete']);
+        Route::get('facets', [App\Http\Controllers\Search\SearchController::class, 'facets']);
+        Route::get('popular', [App\Http\Controllers\Search\SearchController::class, 'popular']);
+        Route::get('dashboard-stats', [App\Http\Controllers\Search\SearchController::class, 'dashboardStats']);
     });
 
     // Permission escalation endpoints
-    Route::prefix('escalation')->group(function () {
+    Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->prefix('escalation')->group(function () {
         Route::post('grant', [App\Http\Controllers\EscalationController::class, 'grant']);
         Route::post('revoke', [App\Http\Controllers\EscalationController::class, 'revoke']);
     });

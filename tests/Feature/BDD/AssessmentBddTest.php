@@ -6,6 +6,7 @@ use Tests\TestCase;
 use App\Models\Candidate;
 use App\Models\CandidateAssessment;
 use App\Models\ScreeningResult;
+use App\Models\User;
 use PHPUnit\Framework\Attributes\Test;
 use Illuminate\Support\Str;
 
@@ -18,6 +19,12 @@ use Illuminate\Support\Str;
  */
 class AssessmentBddTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->actingAs(User::factory()->create());
+    }
+
 #[Test]
     public function testARecruiter_can_create_assessment_for_existing_candidate()
     {
@@ -107,7 +114,7 @@ class AssessmentBddTest extends TestCase
         $this->assertEquals(0.775, $response->json('assessment.overall_score'));
     }
 
-#[Test]
+    #[Test]
     public function testARecruiter_can_update_assessment_scoring()
     {
         // Given an existing assessment
@@ -161,9 +168,12 @@ class AssessmentBddTest extends TestCase
         ]);
     }
 
-#[Test]
+    #[Test]
     public function assessment_requires_authentication()
     {
+        // Given no authenticated user
+        $this->app['auth']->guard()->logout();
+
         // When a request is made without authentication
         $response = $this->postJson('/api/v1/assessments', [
             'candidate_id' => Str::uuid(),
@@ -176,7 +186,7 @@ class AssessmentBddTest extends TestCase
         $response->assertJsonStructure(['success', 'error', 'message']);
     }
 
-#[Test]
+    #[Test]
     public function assessment_returns_422_for_invalid_data()
     {
         // Given an invalid payload (missing required fields)
@@ -191,7 +201,7 @@ class AssessmentBddTest extends TestCase
         $response->assertJsonStructure(['error', 'messages']);
     }
 
-#[Test]
+    #[Test]
     public function assessment_returns_404_for_nonexistent_id()
     {
         // When a request is made for a non-existent assessment
