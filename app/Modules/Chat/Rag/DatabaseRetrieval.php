@@ -159,19 +159,19 @@ class DatabaseRetrieval implements RagRetrieverInterface
                 return null;
             }
 
-            if (($registry['table'] ?? '') === '') {
+            $table = (string) ($registry['source_table'] ?? '');
+
+            if ($table === '') {
                 return null;
             }
 
-            $source = [
-                'table' => (string) $registry['table'],
-                'text' => array_values(array_filter((array) $registry['text_columns'] ?? [])),
-                'display' => array_values(array_filter((array) $registry['display_columns'] ?? [])),
+            return [
+                'table' => $table,
+                'text' => array_values(array_filter((array) ($registry['text_columns'] ?? []))),
+                'display' => array_values(array_filter((array) ($registry['display_columns'] ?? []))),
                 'label' => (string) ($registry['label_column'] ?? 'id'),
                 'doc_type' => (string) ($registry['doc_type'] ?? 'document'),
             ];
-
-            return $source;
         }
 
         if (isset(self::$defaults[$collectionName])) {

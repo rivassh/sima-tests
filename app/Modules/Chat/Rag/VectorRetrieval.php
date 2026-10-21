@@ -58,7 +58,7 @@ class VectorRetrieval
             ->get()
             ->map(fn (\stdClass $row): array => [
                 'content' => (string) $row->content,
-                'metadata' => is_array($row->metadata) ? (object) $row->metadata : null,
+                'metadata' => $this->decodeMetadata($row->metadata),
                 'distance' => (float) $row->distance,
                 'doc_type' => (string) $row->source_type,
             ])
@@ -78,5 +78,27 @@ class VectorRetrieval
         );
 
         return '['.implode(',', $parts).']';
+    }
+
+    /**
+     * Decode the metadata column which is stored as a JSON string (by
+     * DocumentChunkRepository) through DB::table(). The Eloquent model's
+     * `array` cast does not apply here since we read raw columns.
+     *
+     * @return array<string,mixed>|null
+     */
+    protected function decodeMetadata(mixed $value): ?array
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (is_array($value)) {
+            return $value;
+        }
+
+        $decoded = json_decode((string) $value, true);
+
+        return json_last_error() === JSON_ERROR_NONE ? $decoded : null;
     }
 }
