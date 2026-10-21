@@ -12,17 +12,14 @@ return [
     |
     */
 
-    'use' => [
-        'default' => env('HORIZON_ENVIRONMENT', 'production'),
-    ],
+    'use' => 'default',
 
-    'environment' => [
+    'environments' => [
         'production' => [
-            'supervisor' => [
+            'supervisor-1' => [
                 'maxProcesses' => 10,
-                'minutes' => 1,
-                'maxJobs' => 0,
-                'maxRestarts' => 10,
+                'balanceMaxShift' => 1,
+                'balanceCooldown' => 3,
             ],
         ],
     ],
