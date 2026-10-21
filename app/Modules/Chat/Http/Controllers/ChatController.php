@@ -51,7 +51,7 @@ class ChatController extends Controller
             'messages.*.name' => 'sometimes|string|max:64',
             'temperature' => 'sometimes|numeric|between:0,2',
             'max_tokens' => 'sometimes|integer|between:1,8192',
-            'conversation_id' => 'sometimes|string|max:64',
+            'conversation_id' => 'sometimes|integer|digits_between:1,20',
             'context_collection' => 'sometimes|string|max:64',
             'tools' => 'sometimes|array|max:10',
             'tools.*.type' => 'required|in:function',
@@ -67,7 +67,7 @@ class ChatController extends Controller
             model: $validated['model'] ?? 'youse',
             temperature: $validated['temperature'] ?? 0.7,
             maxTokens: $validated['max_tokens'] ?? null,
-            conversationId: $validated['conversation_id'] ?? null,
+            conversationId: isset($validated['conversation_id']) ? (string) $validated['conversation_id'] : null,
             userId: $this->resolveUserId($request),
             contextCollection: $validated['context_collection'] ?? null,
             tools: $validated['tools'] ?? null,
@@ -95,7 +95,7 @@ class ChatController extends Controller
             'max_tokens' => 'sometimes|integer|between:1,8192',
             'collection_id' => 'required|string|max:64',
             'top_k' => 'sometimes|integer|between:1,100',
-            'conversation_id' => 'sometimes|string|max:64',
+            'conversation_id' => 'sometimes|integer|digits_between:1,20',
         ]);
 
         return $this->chatService->completeWithCollection(
@@ -105,7 +105,7 @@ class ChatController extends Controller
             topK: $validated['top_k'],
             temperature: $validated['temperature'] ?? 0.3,
             maxTokens: $validated['max_tokens'] ?? null,
-            conversationId: $validated['conversation_id'] ?? null,
+            conversationId: isset($validated['conversation_id']) ? (string) $validated['conversation_id'] : null,
             userId: $this->resolveUserId($request),
         );
     }

@@ -139,6 +139,31 @@ class ChatConversationHistoryBddTest extends TestCase
     }
 
     #[Test]
+    public function the_returned_conversation_id_can_be_sent_back_verbatim(): void
+    {
+        $captured = [];
+        $this->fakeLlm($captured);
+
+        $first = $this->postJson('/api/v1/chat/completions', [
+            'model' => 'youse',
+            'messages' => [['role' => 'user', 'content' => 'مکانیک دارید؟']],
+        ])->assertStatus(200);
+
+        // The API returns the id as a JSON number; a client echoing it back
+        // unchanged must not be rejected by validation.
+        $conversationId = $first->json('data.conversation_id');
+        $this->assertIsInt($conversationId);
+
+        $second = $this->postJson('/api/v1/chat/completions', [
+            'model' => 'youse',
+            'conversation_id' => $conversationId,
+            'messages' => [['role' => 'user', 'content' => 'چند سال سابقه لازم دارند؟']],
+        ])->assertStatus(200);
+
+        $this->assertSame($conversationId, $second->json('data.conversation_id'));
+    }
+
+    #[Test]
     public function an_unknown_conversation_id_starts_a_new_thread(): void
     {
         $captured = [];
