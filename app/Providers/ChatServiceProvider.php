@@ -38,6 +38,10 @@ class ChatServiceProvider extends ServiceProvider
         // Seed the collection registry from config/collections.php.
         CollectionRegistry::configure(config('collections', []));
 
+        // Overlay any runtime additions from the `collections` DB table
+        // (allows adding a domain via DB, not just config).
+        CollectionRegistry::loadDbOverrides();
+
         $this->app->bind(CollectionRegistryInterface::class, CollectionRegistry::class);
 
         // Embedding provider: a deterministic local encoder keeps the web

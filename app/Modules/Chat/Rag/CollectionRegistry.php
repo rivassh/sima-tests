@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Chat\Rag;
 
 use App\Modules\Chat\Contracts\CollectionRegistryInterface;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Config-driven collection registry with DB-override capability.
@@ -34,6 +35,35 @@ class CollectionRegistry implements CollectionRegistryInterface
     public static function configure(array $config): void
     {
         static::$config = $config;
+    }
+
+    /**
+     * Load runtime overrides from the `collections` DB table.
+     */
+    public static function loadDbOverrides(): void
+    {
+        try {
+            $rows = DB::table('collections')->where('enabled', true)->get();
+            foreach ($rows as $row) {
+                $overrides = [
+                    'label' => $row->label,
+                    'description' => $row->description,
+                    'source_type' => $row->source_type,
+                    'source_table' => $row->source_table,
+                    'source_dir' => $row->source_dir ?? null,
+                    'text_columns' => $row->text_columns ? json_decode($row->text_columns, true) : null,
+                    'display_columns' => $row->display_columns ? json_decode($row->display_columns, true) : null,
+                    'label_column' => $row->label_column,
+                    'doc_type' => $row->doc_type,
+                    'enabled' => (bool) $row->enabled,
+                ];
+
+                // Only keep non-null values to merge over config
+                static::$dbOverrides[$row->name] = array_filter($overrides, fn ($v) => $v !== null);
+            }
+        } catch (\Throwable $e) {
+            // Table may not exist (e.g. first deploy before migrations) — silent no-op
+        }
     }
 
     public function register(string $name, array $config): void
