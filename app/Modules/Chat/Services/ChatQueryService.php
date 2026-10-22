@@ -30,6 +30,15 @@ class ChatQueryService
     protected ConversationHistoryService $history;
     protected \App\Modules\Chat\Tools\ToolRegistry $toolRegistry;
 
+    /**
+     * Which knowledge collection grounded the last answer, and how many
+     * chunks it contributed. Surfaced in the response as `sources` so the
+     * client can show which corpus the answer came from.
+     *
+     * @var array{collection: ?string, chunks: int}
+     */
+    protected array $grounding = ['collection' => null, 'chunks' => 0];
+
     public function __construct(
         ChatProviderInterface $llmProvider,
         IntentParser $intentParser,
@@ -63,18 +72,21 @@ class ChatQueryService
      * @param string|null $toolChoice Optional tool_choice directive for the first round.
      * @return JsonResponse
      */
-    public function completeWithTools(array $messages, string $model, float $temperature, ?int $maxTokens, array $tools, int $maxToolRounds = 5, ?string $conversationId = null, ?string $userId = null, ?string $toolChoice = null): JsonResponse
+    public function completeWithTools(array $messages, string $model, float $temperature, ?int $maxTokens, array $tools, int $maxToolRounds = 5, ?string $conversationId = null, ?string $userId = null, ?string $toolChoice = null, ?string $contextCollection = null): JsonResponse
     {
-        // Parse intent for metrics/routing (does not alter flow).
-        $intent = $this->intentParser->classify($messages);
-
         $conversation = $this->history->resolveConversation($conversationId, $userId);
         $stored = $this->history->recentMessages((int) $conversation->id);
         $messages = $this->history->merge($messages, $stored);
 
+        // The intent decides which knowledge collection grounds the answer, so
+        // a question about a candidate reaches the `candidates` corpus instead
+        // of always hitting job posts.
+        $intent = $this->intentParser->classify($messages);
+        $contextCollection = $this->intentParser->resolveCollection($messages, $contextCollection);
+
         // Ground the prompt with retrieved knowledge BEFORE the tool loop, so
         // a tool-calling turn still sees the same context a plain turn does.
-        $enhancedMessages = $this->groundWithContext($messages);
+        $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
 
         $response = $this->llmProvider->completeWithTools($enhancedMessages, $tools, $model, $temperature, $maxTokens, $toolChoice);
 
@@ -151,18 +163,28 @@ class ChatQueryService
         $tools = $this->resolveTools($tools);
 
         if (!empty($tools)) {
-            return $this->completeWithTools($messages, $model, $temperature, $maxTokens, $tools, (int) config('chat.tools.max_rounds', 5), $conversationId, $userId, $toolChoice);
+            return $this->completeWithTools(
+                messages: $messages,
+                model: $model,
+                temperature: $temperature,
+                maxTokens: $maxTokens,
+                tools: $tools,
+                maxToolRounds: (int) config('chat.tools.max_rounds', 5),
+                conversationId: $conversationId,
+                userId: $userId,
+                toolChoice: $toolChoice,
+                contextCollection: $contextCollection,
+            );
         }
-
-        // Parse intent for metrics/routing (does not alter flow for chat-only queries).
-        $intent = $this->intentParser->classify($messages);
-
-        $contextCollection = $contextCollection
-            ?? config('chat.rag.auto_context_collection', 'jobvision-chat');
 
         $conversation = $this->history->resolveConversation($conversationId, $userId);
         $stored = $this->history->recentMessages((int) $conversation->id);
         $messages = $this->history->merge($messages, $stored);
+
+        // Parse intent for metrics/routing (does not alter flow for chat-only queries).
+        $intent = $this->intentParser->classify($messages);
+
+        $contextCollection = $this->intentParser->resolveCollection($messages, $contextCollection);
 
         $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
 
@@ -191,6 +213,8 @@ class ChatQueryService
         $lastUserMessage = $this->getLastUserMessage($messages);
 
         if (!$lastUserMessage) {
+            $this->grounding = ['collection' => $collectionName, 'chunks' => 0];
+
             $response = $this->llmProvider->complete($messages, $model, $temperature, $maxTokens);
 
             $answer = $response['choices'][0]['message']['content'] ?? $response['content'] ?? '';
@@ -208,6 +232,8 @@ class ChatQueryService
         $chunks = $this->promptBuilder->retrieveContext($collectionName, $query, $topK);
         $hasValidContext = $this->promptBuilder->validateContextConfidence($chunks);
         $ragContext = '';
+
+        $this->grounding = ['collection' => $collectionName, 'chunks' => count($chunks)];
 
         if ($hasValidContext) {
             $ragContext = $this->promptBuilder->formatContext($chunks);
@@ -239,10 +265,11 @@ class ChatQueryService
      */
     protected function groundWithContext(array $messages, ?string $contextCollection = null): array
     {
-        $contextCollection = $contextCollection
-            ?? config('chat.rag.auto_context_collection', 'jobvision-chat');
+        $contextCollection = $this->intentParser->resolveCollection($messages, $contextCollection);
 
-        if (! $this->shouldRetrieveContext($messages)) {
+        $this->grounding = ['collection' => $contextCollection, 'chunks' => 0];
+
+        if (! $this->shouldRetrieveContext($messages, $contextCollection)) {
             return $messages;
         }
 
@@ -257,6 +284,8 @@ class ChatQueryService
 
         // Two-step retrieval: fetch chunks, then validate confidence
         $chunks = $this->promptBuilder->retrieveContext($contextCollection, $query, $topK);
+
+        $this->grounding = ['collection' => $contextCollection, 'chunks' => count($chunks)];
 
         if (! $this->promptBuilder->validateContextConfidence($chunks)) {
             return $messages;
@@ -298,10 +327,10 @@ class ChatQueryService
      * Decide whether the request should be grounded with retrieved context.
      *
      * Retrieval is skipped when the conversation carries no user turn, and it
-     * is only attempted when the knowledge base actually holds job data —
+     * is only attempted when the selected collection actually holds rows —
      * otherwise the LLM would be told "no data available" for a greeting.
      */
-    protected function shouldRetrieveContext(array $messages): bool
+    protected function shouldRetrieveContext(array $messages, string $collection): bool
     {
         if (! config('chat.rag.auto_context', true)) {
             return false;
@@ -311,16 +340,40 @@ class ChatQueryService
             return false;
         }
 
-        return $this->hasKnowledgeBaseRows();
+        return $this->hasKnowledgeBaseRows($collection);
     }
 
-    protected function hasKnowledgeBaseRows(): bool
+    /**
+     * Check whether the selected collection has any indexed rows.
+     *
+     * Table-backed collections are checked on their source table so a freshly
+     * seeded table is picked up before the vector index is rebuilt; file-backed
+     * collections are checked on their indexed chunks.
+     */
+    protected function hasKnowledgeBaseRows(string $collection): bool
     {
         try {
-            return \Illuminate\Support\Facades\DB::table('job_posts')->limit(1)->count() > 0;
+            $config = config("collections.{$collection}");
+
+            if (is_array($config) && ($config['source_type'] ?? 'table') === 'table') {
+                $table = (string) ($config['source_table'] ?? '');
+
+                if ($table !== '' && \Illuminate\Support\Facades\DB::getSchemaBuilder()->hasTable($table)) {
+                    return \Illuminate\Support\Facades\DB::table($table)->limit(1)->count() > 0;
+                }
+            }
+
+            if (\Illuminate\Support\Facades\DB::getSchemaBuilder()->hasTable('document_chunks')) {
+                return \Illuminate\Support\Facades\DB::table('document_chunks')
+                    ->where('collection', $collection)
+                    ->limit(1)
+                    ->count() > 0;
+            }
         } catch (\Throwable $e) {
             return false;
         }
+
+        return false;
     }
 
     protected function formatResponse(array $response, string $model, ?int $conversationId = null, array $executedToolCalls = []): JsonResponse
@@ -347,6 +400,7 @@ class ChatQueryService
                 'created' => $response['created'] ?? time(),
                 'model' => $response['model'] ?? $model,
                 'conversation_id' => $conversationId,
+                'sources' => $this->grounding,
                 'choices' => [
                     [
                         'index' => 0,
