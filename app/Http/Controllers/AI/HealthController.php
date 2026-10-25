@@ -16,6 +16,16 @@ class HealthController extends Controller
         $this->llmClient = $llmClient;
     }
 
+    public function index(): JsonResponse
+    {
+        return response()->json([
+            'status' => 'healthy',
+            'service' => 'simA-ai-gateway',
+            'version' => 'v2',
+            'adapter' => 'modular-mimo-adapter',
+        ], 200);
+    }
+
     public function check(): JsonResponse
     {
         $isHealthy = $this->llmClient->healthCheck();

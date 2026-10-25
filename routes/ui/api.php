@@ -122,3 +122,29 @@ Route::middleware(['api'])->prefix('v1')->group(function () {
         ->name('chat.collections')
         ->middleware('throttle:chat_query');
 });
+
+/*
+|--------------------------------------------------------------------------
+| v2 API Routes
+|--------------------------------------------------------------------------
+|
+| Versioned API endpoints v2. Uses the same controllers but with newer
+| contracts. Version is resolved via ApiVersionMiddleware.
+|
+*/
+Route::middleware(['api', 'apiVersion'])->prefix('v2')->group(function () {
+    Route::get('health', [\App\Http\Controllers\AI\HealthController::class, 'index'])
+        ->name('v2.health');
+
+    Route::post('chat/completions', [ChatController::class, 'completions'])
+        ->name('v2.chat.completions')
+        ->middleware('throttle:chat_completions');
+
+    Route::post('chat/query', [ChatController::class, 'query'])
+        ->name('v2.chat.query')
+        ->middleware('throttle:chat_query');
+
+    Route::get('chat/collections', [ChatController::class, 'collections'])
+        ->name('v2.chat.collections')
+        ->middleware('throttle:chat_query');
+});

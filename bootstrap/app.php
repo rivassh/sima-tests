@@ -26,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,
             'rbac' => RBACMiddleware::class,
+            'apiVersion' => \App\Http\Middleware\ApiVersionMiddleware::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
