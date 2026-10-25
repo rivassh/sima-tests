@@ -1,0 +1,1 @@
+Accessors and mutators: use legacy `getXxxAttribute()` / `setXxxAttribute()`; do not use the `Attribute` class.

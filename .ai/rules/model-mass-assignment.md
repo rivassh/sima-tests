@@ -1,0 +1,1 @@
+Mass assignment: declare `$fillable` allow-lists on all models; do not use `$guarded`.

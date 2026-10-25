@@ -1,0 +1,1 @@
+Custom validation rules: none used. Add inline closures or `Validator::extend()` in a provider if needed.

@@ -1,0 +1,1 @@
+Testing: use Pest. Base test case extends `Tests\TestCase` with `RefreshDatabase` trait.
