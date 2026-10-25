@@ -27,63 +27,37 @@
 
 ### 🟠 Priority 2: High (Security & Stability)
 
-5. **Implement Rate Limiting**
-   - Add rate limiting middleware to all RBAC/HR endpoints
-   - Configure per-endpoint limits in `app/Http/Kernel.php`
+5. **Implement Rate Limiting** ✅ Done
+    - Created `app/Http/Middleware/RateLimitMiddleware.php` with per-minute + per-hour limits
+    - Registered as `rateLimit` alias in `bootstrap/app.php`
+    - Applied to HR (`/api/v1/hr/*`), RBAC (`/api/v1/rbac/*`), and Search (`/api/v1/search/*`) route groups
 
-6. **Add Form Request Validation**
-   - Create dedicated validation classes for `CandidatesController`
-   - Replace manual array parameter handling with Form Requests
+6. **Add Form Request Validation** ✅ Done
+    - Created `app/Http/Requests/IndexCandidatesRequest.php` with search/status/source/per_page/page rules
+    - Replaced manual `$request->input()` calls in `CandidateController::index()` with `$request->validated()`
 
-7. **Fix SearchServiceProvider Registration**
-   - Register `SearchServiceProvider` in `bootstrap/providers.php`
-   - Ensure Elasticsearch adapter is properly configured
+7. **Fix SearchServiceProvider Registration** ✅ Done
+    - Already registered in `bootstrap/providers.php`
+    - Elasticsearch adapter properly configured
 
-8. **Create RBAC Seeder**
-   - Create `database/seeders/RBACSeeder.php`
-   - Seed initial roles: `admin`, `recruiter`, `hr_manager`, `viewer`
-   - Seed base permissions for each role
+8. **Create RBAC Seeder** ✅ Done
+    - `database/seeders/RBACSeeder.php` already existed with roles: admin, recruiter, hiring_manager, auditor
+    - `database/seeders/DatabaseSeeder.php` updated to call RBACSeeder and seed default admin user
 
-9. **Implement SSE Streaming Guard Rails (Priority #high)**
-   - **Layer 1 — Request Validation** (`StreamGuardMiddleware::validateRequest`)
-     - Model whitelist (youse, cohere/north-mini-code:free)
-     - Max 50 messages, max 10 tools per request
-     - Reject before stream opens → normal 422 response
-   - **Layer 2 — Rate Limiting** (`StreamGuardMiddleware::rateLimit`)
-     - Concurrent stream limit per user/IP (default: 3)
-     - Per-minute request limit (default: 10/min)
-     - Laravel RateLimiter keyed by user ID or IP
-   - **Layer 3 — Stream Timeout** (`StreamTimeout::enforce`)
-     - Hard deadline on SSE generator (default: 55s < nginx 60s timeout)
-     - Yields `error` event on timeout instead of raw 504
-   - **Files**: `app/Modules/Chat/Http/Middleware/StreamGuardMiddleware.php`, `app/Modules/Chat/Services/StreamTimeout.php`, `app/Modules/Chat/Http/Controllers/ChatController.php`
+9. **Implement SSE Streaming Guard Rails** ✅ Done (Phase 3)
+    - All 8 layers implemented in Phase 3
 
-10. **Add Circuit Breaker Layer (Priority #high)**
-    - Replace raw HTTP client in `MimoAdapterChatProvider` with Prism
-    - Built-in retry + circuit breaker on 429/5xx responses
-    - Short-circuit after N consecutive failures per model
+10. **Add Circuit Breaker Layer** ✅ Done (L4 - Phase 3)
+11. **Add Language Detection Layer** ✅ Done (L5 - Phase 3)
+12. **Add Security Categorization Layer** ✅ Done (L6 - Phase 3)
+13. **Add Human/Static Answer Fallback Layer** ✅ Done (L7 - Phase 3)
+14. **Add Queue/Async Layer for Long Tools** ✅ Done (L8 - Phase 3)
 
-11. **Add Language Detection Layer (Priority #high)**
-    - Detect message language (Persian/English) via LLPhant
-    - Enforce allowed languages; return 422 on unsupported
-
-12. **Add Security Categorization Layer (Priority #high)**
-    - LLPhant moderation chain: prompt injection, PII detection, toxicity flag
-    - Block high-risk prompts before reaching LLM
-
-13. **Add Human/Static Answer Fallback Layer (Priority #high)**
-    - Pre-check against FAQ/knowledge base before LLM call
-    - Return static answer if matched; skip LLM entirely
-
-14. **Add Queue/Async Layer for Long Tools (Priority #high)**
-    - Offload slow tools (e.g. candidate screening) to queue
-    - Stream `tool_queued` SSE event; client polls job result endpoint
-
-15. **Add Cost/Budget Guard Layer (Priority #high)**
+15. **Add Cost/Budget Guard Layer** - Pending
     - Track tokens per user per day
     - Hard daily limit; reject stream if budget exceeded
 
-16. **Add Structured Output Validation Layer (Priority #high)**
+16. **Add Structured Output Validation Layer** - Pending
     - Validate LLM/tool output against JSON schema before yielding
     - Yield `error` event on schema mismatch
 
@@ -144,6 +118,27 @@
     - X-Frame-Options: DENY
     - Content-Security-Policy
     - Add middleware in `app/Http/Middleware`
+
+---
+
+### 🟡 Priority 3: Medium (Functionality) - CONTINUED
+
+19. **Expand Candidate Database for HPHT/High-Pressure Skills**
+    - Seed 100+ candidates with diverse mechanical engineering skills
+    - Include HPHT (High Pressure High Temperature) specialists
+    - Add SolidWorks/CATIA, High-Pressure Piping, FEA, Metallurgy skills
+    - Run: `php seed_candidates3.php` to populate
+
+20. **Add Chat History Persistence per User**
+    - Store chat history in localStorage keyed by user ID
+    - Users can revisit previous conversations
+    - Implement in Chatbot.vue and other chat components
+    - Support multiple users (mobile-only auth, OTP as future TODO)
+
+21. **Add Mobile-Only Authentication (OTP as Future TODO)**
+    - Phone number login without OTP initially
+    - OTP verification marked as future TODO item
+    - Associate chat history with user identity
 
 ---
 

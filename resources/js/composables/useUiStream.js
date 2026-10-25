@@ -152,6 +152,15 @@ export function useUiStream(url = '/api/ui/stream', options = {}) {
         reconnectAttempts.value = 0
     }
 
+    /**
+     * Retry the UI stream after a failure
+     * Disconnects the current stream and reconnects to the same endpoint
+     */
+    function retry() {
+        disconnect()
+        connect()
+    }
+
     return {
         isConnected,
         error,
@@ -164,6 +173,7 @@ export function useUiStream(url = '/api/ui/stream', options = {}) {
 
         connect,
         disconnect,
+        retry,
         getPendingUpdates,
         getSchemaVersion,
         attemptReconnect,

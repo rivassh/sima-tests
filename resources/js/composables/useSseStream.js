@@ -163,6 +163,15 @@ export function useSseStream(url = '/api/ui/stream', options = {}) {
         }, delay)
     }
 
+    /**
+     * Retry the SSE stream after a failure
+     * Disconnects the current stream and reconnects to the same endpoint
+     */
+    function retry() {
+        disconnect()
+        startStream()
+    }
+
     function disconnect() {
         stopBatchTimer()
         stopHeartbeat()
@@ -200,5 +209,6 @@ export function useSseStream(url = '/api/ui/stream', options = {}) {
         disconnect,
         flushBatch,
         attemptReconnect,
+        retry,
     }
 }

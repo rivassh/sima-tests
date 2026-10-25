@@ -3,8 +3,8 @@
 namespace App\Modules\HR\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\IndexCandidatesRequest;
 use App\Models\Candidate;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 
 class CandidateController extends Controller
@@ -12,15 +12,19 @@ class CandidateController extends Controller
     /**
      * Display a listing of candidates with search and filtering.
      *
-     * @param Request $request
+     * @param IndexCandidatesRequest $request
      * @return JsonResponse
      */
-    public function index(Request $request): JsonResponse
+    public function index(IndexCandidatesRequest $request): JsonResponse
     {
+        $search = $request->validated('search');
+        $status = $request->validated('status');
+        $source = $request->validated('source');
+        $perPage = (int) $request->validated('per_page', 20);
+
         $query = Candidate::whereNotIn('status', ['archived', 'rejected']);
 
-        if ($request->has('search') && $request->input('search') !== '') {
-            $search = $request->input('search');
+        if ($search !== null && $search !== '') {
             $query->where(function ($q) use ($search) {
                 $q->where('full_name', 'like', "%{$search}%")
                   ->orWhere('email', 'like', "%{$search}%")
@@ -29,15 +33,13 @@ class CandidateController extends Controller
             });
         }
 
-        if ($request->has('status') && $request->input('status') !== '') {
-            $query->where('status', $request->input('status'));
+        if ($status !== null && $status !== '') {
+            $query->where('status', $status);
         }
 
-        if ($request->has('source') && $request->input('source') !== '') {
-            $query->where('source', $request->input('source'));
+        if ($source !== null && $source !== '') {
+            $query->where('source', $source);
         }
-
-        $perPage = min((int) ($request->input('per_page', 20)), 100);
 
         $candidates = $query->orderBy('created_at', 'desc')
             ->paginate($perPage);

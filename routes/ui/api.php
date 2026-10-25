@@ -49,8 +49,8 @@ Route::middleware(['api'])->prefix('v1')->group(function () {
             ->where('jobId', '[0-9a-f-]+');
     });
 
-    // HR department management endpoints
-    Route::prefix('hr')->group(function () {
+// HR department management endpoints
+    Route::prefix('hr')->middleware('rateLimit')->group(function () {
         Route::get('departments', [DepartmentController::class, 'index']);
         Route::post('departments', [DepartmentController::class, 'store']);
         Route::get('departments/{id}', [DepartmentController::class, 'show']);
@@ -73,7 +73,7 @@ Route::middleware(['api'])->prefix('v1')->group(function () {
     });
 
     // Candidate search endpoints
-    Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->prefix('search')->group(function () {
+    Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware', 'rateLimit'])->prefix('search')->group(function () {
         Route::get('candidates', [SearchController::class, 'searchCandidates']);
         Route::get('autocomplete', [SearchController::class, 'autocomplete']);
         Route::get('facets', [SearchController::class, 'facets']);
@@ -87,8 +87,8 @@ Route::middleware(['api'])->prefix('v1')->group(function () {
         Route::post('revoke', [EscalationController::class, 'revoke']);
     });
 
-    // RBAC management endpoints (authenticated, role-gated)
-    Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->prefix('rbac')->group(function () {
+// RBAC management endpoints (authenticated, role-gated)
+    Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware', 'rateLimit'])->prefix('rbac')->group(function () {
         Route::get('roles', [RoleController::class, 'index']);
         Route::post('roles', [RoleController::class, 'store']);
         Route::get('roles/{id}', [RoleController::class, 'show']);

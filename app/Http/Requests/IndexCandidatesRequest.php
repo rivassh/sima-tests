@@ -1,0 +1,35 @@
+<?php
+
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class IndexCandidatesRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'search' => ['nullable', 'string', 'max:255'],
+            'status' => ['nullable', 'string', 'max:64'],
+            'source' => ['nullable', 'string', 'max:64'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ];
+    }
+
+    public function getValidated(?string $key = null, mixed $default = null): array
+    {
+        $validated = parent::getValidated($key, $default);
+        
+        if ($key === null) {
+            $validated['per_page'] = min($validated['per_page'] ?? 20, 100);
+        }
+        
+        return $validated;
+    }
+}

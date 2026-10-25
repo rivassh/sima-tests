@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, watch } from 'vue'
+import { ref, reactive, computed, watch } from 'vue'
 import { useDashboardStore } from '@/store/dashboard.js'
 import WidgetRenderer from '@/components/WidgetRenderer.vue'
 import { useUiStream } from '@/composables/useUiStream.js'
@@ -11,7 +11,7 @@ const props = defineProps({
     streamUrl: { type: String, default: '/api/ui/stream' },
 })
 
-const { isConnected, error, connect, disconnect } = useUiStream()
+const { isConnected, error, connect, disconnect, retry } = useUiStream()
 const store = useDashboardStore()
 const widgets = ref([])
 const loading = ref(false)
@@ -19,6 +19,12 @@ const loading = ref(false)
 const connectStream = () => {
     connect('/api/ui/stream')
 }
+
+const retryConnection = () => {
+    retry()
+}
+
+const shouldShowError = computed(() => !!error.value && !isConnected.value)
 
 onMounted(() => {
     loadPage()
@@ -87,6 +93,11 @@ function formatNumber(num) {
                 </button>
             </div>
         </div>
+        <div v-if="shouldShowError" class="error-retry">
+            <p v-if="error !== true">{{ error }}</p>
+            <p v-else>Connection error</p>
+            <button @click="retryConnection" class="btn btn-primary">Retry Connection</button>
+        </div>
     </div>
 </template>
 
@@ -135,5 +146,26 @@ function formatNumber(num) {
 .page-info {
     font-size: 0.875rem;
     color: #6b7280;
+}
+.error-retry {
+    padding: 2rem;
+    text-align: center;
+    color: #dc2626;
+    background: #fef3f3;
+    border-radius: 12px;
+    margin-top: 1rem;
+}
+.error-retry button {
+    margin-top: 0.5rem;
+    padding: 0.5rem 1.5rem;
+    background: #3b82f6;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.9rem;
+}
+.error-retry button:hover {
+    background: #2563eb;
 }
 </style>

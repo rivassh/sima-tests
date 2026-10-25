@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\RateLimitMiddleware;
 use App\Http\Middleware\RBAC\PermissionMiddleware;
 use App\Http\Middleware\RBAC\RBACMiddleware;
 use App\Http\Middleware\RBAC\RoleMiddleware;
@@ -20,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
+            'rateLimit' => RateLimitMiddleware::class,
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,

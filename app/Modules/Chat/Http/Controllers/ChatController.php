@@ -7,11 +7,13 @@ use App\Modules\Chat\Http\Middleware\StreamGuardMiddleware;
 use App\Modules\Chat\Contracts\CollectionRegistryInterface;
 use App\Modules\Chat\Services\CircuitBreaker;
 use App\Modules\Chat\Services\ChatQueryService;
+use App\Modules\Chat\Services\CostBudgetGuard;
 use App\Modules\Chat\Services\FaqFallback;
 use App\Modules\Chat\Services\LanguageDetector;
 use App\Modules\Chat\Services\QueueAsync;
 use App\Modules\Chat\Services\SecurityModerator;
 use App\Modules\Chat\Services\StreamTimeout;
+use App\Modules\Chat\Services\StructuredOutputValidator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -108,6 +110,13 @@ class ChatController extends Controller
                 ]);
             }
 
+            // Layer 9: Cost budget — reject before stream opens if daily token limit exceeded.
+            $costGuard = app(CostBudgetGuard::class);
+            $costError = $costGuard->enforce($request);
+            if ($costError !== null) {
+                return $this->streamErrorResponse($costError);
+            }
+
             // Layer 3: Timeout — wrap the generator with a hard deadline.
             $timeout = app(StreamTimeout::class);
 
@@ -128,8 +137,12 @@ class ChatController extends Controller
                     contextCollection: $validated['context_collection'] ?? null,
                 );
 
-                // Apply decorator chain: QueueAsync → CircuitBreaker → StreamTimeout
+                // Apply decorator chain: StructuredOutputValidator → QueueAsync → StreamTimeout
                 $guardedStream = $timeout->enforce($queueAsync->maybeQueue($streamGenerator));
+
+                // Layer 10: Structured Output Validator — validate tool calls before yielding.
+                $structuredValidator = app(StructuredOutputValidator::class);
+                $guardedStream = $structuredValidator->validate($guardedStream);
 
                 return response()->stream(function () use ($guardedStream) {
                     foreach ($guardedStream as $event) {
