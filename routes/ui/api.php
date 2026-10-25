@@ -87,6 +87,11 @@ Route::middleware(['api'])->prefix('v1')->group(function () {
         Route::post('revoke', [EscalationController::class, 'revoke']);
     });
 
+    // Health check endpoint
+    Route::get('health', [\App\Http\Controllers\AI\HealthController::class, 'check'])
+        ->name('health')
+        ->withoutMiddleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware']);
+
 // RBAC management endpoints (authenticated, role-gated)
     Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware', 'rateLimit'])->prefix('rbac')->group(function () {
         Route::get('roles', [RoleController::class, 'index']);
