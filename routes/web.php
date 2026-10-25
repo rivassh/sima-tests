@@ -28,4 +28,8 @@ Route::prefix('hr')->group(function () {
     Route::get('users', function () {
         return view('dashboard');
     })->name('hr.users');
+
+    Route::get('candidates', function () {
+        return view('hr.candidates');
+    })->name('hr.candidates');
 });

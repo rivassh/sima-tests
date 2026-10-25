@@ -25,6 +25,7 @@ class ChatQueryService
 {
     protected ChatProviderInterface $llmProvider;
     protected IntentParser $intentParser;
+    protected JobProfileRegistry $profiles;
     protected PromptBuilder $promptBuilder;
     protected RagRetrieverInterface $retriever;
     protected ConversationHistoryService $history;
@@ -39,13 +40,14 @@ class ChatQueryService
      */
     protected array $grounding = ['collection' => null, 'chunks' => 0];
 
-    public function __construct(
+public function __construct(
         ChatProviderInterface $llmProvider,
         IntentParser $intentParser,
         PromptBuilder $promptBuilder,
         RagRetrieverInterface $retriever,
         ConversationHistoryService $history,
-        \App\Modules\Chat\Tools\ToolRegistry $toolRegistry
+        \App\Modules\Chat\Tools\ToolRegistry $toolRegistry,
+        JobProfileRegistry $profiles
     ) {
         $this->llmProvider = $llmProvider;
         $this->intentParser = $intentParser;
@@ -53,6 +55,7 @@ class ChatQueryService
         $this->retriever = $retriever;
         $this->history = $history;
         $this->toolRegistry = $toolRegistry;
+        $this->profiles = $profiles;
     }
 
     /**
@@ -87,6 +90,39 @@ class ChatQueryService
         // Ground the prompt with retrieved knowledge BEFORE the tool loop, so
         // a tool-calling turn still sees the same context a plain turn does.
         $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
+
+        // --- Auto-inject JobProfileRegistry requirements for candidate_search ---
+        // When user asks "find laboratory technician candidate", auto-populate
+        // job_requirements from a pre-seeded profile so the LLM doesn't ask
+        // the user to extract a requirements matrix manually.
+        if ($intent['intent'] ?? null === 'candidate_search') {
+            $lastUserMessage = $this->getLastUserMessage($messages);
+            if ($lastUserMessage) {
+                $matchedProfile = JobProfileRegistry::matchFromMessage($lastUserMessage['content'] ?? '');
+                if ($matchedProfile) {
+                    $reqArray = JobProfileRegistry::getRequirements($matchedProfile['title']);
+                    if (! empty($reqArray)) {
+                        $requirementsText = "Job requirements for this candidate search:
+";
+                        foreach ($reqArray as $i => $req) {
+                            $priorityMap = ['required' => 'Required', 'important' => 'Important', 'nice_to_have' => 'Nice to have'];
+                            $priority = $priorityMap[$req['priority'] ?? 'required'] ?? 'Required';
+                            $cat = ucfirst($req['category'] ?? 'technical');
+                            $skill = $req['skill'] ?? 'skill';
+                            $exp = $req['min_experience'] !== null ? 'min. ' . $req['min_experience'] . ' yr exp' : 'no exp requirement';
+                            $requirementsText .= '- ' . ($i + 1) . '. ' . $skill . ' [' . $priority . '] (' . $cat . '): ' . $exp . "\n";
+                        }
+                        $enhancedMessages[] = [
+                            'role' => 'developer',
+                            'content' => "You are searching for candidates for the role matched to the user's request. Use the following pre-defined job requirements matrix when calling the `candidates` tool. Do NOT ask the user to provide requirements — use these exact arguments:
+" . trim($requirementsText) . "
+IMPORTANT: The candidates tool expects a `job_requirements` array where each item has `skill`, `weight` (0-1), `priority` (required/important/nice_to_have), `category` (technical/cultural/experience), and `min_experience` (integer or null). Fill these fields from the requirements above. Return candidates sorted by relevance_score. Do not include any text outside the tool call.",
+                        ];
+                    }
+                }
+            }
+        }
+        // -----------------------------------------------------------------
 
         $response = $this->llmProvider->completeWithTools($enhancedMessages, $tools, $model, $temperature, $maxTokens, $toolChoice);
 
@@ -446,6 +482,40 @@ class ChatQueryService
 
             if ($intent['intent'] ?? null !== 'candidate_search') {
                 $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
+
+                // --- Auto-inject JobProfileRegistry requirements ---
+                // When user asks "find laboratory technician candidate", auto-populate
+                // job_requirements from a pre-seeded profile so the LLM doesn't ask
+                // the user to provide the requirements matrix manually.
+                $lastUserMessage = $this->getLastUserMessage($messages);
+                if ($lastUserMessage) {
+                    $matchedProfile = JobProfileRegistry::matchFromMessage($lastUserMessage['content'] ?? '');
+                    if ($matchedProfile) {
+                        $reqArray = JobProfileRegistry::getRequirements($matchedProfile['title']);
+                        if (! empty($reqArray)) {
+                            // Build human-readable requirements text
+                            $requirementsText = 'Job requirements for this candidate search:
+';
+                            foreach ($reqArray as $i => $req) {
+                                $priorityMap = ['required' => 'Required', 'important' => 'Important', 'nice_to_have' => 'Nice to have'];
+                                $priority = $priorityMap[$req['priority'] ?? 'required'] ?? 'Required';
+                                $cat = ucfirst($req['category'] ?? 'technical');
+                                $skill = $req['skill'] ?? 'skill';
+                                $exp = $req['min_experience'] !== null ? 'min. ' . $req['min_experience'] . ' yr exp' : 'no exp requirement';
+                                $requirementsText .= '- ' . ($i + 1) . '. ' . $skill . ' [' . $priority . '] (' . $cat . '): ' . $exp . "\n";
+                            }
+                            // Inject as a developer/system message so the LLM knows
+                            // exactly what job_requirements to use — it never asks the user.
+                            $enhancedMessages[] = [
+                                'role' => 'developer',
+                                'content' => "You are searching for candidates for the role matched to the user's request. Use the following pre-defined job requirements matrix when calling the `candidates` tool. Do NOT ask the user to provide requirements — use these exact arguments:
+" . trim($requirementsText) . "
+IMPORTANT: The candidates tool expects a `job_requirements` array where each item has `skill`, `weight` (0-1), `priority` (required/important/nice_to_have), `category` (technical/cultural/experience), and `min_experience` (integer or null). Fill these fields from the requirements above. Return candidates sorted by relevance_score. Do not include any text outside the tool call.",
+                            ];
+                        }
+                    }
+                }
+                // -----------------------------------------------------------------
             } else {
                 $enhancedMessages = $messages;
             }

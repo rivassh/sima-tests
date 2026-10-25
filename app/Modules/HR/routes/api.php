@@ -5,6 +5,7 @@ use App\Modules\HR\Http\Controllers\API\UserController;
 use App\Modules\HR\Http\Controllers\API\DepartmentController;
 use App\Modules\HR\Http\Controllers\API\DocumentController;
 use App\Modules\HR\Http\Controllers\API\OrgChartController;
+use App\Modules\HR\Http\Controllers\API\CandidateController;
 
 /*
 |--------------------------------------------------------------------------
@@ -49,6 +50,12 @@ Route::middleware(['auth:sanctum', 'api'])->prefix('hr')->group(function () {
     
     Route::get('documents/download/{document}', [DocumentController::class, 'download']);
     Route::get('documents/preview/{document}', [DocumentController::class, 'preview']);
+    
+    // Candidate management routes
+    Route::get('candidates', [CandidateController::class, 'index']);
+    Route::get('candidates/filters', [CandidateController::class, 'filters']);
+    Route::get('candidates-stats', [CandidateController::class, 'stats']);
+    Route::get('candidates/{id}', [CandidateController::class, 'show']);
     
     // Organizational chart routes
     Route::get('org-chart', [OrgChartController::class, 'generate']);

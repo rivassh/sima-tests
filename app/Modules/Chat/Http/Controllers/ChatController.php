@@ -3,8 +3,15 @@
 namespace App\Modules\Chat\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Chat\Http\Middleware\StreamGuardMiddleware;
 use App\Modules\Chat\Contracts\CollectionRegistryInterface;
+use App\Modules\Chat\Services\CircuitBreaker;
 use App\Modules\Chat\Services\ChatQueryService;
+use App\Modules\Chat\Services\FaqFallback;
+use App\Modules\Chat\Services\LanguageDetector;
+use App\Modules\Chat\Services\QueueAsync;
+use App\Modules\Chat\Services\SecurityModerator;
+use App\Modules\Chat\Services\StreamTimeout;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -43,7 +50,7 @@ class ChatController extends Controller
      * of tool execution progress.
      *
      * @param Request $request
-     * @return Stream|JsonResponse
+     * @return StreamedResponse|JsonResponse
      */
     public function completions(Request $request): StreamedResponse|JsonResponse
     {
@@ -69,8 +76,46 @@ class ChatController extends Controller
         $stream = $request->boolean('stream');
 
         if ($stream && !empty($validated['tools'] ?? null)) {
-            return response()->stream(function () use ($validated, $request) {
-                foreach ($this->chatService->completeWithToolsStreaming(
+            // Layer 1+2: Guard — validate request + rate limit before streaming.
+            $guard = app(StreamGuardMiddleware::class);
+            $guard->validateRequest($request);
+            $guard->rateLimit($request);
+
+            // Layer 5: Language detection — reject unsupported languages.
+            $langDetector = app(LanguageDetector::class);
+            $langError = $langDetector->enforce($request, ['persian', 'english', 'mixed']);
+            if ($langError !== null) {
+                return $this->streamErrorResponse($langError->getData());
+            }
+
+            // Layer 6: Security moderation — reject injection/PII/toxicity.
+            $securityModerator = app(SecurityModerator::class);
+            $securityModerator->enforce($request);
+
+            // Layer 7: FAQ fallback — return static answer if matched.
+            $faqFallback = app(FaqFallback::class);
+            $faqMatch = $faqFallback->match($request);
+            if ($faqMatch !== null) {
+                return $this->streamStaticResponse($faqMatch['answer']);
+            }
+
+            // Layer 4: Circuit breaker — check before opening stream.
+            $breaker = app(CircuitBreaker::class);
+            if ($breaker->isOpen($validated['model'] ?? 'youse')) {
+                return $this->streamErrorResponse([
+                    'error' => 'circuit_breaker_open',
+                    'message' => 'Service temporarily unavailable. Please retry shortly.',
+                ]);
+            }
+
+            // Layer 3: Timeout — wrap the generator with a hard deadline.
+            $timeout = app(StreamTimeout::class);
+
+            // Layer 8: Queue/Async — wrap for long-running tool detection.
+            $queueAsync = app(QueueAsync::class);
+
+            try {
+                $streamGenerator = $this->chatService->completeWithToolsStreaming(
                     messages: $validated['messages'],
                     model: $validated['model'] ?? 'youse',
                     temperature: $validated['temperature'] ?? 0.7,
@@ -81,19 +126,31 @@ class ChatController extends Controller
                     userId: $this->resolveUserId($request),
                     toolChoice: $validated['tool_choice'] ?? null,
                     contextCollection: $validated['context_collection'] ?? null,
-                ) as $event) {
-                    echo "event: {$event['event']}\n";
-                    echo "data: " . json_encode($event['data'], JSON_UNESCAPED_UNICODE) . "\n\n";
-                    if (ob_get_level() > 0) {
-                        ob_flush();
+                );
+
+                // Apply decorator chain: QueueAsync → CircuitBreaker → StreamTimeout
+                $guardedStream = $timeout->enforce($queueAsync->maybeQueue($streamGenerator));
+
+                return response()->stream(function () use ($guardedStream) {
+                    foreach ($guardedStream as $event) {
+                        echo "event: {$event['event']}\n";
+                        echo "data: " . json_encode($event['data'], JSON_UNESCAPED_UNICODE) . "\n\n";
+                        if (ob_get_level() > 0) {
+                            ob_flush();
+                        }
+                        flush();
                     }
-                    flush();
-                }
-            }, 200, [
-                'Content-Type' => 'text/event-stream',
-                'Cache-Control' => 'no-cache',
-                'X-Accel-Buffering' => 'no',
-            ]);
+                }, 200, [
+                    'Content-Type' => 'text/event-stream',
+                    'Cache-Control' => 'no-cache',
+                    'X-Accel-Buffering' => 'no',
+                ]);
+            } catch (\Throwable $e) {
+                return $this->streamErrorResponse([
+                    'message' => $e->getMessage(),
+                    'type' => 'stream_error',
+                ]);
+            }
         }
 
         return $this->chatService->complete(
@@ -107,6 +164,38 @@ class ChatController extends Controller
             tools: $validated['tools'] ?? null,
             toolChoice: $validated['tool_choice'] ?? null,
         );
+    }
+
+    /**
+     * Return a streamed SSE error response.
+     */
+    protected function streamErrorResponse(array $data): StreamedResponse
+    {
+        return response()->stream(function () use ($data) {
+            echo "event: error\n";
+            echo "data: " . json_encode($data, JSON_UNESCAPED_UNICODE) . "\n\n";
+        }, 200, [
+            'Content-Type' => 'text/event-stream',
+            'Cache-Control' => 'no-cache',
+            'X-Accel-Buffering' => 'no',
+        ]);
+    }
+
+    /**
+     * Return a streamed SSE static answer response (FAQ match).
+     */
+    protected function streamStaticResponse(string $answer): StreamedResponse
+    {
+        return response()->stream(function () use ($answer) {
+            echo "event: assistant_message\n";
+            echo "data: " . json_encode(['content' => $answer], JSON_UNESCAPED_UNICODE) . "\n\n";
+            echo "event: done\n";
+            echo "data: [DONE]\n\n";
+        }, 200, [
+            'Content-Type' => 'text/event-stream',
+            'Cache-Control' => 'no-cache',
+            'X-Accel-Buffering' => 'no',
+        ]);
     }
 
     /**

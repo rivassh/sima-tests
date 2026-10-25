@@ -1,0 +1,149 @@
+<?php
+
+namespace App\Modules\HR\Http\Controllers\API;
+
+use App\Http\Controllers\Controller;
+use App\Models\Candidate;
+use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
+
+class CandidateController extends Controller
+{
+    /**
+     * Display a listing of candidates with search and filtering.
+     *
+     * @param Request $request
+     * @return JsonResponse
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $query = Candidate::whereNotIn('status', ['archived', 'rejected']);
+
+        if ($request->has('search') && $request->input('search') !== '') {
+            $search = $request->input('search');
+            $query->where(function ($q) use ($search) {
+                $q->where('full_name', 'like', "%{$search}%")
+                  ->orWhere('email', 'like', "%{$search}%")
+                  ->orWhere('location', 'like', "%{$search}%")
+                  ->orWhereRaw('skills::text ILIKE ?', ["%{$search}%"]);
+            });
+        }
+
+        if ($request->has('status') && $request->input('status') !== '') {
+            $query->where('status', $request->input('status'));
+        }
+
+        if ($request->has('source') && $request->input('source') !== '') {
+            $query->where('source', $request->input('source'));
+        }
+
+        $perPage = min((int) ($request->input('per_page', 20)), 100);
+
+        $candidates = $query->orderBy('created_at', 'desc')
+            ->paginate($perPage);
+
+        return response()->json([
+            'data' => $candidates->items(),
+            'meta' => [
+                'current_page' => $candidates->currentPage(),
+                'last_page' => $candidates->lastPage(),
+                'total' => $candidates->total(),
+                'per_page' => $candidates->perPage(),
+            ],
+        ]);
+    }
+
+    /**
+     * Display the specified candidate.
+     *
+     * @param string $id Candidate UUID
+     * @return JsonResponse
+     */
+    public function show(string $id): JsonResponse
+    {
+        $candidate = Candidate::find($id);
+
+        if (! $candidate) {
+            return response()->json(['message' => 'Candidate not found.'], 404);
+        }
+
+        return response()->json([
+            'data' => [
+                'id' => $candidate->id,
+                'external_id' => $candidate->external_id,
+                'source' => $candidate->source,
+                'full_name' => $candidate->full_name,
+                'first_name' => $candidate->first_name,
+                'last_name' => $candidate->last_name,
+                'email' => $candidate->email,
+                'phone' => $candidate->phone,
+                'location' => $candidate->location,
+                'status' => $candidate->status,
+                'experience_years' => $candidate->experience_years,
+                'expected_salary' => $candidate->expected_salary,
+                'currency' => $candidate->currency,
+                'skills' => $candidate->skills ?? [],
+                'employment_type' => $candidate->employment_type,
+                'education_level' => $candidate->education_level,
+                'created_at' => optional($candidate->created_at)->toIso8601String(),
+                'updated_at' => optional($candidate->updated_at)->toIso8601String(),
+            ],
+        ]);
+    }
+
+    /**
+     * Get available statuses and sources for filter dropdowns.
+     *
+     * @return JsonResponse
+     */
+    public function filters(): JsonResponse
+    {
+        $statuses = \DB::table('candidates')
+            ->whereNull('deleted_at')
+            ->whereNotNull('status')
+            ->whereNotIn('status', ['archived', 'rejected'])
+            ->selectRaw('DISTINCT status as val')
+            ->pluck('val')
+            ->filter()
+            ->values()
+            ->all();
+
+        $sources = \DB::table('candidates')
+            ->whereNull('deleted_at')
+            ->whereNotNull('source')
+            ->selectRaw('DISTINCT source as val')
+            ->pluck('val')
+            ->filter()
+            ->values()
+            ->all();
+
+        return response()->json([
+            'data' => [
+                'statuses' => $statuses,
+                'sources' => $sources,
+            ],
+        ]);
+    }
+
+    /**
+     * Get summary statistics for candidates.
+     *
+     * @return JsonResponse
+     */
+    public function stats(): JsonResponse
+    {
+        $total = Candidate::count();
+        $applied = Candidate::where('status', 'applied')->count();
+        $shortlisted = Candidate::where('status', 'shortlisted')->count();
+        $hired = Candidate::where('status', 'hired')->count();
+
+        return response()->json([
+            'data' => [
+                'total' => $total,
+                'applied' => $applied,
+                'shortlisted' => $shortlisted,
+                'hired' => $hired,
+            ],
+        ]);
+    }
+}

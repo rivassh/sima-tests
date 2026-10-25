@@ -58,6 +58,12 @@ Route::middleware(['api'])->prefix('v1')->group(function () {
         Route::delete('departments/{id}', [DepartmentController::class, 'destroy']);
         Route::get('departments/{id}/employees', [DepartmentController::class, 'employees']);
         Route::get('stats', [App\Modules\HR\Http\Controllers\API\UserController::class, 'statsOverview']);
+
+        // Candidate management endpoints (search, filter, view)
+        Route::get('candidates-stats', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'stats']);
+        Route::get('candidates/filters', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'filters']);
+        Route::get('candidates', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'index']);
+        Route::get('candidates/{id}', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'show']);
     });
 
     // Audit log endpoints

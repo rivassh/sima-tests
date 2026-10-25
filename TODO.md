@@ -44,6 +44,49 @@
    - Seed initial roles: `admin`, `recruiter`, `hr_manager`, `viewer`
    - Seed base permissions for each role
 
+9. **Implement SSE Streaming Guard Rails (Priority #high)**
+   - **Layer 1 — Request Validation** (`StreamGuardMiddleware::validateRequest`)
+     - Model whitelist (youse, cohere/north-mini-code:free)
+     - Max 50 messages, max 10 tools per request
+     - Reject before stream opens → normal 422 response
+   - **Layer 2 — Rate Limiting** (`StreamGuardMiddleware::rateLimit`)
+     - Concurrent stream limit per user/IP (default: 3)
+     - Per-minute request limit (default: 10/min)
+     - Laravel RateLimiter keyed by user ID or IP
+   - **Layer 3 — Stream Timeout** (`StreamTimeout::enforce`)
+     - Hard deadline on SSE generator (default: 55s < nginx 60s timeout)
+     - Yields `error` event on timeout instead of raw 504
+   - **Files**: `app/Modules/Chat/Http/Middleware/StreamGuardMiddleware.php`, `app/Modules/Chat/Services/StreamTimeout.php`, `app/Modules/Chat/Http/Controllers/ChatController.php`
+
+10. **Add Circuit Breaker Layer (Priority #high)**
+    - Replace raw HTTP client in `MimoAdapterChatProvider` with Prism
+    - Built-in retry + circuit breaker on 429/5xx responses
+    - Short-circuit after N consecutive failures per model
+
+11. **Add Language Detection Layer (Priority #high)**
+    - Detect message language (Persian/English) via LLPhant
+    - Enforce allowed languages; return 422 on unsupported
+
+12. **Add Security Categorization Layer (Priority #high)**
+    - LLPhant moderation chain: prompt injection, PII detection, toxicity flag
+    - Block high-risk prompts before reaching LLM
+
+13. **Add Human/Static Answer Fallback Layer (Priority #high)**
+    - Pre-check against FAQ/knowledge base before LLM call
+    - Return static answer if matched; skip LLM entirely
+
+14. **Add Queue/Async Layer for Long Tools (Priority #high)**
+    - Offload slow tools (e.g. candidate screening) to queue
+    - Stream `tool_queued` SSE event; client polls job result endpoint
+
+15. **Add Cost/Budget Guard Layer (Priority #high)**
+    - Track tokens per user per day
+    - Hard daily limit; reject stream if budget exceeded
+
+16. **Add Structured Output Validation Layer (Priority #high)**
+    - Validate LLM/tool output against JSON schema before yielding
+    - Yield `error` event on schema mismatch
+
 ---
 
 ### 🟡 Priority 3: Medium (Functionality)

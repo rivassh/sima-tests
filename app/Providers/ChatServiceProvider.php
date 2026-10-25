@@ -20,91 +20,77 @@ use App\Modules\Chat\Services\CollectionIndexer;
 use App\Modules\Chat\Services\ConversationHistoryService;
 use App\Modules\Chat\Services\Embedding\HashingEmbeddingProvider;
 use App\Modules\Chat\Services\IntentParser;
+use App\Modules\Chat\Services\JobProfileRegistry;
 use App\Modules\Chat\Services\PromptBuilder;
+use App\Modules\Chat\Tools\CandidatesTool;
+use App\Modules\Chat\Tools\RenderDynamicUiTool;
+use App\Modules\Chat\Tools\ScreenCandidateTool;
+use App\Modules\Chat\Tools\ToolRegistry;
 use Illuminate\Support\ServiceProvider;
 
 class ChatServiceProvider extends ServiceProvider
 {
-    public function register(): void
+    /**
+     * Register services.
+     */
+    public function register()
     {
-        // Bind chat LLM provider (mimo-adapter by default, OpenRouter direct as fallback)
+        // LLM Provider
         $this->app->bind(ChatProviderInterface::class, function ($app) {
-            $baseUrl = config('llm.base_url', 'http://localhost:8000');
-            $apiKey = config('llm.api_key', '');
-
-            return new MimoAdapterChatProvider(baseUrl: $baseUrl, apiKey: $apiKey);
+            return new MimoAdapterChatProvider(
+                baseUrl: config('llm.base_url', env('LLM_BASE_URL', 'http://localhost:8000')),
+                apiKey: config('llm.api_key', env('LLM_API_KEY', '')),
+            );
         });
 
-        // Seed the collection registry from config/collections.php.
-        CollectionRegistry::configure(config('collections', []));
-
-        // Overlay any runtime additions from the `collections` DB table
-        // (allows adding a domain via DB, not just config).
-        CollectionRegistry::loadDbOverrides();
-
+        // Collection Registry
         $this->app->bind(CollectionRegistryInterface::class, CollectionRegistry::class);
 
-        // Embedding provider: a deterministic local encoder keeps the web
-        // container inside the 1.5 GB budget (no transformer is loaded).
-        $this->app->bind(EmbeddingProviderInterface::class, function () {
-            return new HashingEmbeddingProvider(
-                dimensions: (int) config('chat.embedding.dimensions', 384)
-            );
-        });
-
-        $this->app->bind(VectorRetrieval::class, function ($app) {
-            return new VectorRetrieval($app->make(EmbeddingProviderInterface::class));
-        });
-
-        $this->app->bind(DocumentChunker::class, function () {
-            return new DocumentChunker(
-                chunkSize: (int) config('chat.embedding.chunk_size', 900),
-                overlap: (int) config('chat.embedding.chunk_overlap', 150)
-            );
-        });
-
-        $this->app->bind(DocumentChunkRepository::class, function ($app) {
-            return new DocumentChunkRepository(
-                embedder: $app->make(EmbeddingProviderInterface::class),
-                vector: $app->make(VectorRetrieval::class)
-            );
-        });
-
-        $this->app->bind(CollectionIndexer::class, function ($app) {
-            return new CollectionIndexer(
-                registry: $app->make(CollectionRegistryInterface::class),
-                chunker: $app->make(DocumentChunker::class),
-                chunks: $app->make(DocumentChunkRepository::class)
-            );
-        });
-
-        // RAG retriever: keyword search (ILIKE) fused with vector search (pgvector).
-        $this->app->bind(RagRetrieverInterface::class, function ($app) {
-            return new HybridRetrieval(
-                keyword: $app->make(DatabaseRetrieval::class),
-                vector: $app->make(VectorRetrieval::class)
-            );
-        });
-
-        // Bind conversation history storage
+        // Conversation Repositories
         $this->app->bind(ConversationRepositoryInterface::class, DatabaseConversationRepository::class);
+        $this->app->bind(DocumentChunkRepository::class, DocumentChunkRepository::class);
 
-        // Bind intent parser
-        $this->app->bind(IntentParser::class, function () {
+        // Embedding Provider
+        $this->app->bind(EmbeddingProviderInterface::class, HashingEmbeddingProvider::class);
+
+        // RAG components
+        $this->app->bind(\App\Modules\Chat\Rag\CollectionIndexer::class, CollectionIndexer::class);
+        $this->app->bind(\App\Modules\Chat\Rag\DatabaseRetrieval::class, DatabaseRetrieval::class);
+        $this->app->bind(\App\Modules\Chat\Rag\DocumentChunker::class, DocumentChunker::class);
+        $this->app->bind(\App\Modules\Chat\Rag\VectorRetrieval::class, VectorRetrieval::class);
+        $this->app->bind(\App\Modules\Chat\Rag\HybridRetrieval::class, HybridRetrieval::class);
+
+        // RagRetrieverInterface → concrete implementation
+        $this->app->bind(RagRetrieverInterface::class, DatabaseRetrieval::class);
+
+        // Prompt builder — takes RagRetrieverInterface
+        $this->app->bind(PromptBuilder::class, function ($app) {
+            return new PromptBuilder($app->make(RagRetrieverInterface::class), config('chat.faithfulness_threshold', 0.75));
+        });
+
+        // Intent parser
+        $this->app->bind(IntentParser::class, function ($app) {
             return new IntentParser();
         });
 
-        // Bind prompt builder
-        $this->app->bind(PromptBuilder::class, function ($app) {
-            return new PromptBuilder($app->make(RagRetrieverInterface::class));
+        // Job profile registry
+        $this->app->bind(JobProfileRegistry::class, function () {
+            return new JobProfileRegistry();
         });
 
-        // Bind conversation history service
-        $this->app->bind(ConversationHistoryService::class, function ($app) {
-            return new ConversationHistoryService($app->make(ConversationRepositoryInterface::class));
+        // Tool registry (singleton so tools persist across the request)
+        $this->app->singleton(ToolRegistry::class, function ($app) {
+            $registry = new ToolRegistry();
+            $candidatesTool = new CandidatesTool();
+            $registry->register('candidates', $candidatesTool, $candidatesTool->definition());
+            $screenTool = $app->make(ScreenCandidateTool::class);
+            $registry->register('screen_candidate', $screenTool, $screenTool->definition());
+            $renderTool = new RenderDynamicUiTool();
+            $registry->register('render_dynamic_ui', $renderTool, $renderTool->definition());
+            return $registry;
         });
 
-        // Bind ChatQueryService (orchestrator)
+        // Chat Query Service (orchestrator)
         $this->app->bind(ChatQueryService::class, function ($app) {
             return new ChatQueryService(
                 llmProvider: $app->make(ChatProviderInterface::class),
@@ -112,39 +98,25 @@ class ChatServiceProvider extends ServiceProvider
                 promptBuilder: $app->make(PromptBuilder::class),
                 retriever: $app->make(RagRetrieverInterface::class),
                 history: $app->make(ConversationHistoryService::class),
-                toolRegistry: $app->make(\App\Modules\Chat\Tools\ToolRegistry::class),
+                toolRegistry: $app->make(ToolRegistry::class),
+                profiles: $app->make(JobProfileRegistry::class),
             );
         });
 
-// Bind the tool registry with the available chat tools.
-        $this->app->bind(\App\Modules\Chat\Tools\ToolRegistry::class, function ($app) {
-            $registry = new \App\Modules\Chat\Tools\ToolRegistry();
-
-            $renderUi = new \App\Modules\Chat\Tools\RenderDynamicUiTool();
-            $registry->register('render_dynamic_ui', $renderUi, $renderUi->definition());
-
-            $screenTool = new \App\Modules\Chat\Tools\ScreenCandidateTool(
-                $app->make(\App\Services\AI\Contracts\LLMClientInterface::class),
-                $app->make(\App\Services\Talent\CandidateSourceFactory::class)
+        // Collection indexer
+        $this->app->bind(\App\Modules\Chat\Rag\CollectionIndexer::class, function ($app) {
+            return new \App\Modules\Chat\Rag\CollectionIndexer(
+                collectionName: config('chat.rag.auto_context_collection', 'jobvision-chat'),
+                model: config('chat.embedding_model', 'text-embedding-ada-002'),
             );
-            $registry->register('screen_candidate', $screenTool, $screenTool->definition());
-
-            $candidatesTool = new \App\Modules\Chat\Tools\CandidatesTool();
-            $registry->register('candidates', $candidatesTool, $candidatesTool->definition());
-
-            return $registry;
         });
     }
 
-    public function boot(): void
+    /**
+     * Bootstrap services.
+     */
+    public function boot()
     {
-        // Routes are registered in routes/ui/api.php (inside the v1 API group),
-        // consistent with the rest of the application.
-        $this->loadMigrationsFrom(__DIR__ . '/../Modules/Chat/database/migrations');
-
-        $this->commands([
-            \App\Modules\Chat\Console\Commands\ChatEvaluationCommand::class,
-            \App\Modules\Chat\Console\Commands\ChatIndexCommand::class,
-        ]);
+        //
     }
 }
