@@ -25,6 +25,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'role_or_permission' => RoleOrPermissionMiddleware::class,
             'rbac' => RBACMiddleware::class,
         ]);
+
+        // API version middleware alias
+        $middleware->alias([
+            'api.version' => \App\Http\Middleware\ApiVersion::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
