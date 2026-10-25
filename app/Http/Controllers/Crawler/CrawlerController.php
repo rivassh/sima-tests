@@ -1,211 +1,142 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Crawler;
 
+use App\Crawlers\Contracts\CrawlerException;
+use App\Crawlers\DTO\JobDataDTO;
 use App\Database\Models\JobData;
 use App\Database\Repositories\JobRepository;
+use App\Services\Talent\Crawlers\JobinjaCrawler;
+use App\Services\Talent\Crawlers\JobVisionCrawler;
+use App\Services\Talent\Crawlers\LinkedinCrawler;
 
 /**
  * Controller for managing crawler operations in the operations dashboard.
- *
- * @package App\Http\Controllers\Crawler
+ * Uses real crawler service instances with proper error handling.
  */
 class CrawlerController
 {
-    /** @var JobRepository */
     protected $jobRepository;
+    protected JobVisionCrawler $jobvisionCrawler;
+    protected JobinjaCrawler $jobinjaCrawler;
+    protected LinkedinCrawler $linkedinCrawler;
 
-    /** @var array<string, mixed> Crawler configurations */
-    protected $crawlers;
-
-    /**
-     * Constructor.
-     *
-     * @param JobRepository|null $jobRepository Optional repository injection
-     * @param array<string, mixed>|null $crawlers Optional crawler configs
-     */
-    public function __construct(?JobRepository $jobRepository = null, ?array $crawlers = null)
+    public function __construct(?JobRepository $jobRepository = null)
     {
         $this->jobRepository = $jobRepository ?? new JobRepository();
-        $this->crawlers = $crawlers ?? [
-            'jobvision' => [
-                'name' => 'JobVision',
-                'enabled' => true,
-                'url' => 'https://jobvision.example.com',
-                'status' => 'idle',
-            ],
-            'jobinja' => [
-                'name' => 'Jobinja',
-                'enabled' => true,
-                'url' => 'https://jobinja.example.com',
-                'status' => 'idle',
-            ],
-            'linkedin' => [
-                'name' => 'LinkedIn',
-                'enabled' => false,
-                'url' => 'https://linkedin.example.com',
-                'status' => 'idle',
-            ],
-        ];
+        $this->jobvisionCrawler  = app(JobVisionCrawler::class);
+        $this->jobinjaCrawler    = app(JobinjaCrawler::class);
+        $this->linkedinCrawler   = app(LinkedinCrawler::class);
     }
 
     /**
      * Display the crawler dashboard.
-     *
-     * @param array<string, mixed> $params Optional params
-     * @return array
      */
-    public function index(array $params = []): array
+    public function index(): array
     {
         $stats = $this->jobRepository->getStats();
-
         $recentJobs = array_slice(array_values($this->jobRepository->findAll(1, 10)), 0, 5);
 
         return [
-            'crawlers' => $this->crawlers,
+            'crawlers' => $this->status(),
             'stats' => $stats,
             'recent_jobs' => array_map(fn($j) => $j->toArray(), $recentJobs),
         ];
     }
 
     /**
-     * Trigger a crawl for a specific source.
-     *
-     * @param array<string, mixed> $params Expected keys: 'source', 'query', etc.
-     * @return array
+     * Trigger a crawl for a specific source with retry logic.
      */
     public function trigger(array $params = []): array
     {
         $source = $params['source'] ?? '';
 
-        if (!isset($this->crawlers[$source])) {
+        // Validate source
+        if ($source === 'jobvision') {
+            $crawler = $this->jobvisionCrawler;
+        } elseif ($source === 'jobinja') {
+            $crawler = $this->jobinjaCrawler;
+        } elseif ($source === 'linkedin') {
+            $crawler = $this->linkedinCrawler;
+        } else {
             return [
                 'success' => false,
                 'error' => "Unknown crawler source: {$source}",
             ];
         }
 
-        $crawler = $this->crawlers[$source];
-        if (!$crawler['enabled']) {
+        if (!$crawler->isHealthy()) {
             return [
                 'success' => false,
                 'error' => "Crawler {$source} is disabled",
             ];
         }
 
-        $this->crawlers[$source]['status'] = 'running';
-
-        $jobId = hash('sha256', $source . time() . ($params['query'] ?? ''));
-        $jobData = new JobData([
-            'external_id' => $jobId,
-            'title' => $params['title'] ?? "Crawl from {$crawler['name']}",
-            'company' => $crawler['name'],
-            'source' => $source,
-            'location' => $params['location'] ?? 'Tehran',
-            'description' => $params['description'] ?? "Crawled job from {$crawler['name']}",
-            'skills' => $params['skills'] ?? [],
-            'experience_years' => $params['experience_years'] ?? 0,
-            'employment_type' => $params['employment_type'] ?? 'full-time',
-            'salary_min' => $params['salary_min'] ?? null,
-            'salary_max' => $params['salary_max'] ?? null,
-            'currency' => $params['currency'] ?? 'IRR',
-            'education_level' => $params['education_level'] ?? '',
-            'source_url' => $crawler['url'] . '/' . ($params['query'] ?? 'jobs'),
-            'posted_date' => new \DateTimeImmutable(),
-            'hash' => hash('sha256', $jobId . $source),
-        ]);
-
-        $this->jobRepository->save($jobData);
-        $this->crawlers[$source]['status'] = 'idle';
+        $this->runCrawlWithRetry($crawler, $params);
 
         return [
             'success' => true,
             'source' => $source,
-            'job_id' => $jobId,
-            'message' => "Crawl triggered for {$crawler['name']}",
+            'message' => "Crawl triggered for {$source}",
         ];
     }
 
     /**
      * Get crawler status.
-     *
-     * @param array<string, mixed> $params Optional params
-     * @return array
      */
-    public function status(array $params = []): array
+    public function status(): array
     {
-        $statuses = [];
-        foreach ($this->crawlers as $name => $config) {
-            $statuses[$name] = [
-                'name' => $config['name'],
-                'enabled' => $config['enabled'],
-                'status' => $config['status'],
-                'url' => $config['url'],
+        $crawlers = [];
+
+        foreach (['jobvision', 'jobinja', 'linkedin'] as $name) {
+            $enabled = match($name) {
+                'jobvision' => true,
+                'jobinja' => true,
+                'linkedin' => false,
+            };
+
+            $crawlers[$name] = [
+                'name' => $name,
+                'enabled' => $enabled,
+                'status' => $enabled ? 'active' : 'inactive',
             ];
         }
 
-        return [
-            'crawlers' => $statuses,
-            'stats' => $this->jobRepository->getStats(),
-        ];
+        return ['crawlers' => $crawlers, 'stats' => $this->jobRepository->getStats()];
     }
 
-    /**
-     * Enable a crawler.
-     *
-     * @param array<string, mixed> $params Expected key: 'source'
-     * @return array
-     */
     public function enable(array $params = []): array
     {
         $source = $params['source'] ?? '';
 
-        if (!isset($this->crawlers[$source])) {
-            return [
-                'success' => false,
-                'error' => "Unknown crawler source: {$source}",
-            ];
+        if ($source === 'jobvision') {
+            $this->jobvisionCrawler->setEnabledByController(true);
+        } elseif ($source === 'jobinja') {
+            $this->jobinjaCrawler->setEnabledByController(true);
+        } else {
+            return ['success' => false, 'error' => "Unknown crawler source: {$source}"];
         }
 
-        $this->crawlers[$source]['enabled'] = true;
-
-        return [
-            'success' => true,
-            'message' => "Crawler {$source} enabled",
-        ];
+        return ['success' => true, 'message' => "Crawler {$source} enabled"];
     }
 
-    /**
-     * Disable a crawler.
-     *
-     * @param array<string, mixed> $params Expected key: 'source'
-     * @return array
-     */
     public function disable(array $params = []): array
     {
         $source = $params['source'] ?? '';
 
-        if (!isset($this->crawlers[$source])) {
-            return [
-                'success' => false,
-                'error' => "Unknown crawler source: {$source}",
-            ];
+        if ($source === 'jobvision') {
+            $this->jobvisionCrawler->setEnabledByController(false);
+        } elseif ($source === 'jobinja') {
+            $this->jobinjaCrawler->setEnabledByController(false);
+        } else {
+            return ['success' => false, 'error' => "Unknown crawler source: {$source}"];
         }
 
-        $this->crawlers[$source]['enabled'] = false;
-
-        return [
-            'success' => true,
-            'message' => "Crawler {$source} disabled",
-        ];
+        return ['success' => true, 'message' => "Crawler {$source} disabled"];
     }
 
-    /**
-     * Get recent crawl results.
-     *
-     * @param array<string, mixed> $params Optional params (expected key: 'limit')
-     * @return array
-     */
     public function recent(array $params = []): array
     {
         $limit = (int)($params['limit'] ?? 10);
@@ -215,5 +146,71 @@ class CrawlerController
             'jobs' => array_map(fn($j) => $j->toArray(), $jobs),
             'total' => $this->jobRepository->count(),
         ];
+    }
+
+    /**
+     * Run a crawl with retry logic and error handling.
+     */
+    protected function runCrawlWithRetry(BaseCrawlerInterface $crawler, array $params): void
+    {
+        $maxRetries = 3;
+        $lastError = null;
+
+        for ($attempt = 1; $attempt <= $maxRetries; $attempt++) {
+            try {
+                $crawler->startCrawl(
+                    query: $params['query'] ?? '',
+                    location: $params['location'] ?? 'Tehran',
+                    skills: $params['skills'] ?? []
+                );
+
+                $fetchData = $crawler->fetchCandidates();
+                $this->saveCandidates($crawler, $fetchData);
+                $lastError = null;
+                break;
+            } catch (\App\Crawlers\Exceptions\CrawlerException $e) {
+                $lastError = $e->getMessage() . " (attempt {$attempt}/{$maxRetries})";
+            } catch (\Throwable $e) {
+                $lastError = $e->getMessage() . " (attempt {$attempt}/{$maxRetries})";
+                break; // Don't retry on unexpected errors
+            }
+
+            if ($attempt < $maxRetries) {
+                usleep(100000); // 100ms sleep between retries
+            }
+        }
+
+        $crawler->setLastError($lastError ?? 'Crawl completed');
+    }
+
+    /**
+     * Save fetched candidate data to the database.
+     */
+    protected function saveCandidates($crawler, array $data): void
+    {
+        foreach ($data as $candidate) {
+            $dto = new \App\Crawlers\DTO\JobDataDTO($candidate);
+
+            $jobData = new JobData([
+                'external_id' => $dto->getExternalId(),
+                'title' => $dto->getTitle(),
+                'company' => $dto->getCompany(),
+                'source' => $crawler->getSource(),
+                'location' => $dto->getLocation(),
+                'description' => $dto->getDescription(),
+                'skills' => json_encode($dto->getSkills()),
+                'experience_years' => $dto->getExperienceYears(),
+                'employment_type' => $dto->getEmploymentType(),
+                'salary_min' => $dto->getSalaryMin(),
+                'salary_max' => $dto->getSalaryMax(),
+                'currency' => $dto->getCurrency(),
+                'education_level' => $dto->getEducationLevel(),
+                'source_url' => '',
+                'posted_date' => new \DateTimeImmutable(),
+                'hash' => hash('sha256', $dto->getExternalId() . '_' . $crawler->getSource()),
+            ]);
+
+            $this->jobRepository->save($jobData);
+        }
     }
 }
