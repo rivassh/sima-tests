@@ -144,11 +144,11 @@ class CandidateScreeningAgent
                 'experience' => $candidate->raw_profile['experience'] ?? [],
                 'education' => $candidate->raw_profile['education'] ?? [],
                 'public_profiles' => $candidate->raw_profile['public_profiles'] ?? [],
-                'technical_score' => $assessments[$candidate->id]->technical_score ?? 0,
-                'cultural_score' => $assessments[$candidate->id]->cultural_score ?? 0,
-                'overall_score' => $assessments[$candidate->id]->overall_score ?? 0,
-                'reasoning' => $assessments[$candidate->id]->reasoning ?? [],
-                'shortlisted' => $assessments[$candidate->id]->shortlisted,
+                'technical_score' => $assessments->get($candidate->id)->technical_score ?? 0,
+                'cultural_score' => $assessments->get($candidate->id)->cultural_score ?? 0,
+                'overall_score' => $assessments->get($candidate->id)->overall_score ?? 0,
+                'reasoning' => $assessments->get($candidate->id)->reasoning ?? [],
+                'shortlisted' => $assessments->get($candidate->id)->shortlisted ?? false,
             ];
         }
 

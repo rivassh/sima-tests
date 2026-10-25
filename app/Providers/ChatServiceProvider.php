@@ -116,12 +116,21 @@ class ChatServiceProvider extends ServiceProvider
             );
         });
 
-        // Bind the tool registry with the available chat tools.
-        $this->app->bind(\App\Modules\Chat\Tools\ToolRegistry::class, function () {
+// Bind the tool registry with the available chat tools.
+        $this->app->bind(\App\Modules\Chat\Tools\ToolRegistry::class, function ($app) {
             $registry = new \App\Modules\Chat\Tools\ToolRegistry();
 
             $renderUi = new \App\Modules\Chat\Tools\RenderDynamicUiTool();
             $registry->register('render_dynamic_ui', $renderUi, $renderUi->definition());
+
+            $screenTool = new \App\Modules\Chat\Tools\ScreenCandidateTool(
+                $app->make(\App\Services\AI\Contracts\LLMClientInterface::class),
+                $app->make(\App\Services\Talent\CandidateSourceFactory::class)
+            );
+            $registry->register('screen_candidate', $screenTool, $screenTool->definition());
+
+            $candidatesTool = new \App\Modules\Chat\Tools\CandidatesTool();
+            $registry->register('candidates', $candidatesTool, $candidatesTool->definition());
 
             return $registry;
         });

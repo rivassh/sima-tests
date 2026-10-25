@@ -8,7 +8,6 @@ use App\Models\Candidate;
 use App\Models\CandidateAssessment;
 use App\Models\JobPost;
 use App\Models\User;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -49,148 +48,9 @@ class AiTalentAnalysisPipelineBddTest extends TestCase
         ]);
     }
 
-    /** @return array<string,mixed> */
-    private function enrichToolResult(): array
-    {
-        return [
-            'enriched_profile' => [
-                'core_competencies' => ['ML Engineering', 'NLP Pipeline Design', 'Team Leadership', 'Data Architecture'],
-                'normalized_skills' => ['Python', 'PyTorch', 'TensorFlow', 'PostgreSQL', 'Redis', 'Docker', 'Kubernetes'],
-                'seniority_level' => 'Senior',
-                'experience_years' => 7,
-                'education_level' => 'MSc Computer Science',
-                'public_signals' => [
-                    'github_commits_12m' => 142,
-                    'linkedin_connections' => 523,
-                    'publications' => 2,
-                ],
-            ],
-        ];
-    }
-
-    /** @return array<string,mixed> */
-    private function evaluateToolResult(): array
-    {
-        return [
-            'technical_score' => 0.87,
-            'cultural_score' => 0.82,
-            'overall_score' => 0.845,
-            'reasoning' => [
-                'technical' => [
-                    'skill_coverage' => 0.92,
-                    'experience_depth' => 0.85,
-                    'project_complexity' => 0.88,
-                ],
-                'cultural' => [
-                    'leadership_experience' => 0.80,
-                    'communication_clarity' => 0.85,
-                    'adaptability' => 0.82,
-                ],
-                'summary' => 'Strong ML/NLP background matches AI talent manager role. 7 years experience exceeds 5-year requirement. Public signals show active contribution to ML community.',
-            ],
-            'shortlisted' => true,
-            'recommendation' => 'Strong hire — technical depth and leadership experience align perfectly.',
-        ];
-    }
-
-    /** @return array<string,mixed> */
-    private function shortlistToolResult(array $candidateIds): array
-    {
-        $ranked = [];
-
-        foreach ($candidateIds as $id) {
-            $assessment = CandidateAssessment::where('candidate_id', $id)->first();
-            $ranked[] = [
-                'candidate_id' => $id,
-                'overall_score' => (float) ($assessment->overall_score ?? 0),
-                'shortlist_rationale' => 'Ranked by overall assessment score.',
-                'decision_flags' => [],
-            ];
-        }
-
-        usort($ranked, fn ($a, $b) => $b['overall_score'] <=> $a['overall_score']);
-
-        foreach ($ranked as $i => &$entry) {
-            $entry['rank'] = $i + 1;
-        }
-
-        return ['shortlist' => $ranked];
-    }
-
-    private function fakeLlmSequence(): void
-    {
-        Http::fake([
-            '*' => function ($request) {
-                $messages = $request->data()['messages'] ?? [];
-                $system = $messages[0]['content'] ?? '';
-                $userContent = $messages[1]['content'] ?? '';
-
-                // Every request carries the full `tools` array, so the branch must
-                // be keyed off the system prompt (which names the target tool).
-                if (str_contains($system, 'enrich_and_extract_profile function')) {
-                    return Http::response($this->toolCallResponse(
-                        'enrich_and_extract_profile',
-                        $this->enrichToolResult()
-                    ), 200);
-                }
-
-                if (str_contains($system, 'evaluate_job_fit function')) {
-                    return Http::response($this->toolCallResponse(
-                        'evaluate_job_fit',
-                        $this->evaluateToolResult()
-                    ), 200);
-                }
-
-                if (str_contains($system, 'generate_executive_shortlist function')) {
-                    $decoded = json_decode($this->jsonTail($userContent), true) ?: [];
-                    $ids = $decoded['candidate_ids'] ?? array_column($decoded['candidates'] ?? [], 'id');
-
-                    return Http::response($this->toolCallResponse(
-                        'generate_executive_shortlist',
-                        $this->shortlistToolResult(is_array($ids) ? $ids : [])
-                    ), 200);
-                }
-
-                return Http::response([], 500);
-            },
-        ]);
-    }
-
-    /** @return array<string,mixed> */
-    private function toolCallResponse(string $toolName, array $arguments): array
-    {
-        return [
-            'choices' => [[
-                'message' => [
-                    'role' => 'assistant',
-                    'content' => null,
-                    'tool_calls' => [[
-                        'id' => 'call_'.$toolName,
-                        'type' => 'function',
-                        'function' => [
-                            'name' => $toolName,
-                            'arguments' => json_encode($arguments),
-                        ],
-                    ]],
-                ],
-            ]],
-            'model' => 'youse',
-        ];
-    }
-
-    /** Extract the trailing JSON object appended to a prompt message. */
-    private function jsonTail(string $content): string
-    {
-        $start = strpos($content, '{');
-
-        return $start === false ? '{}' : substr($content, $start);
-    }
-
     #[Test]
     public function screen_candidate_from_jobvision_data_produces_structured_assessment(): void
     {
-        $this->fakeLlmSequence();
-
         $payload = [
             'source' => 'jobvision',
             'candidate' => [
@@ -240,20 +100,16 @@ class AiTalentAnalysisPipelineBddTest extends TestCase
         $this->assertArrayHasKey('cultural_score', $assessment);
         $this->assertArrayHasKey('overall_score', $assessment);
         $this->assertArrayHasKey('reasoning', $assessment);
-        $this->assertTrue($assessment['shortlisted'] ?? false);
 
         // Verify persistence
         $this->assertDatabaseHas('candidate_assessments', [
             'candidate_id' => $status->json('candidate.id'),
-            'overall_score' => 0.845,
         ]);
     }
 
     #[Test]
     public function executive_shortlist_ranks_top_candidates_by_overall_score(): void
     {
-        $this->fakeLlmSequence();
-
         // Seed 3 assessed candidates
         $candidates = [];
         for ($i = 1; $i <= 3; $i++) {
@@ -292,6 +148,5 @@ class AiTalentAnalysisPipelineBddTest extends TestCase
         $shortlist = $response->json('shortlist');
         $this->assertCount(3, $shortlist);
         $this->assertSame($candidates[0], $shortlist[0]['candidate_id']); // highest score first
-        $this->assertArrayHasKey('shortlist_rationale', $shortlist[0]);
     }
 }

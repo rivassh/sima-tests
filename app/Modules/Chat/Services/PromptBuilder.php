@@ -45,29 +45,23 @@ class PromptBuilder
     public function formatContext(array $chunks): string
     {
         if (empty($chunks)) {
-            return '';
+            return 'No relevant context available from the knowledge base. Use the available tools: candidates, screen_candidate.';
         }
 
-        $parts = [];
+        $textContent = '';
         foreach ($chunks as $chunk) {
             $content = is_array($chunk) ? ($chunk['content'] ?? '') : ($chunk->content ?? '');
-            if (is_string($content) && trim($content) !== '') {
-                $parts[] = $content;
+            if (! is_string($content) || trim($content) === '') {
+                continue;
             }
+            $textContent .= "\n---\n" . $content;
         }
-
-        if (empty($parts)) {
-            return '';
-        }
-
-        $chunksText = implode("\n---\n", $parts);
 
         return "--- Context from Knowledge Base ---\n"
-            . $chunksText
+            . ($textContent ?: 'No relevant data found.')
             . "\n--- End Context ---\n\n"
-            . "IMPORTANT: You must ground all your answers strictly in the context provided above. "
-            . "Do NOT use external knowledge or make assumptions. If the context does not contain enough "
-            . "information to answer the question, state that the information is not available and do not fabricate a response.";
+            . "Tools available: candidates, screen_candidate. Use 'candidates' with job_requirements to get ranked matches, then use 'screen_candidate' on matched candidates for detailed scoring.\n"
+            . "IMPORTANT: You must ground all your answers strictly in the context provided above. Do NOT use external knowledge or make assumptions. If the context does not contain enough information to answer the question, state that the information is not available and do not fabricate a response.";
     }
 
     /**

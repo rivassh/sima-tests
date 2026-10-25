@@ -7,6 +7,7 @@ use App\Modules\Chat\Contracts\CollectionRegistryInterface;
 use App\Modules\Chat\Services\ChatQueryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Handles chat API endpoints.
@@ -38,10 +39,13 @@ class ChatController extends Controller
      * the LLM may return `tool_calls` in the response; these will be executed
      * via the ToolRegistry and the conversation fed back for a final answer.
      *
+     * Set query parameter `stream=true` to get a Server-Sent Events stream
+     * of tool execution progress.
+     *
      * @param Request $request
-     * @return JsonResponse
+     * @return Stream|JsonResponse
      */
-    public function completions(Request $request): JsonResponse
+    public function completions(Request $request): StreamedResponse|JsonResponse
     {
         $validated = $request->validate([
             'model' => 'required|string|max:64',
@@ -61,6 +65,36 @@ class ChatController extends Controller
             'tools.*.function.parameters.properties' => 'sometimes|array',
             'tool_choice' => 'sometimes|in:auto,none,required',
         ]);
+
+        $stream = $request->boolean('stream');
+
+        if ($stream && !empty($validated['tools'] ?? null)) {
+            return response()->stream(function () use ($validated, $request) {
+                foreach ($this->chatService->completeWithToolsStreaming(
+                    messages: $validated['messages'],
+                    model: $validated['model'] ?? 'youse',
+                    temperature: $validated['temperature'] ?? 0.7,
+                    maxTokens: $validated['max_tokens'] ?? null,
+                    tools: $validated['tools'] ?? [],
+                    maxToolRounds: (int) config('chat.tools.max_rounds', 5),
+                    conversationId: isset($validated['conversation_id']) ? (string) $validated['conversation_id'] : null,
+                    userId: $this->resolveUserId($request),
+                    toolChoice: $validated['tool_choice'] ?? null,
+                    contextCollection: $validated['context_collection'] ?? null,
+                ) as $event) {
+                    echo "event: {$event['event']}\n";
+                    echo "data: " . json_encode($event['data'], JSON_UNESCAPED_UNICODE) . "\n\n";
+                    if (ob_get_level() > 0) {
+                        ob_flush();
+                    }
+                    flush();
+                }
+            }, 200, [
+                'Content-Type' => 'text/event-stream',
+                'Cache-Control' => 'no-cache',
+                'X-Accel-Buffering' => 'no',
+            ]);
+        }
 
         return $this->chatService->complete(
             messages: $validated['messages'],

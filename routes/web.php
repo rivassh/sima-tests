@@ -9,3 +9,23 @@ Route::get('/', function () {
 Route::get('/chat', function () {
     return view('chat');
 })->name('chat');
+
+/*
+ |--------------------------------------------------------------------------
+ | HR Dashboard Routes
+ |--------------------------------------------------------------------------
+ */
+
+Route::prefix('hr')->group(function () {
+    Route::get('dashboard', function () {
+        return view('dashboard');
+    })->name('hr.dashboard');
+
+    Route::get('departments', function () {
+        return view('dashboard');
+    })->name('hr.departments');
+
+    Route::get('users', function () {
+        return view('dashboard');
+    })->name('hr.users');
+});

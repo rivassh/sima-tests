@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>دستیار هوش مصنوعی SIMA</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
     <style>
         :root {
             --bg: #f8fafc;
@@ -18,6 +20,9 @@
             --error-bg: #fef2f2;
             --error-border: #fecaca;
             --error-text: #b91c1c;
+            --widget-bg: #fff;
+            --widget-border: #e2e8f0;
+            --widget-shadow: 0 1px 3px rgba(0,0,0,0.06);
         }
 
         * { box-sizing: border-box; }
@@ -134,6 +139,15 @@
         .msg.user .bubble { background: var(--user); color: #fff; border-color: var(--user); }
         .msg.assistant .bubble { background: var(--assistant); }
         .msg.error .bubble { background: var(--error-bg); border-color: var(--error-border); color: var(--error-text); }
+
+        .msg .bubble.widget {
+            background: var(--widget-bg);
+            border: 1px solid var(--widget-border);
+            border-radius: 12px;
+            padding: 1rem;
+            box-shadow: var(--widget-shadow);
+            white-space: normal;
+        }
 
         .typing { display: inline-flex; gap: .25rem; padding: .2rem 0; }
         .typing span {
@@ -257,8 +271,12 @@
         label.textContent = role === 'user' ? 'شما' : 'دستیار';
 
         const bubble = document.createElement('div');
-        bubble.className = 'bubble';
-        bubble.textContent = content;
+        bubble.className = role === 'assistant' ? 'bubble widget' : 'bubble';
+        if (role === 'assistant') {
+            bubble.innerHTML = renderMarkdown(content || '');
+        } else {
+            bubble.textContent = content;
+        }
 
         wrapper.appendChild(label);
         wrapper.appendChild(bubble);
@@ -266,6 +284,12 @@
         scrollToEnd();
 
         return bubble;
+    }
+
+    // Markdown rendering function (uses marked.js + DOMPurify)
+    function renderMarkdown(text) {
+        if (!text) return '';
+        return DOMPurify.sanitize(marked.parse(text));
     }
 
     function addTypingIndicator() {

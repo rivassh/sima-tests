@@ -3,8 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>چت SIMA - دستیار هوش مصنوعی</title>
-<script type="text/javascript">
+    <title>چت SIMA - دستیار هوش مصنوعی</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
+    <script type="text/javascript">
     (function(c,l,a,r,i,t,y){
         c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
         t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
@@ -46,19 +48,31 @@ button {
 button:hover { background: #1d4ed8; }
 button:disabled { opacity: 0.6; cursor: not-allowed; }
 .err { color: #dc2626; font-size: 0.85rem; margin-bottom: 0.5rem; text-align: center; flex-shrink: 0; }
-.msg { line-height: 1.75; }
-.msg p { margin: 0 0 0.5rem; }
-.msg p:last-child { margin-bottom: 0; }
-.msg ul, .msg ol { margin: 0.25rem 0 0.5rem; padding-right: 1.25rem; }
-.msg li { margin: 0.15rem 0; }
-.msg h1, .msg h2, .msg h3 { margin: 0 0 0.4rem; font-size: 1rem; }
-.msg code { background: #e2e8f0; padding: 0.1rem 0.35rem; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; }
-.msg pre { background: #0f172a; color: #e2e8f0; padding: 0.75rem; border-radius: 8px; overflow-x: auto; font-size: 0.85rem; margin: 0.5rem 0; direction: ltr; text-align: left; }
-.msg pre code { background: transparent; color: inherit; padding: 0; }
-.msg blockquote { margin: 0.5rem 0; padding-right: 0.75rem; border-right: 3px solid #cbd5e1; color: #475569; }
-.msg a { color: #2563eb; }
-.msg hr { border: 0; border-top: 1px solid #e2e8f0; margin: 0.6rem 0; }
-footer { font-size: 0.8rem; color: #64748b; padding: 0.5rem 1rem; text-align: center; border-top: 1px solid #e2e8f0; }
+    .msg { line-height: 1.75; }
+    .msg p { margin: 0 0 0.5rem; }
+    .msg p:last-child { margin-bottom: 0; }
+    .msg ul, .msg ol { margin: 0.25rem 0 0.5rem; padding-right: 1.25rem; }
+    .msg li { margin: 0.15rem 0; }
+    .msg h1, .msg h2, .msg h3 { margin: 0 0 0.4rem; font-size: 1rem; }
+    .msg code { background: #e2e8f0; padding: 0.1rem 0.35rem; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; }
+    .msg pre { background: #0f172a; color: #e2e8f0; padding: 0.75rem; border-radius: 8px; overflow-x: auto; font-size: 0.85rem; margin: 0.5rem 0; direction: ltr; text-align: left; }
+    .msg pre code { background: transparent; color: inherit; padding: 0; }
+    .msg blockquote { margin: 0.5rem 0; padding-right: 0.75rem; border-right: 3px solid #cbd5e1; color: #475569; }
+    .msg a { color: #2563eb; }
+    .msg hr { border: 0; border-top: 1px solid #e2e8f0; margin: 0.6rem 0; }
+    footer { font-size: 0.8rem; color: #64748b; padding: 0.5rem 1rem; text-align: center; border-top: 1px solid #e2e8f0; }
+    .widget {
+        background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;
+        padding: 1rem; margin: 0.5rem 0; box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    .widget h3 { margin: 0 0 0.5rem; font-size: 1rem; }
+    .widget .tool-name { color: #2563eb; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; }
+    .widget .tool-result { color: #64748b; font-size: 0.8rem; margin-top: 0.5rem; }
+    .tool-call { background: #fef3c7; border: 1px solid #fde68a; border-radius: 8px; padding: 0.5rem 0.75rem; margin: 0.5rem 0; font-size: 0.8rem; }
+    .tool-call .tool-name { color: #b45309; font-weight: 600; }
+    .tool-call .tool-args { color: #92400e; font-size: 0.75rem; }
+    .tool-result { background: #dcfce7; border: 1px solid #bbf7d0; border-radius: 8px; padding: 0.5rem 0.75rem; margin: 0.5rem 0; font-size: 0.8rem; }
+    .tool-result .tool-name { color: #166534; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -81,7 +95,49 @@ footer { font-size: 0.8rem; color: #64748b; padding: 0.5rem 1rem; text-align: ce
 const input = document.getElementById('input');
 const form = document.getElementById('form');
 const topicSelect = document.getElementById('topic');
+const chatDiv = document.getElementById('chat');
 let conversationId = null;
+let messages = [];
+
+// Markdown rendering function
+function renderMarkdown(text) {
+    if (!text) return '';
+    return DOMPurify.sanitize(marked.parse(text));
+}
+
+// Widget: render assistant message as card with markdown content
+function renderAssistantMessage(content, sources) {
+    const html = renderMarkdown(content || '');
+    const div = document.createElement('div');
+    div.className = 'widget';
+    div.innerHTML = html;
+    return div;
+}
+
+// Widget: render tool call widget
+function renderToolCall(toolName, args) {
+    const argsHtml = typeof args === 'object'
+        ? JSON.stringify(args).replace(/"/g, '"')
+        : String(args);
+    const div = document.createElement('div');
+    div.className = 'tool-call';
+    div.innerHTML = `<span class="tool-name">${toolName}</span>: <code class="tool-args">${argsHtml}</code>`;
+    return div;
+}
+
+// Widget: render tool result widget
+function renderToolResult(toolName, result) {
+    let resultHtml = '';
+    if (typeof result === 'object' && result !== null) {
+        resultHtml = JSON.stringify(result).replace(/"/g, '"').slice(0, 500);
+    } else {
+        resultHtml = String(result || '').slice(0, 500);
+    }
+    const div = document.createElement('div');
+    div.className = 'tool-result';
+    div.innerHTML = `<span class="tool-name">${toolName}</span>: ${resultHtml}`;
+    return div;
+}
 
 async function getTopicOptions() {
     try {
@@ -111,29 +167,140 @@ async function send() {
             ...messages,
             { role: 'user', content: input.value }
         ],
-        ...(topicSelect.value ? { context_collection: topicSelect.value } : {})
+        ...(topicSelect.value ? { context_collection: topicSelect.value } : {}),
+        tools: [
+            { type: 'function', function: { name: 'candidates', description: 'Search candidates from the database by skills, experience, education, and keywords. Returns real UUIDs, names, skills, experience and a relevance score.', parameters: { type: 'object', properties: { job_requirements: { type: 'array', description: 'List of required skills, technologies, or criteria' }, top_k: { type: 'integer', description: 'Number of candidates to return', default: 5 } }, required: ['job_requirements'] } } },
+            { type: 'function', function: { name: 'screen_candidate', description: 'Score a candidate against job requirements using AI-powered screening. Returns technical_score, cultural_score, overall_score, and reasoning.', parameters: { type: 'object', properties: { candidate_id: { type: 'string', description: 'UUID of the candidate' }, job_requirements: { type: 'array', description: 'List of required skills, technologies, or criteria' } }, required: ['candidate_id', 'job_requirements'] } } }
+        ],
+        stream: true
     };
-    const r = await fetch('/api/v1/chat/completions', {
+    const r = await fetch('/api/v1/chat/completions?stream=true', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body)
     });
-    const j = await r.json();
+
+    appendUserMessage(input.value);
+    showTyping(true);
+
     if (!r.ok) {
-        // error display logic
+        showTyping(false);
+        const j = await r.json();
+        const errDiv = document.createElement('div');
+        errDiv.className = 'msg user';
+        errDiv.textContent = 'خطا: ' + (j.message || 'Unknown error');
+        chatDiv.appendChild(errDiv);
         return;
     }
-    conversationId = j.data.conversation_id;
-    messages.push({ role: 'assistant', content: j.data.choices[0].message.content, sources: j.data.sources });
-    // render and scroll
+
+    const contentType = r.headers.get('content-type') || '';
+    if (contentType.includes('text/event-stream')) {
+        await handleSSEStream(r);
+    } else {
+        showTyping(false);
+        const j = await r.json();
+        conversationId = j.data?.conversation_id ?? null;
+        if (j?.data?.choices?.[0]?.message?.content?.trim()) {
+            chatDiv.appendChild(renderAssistantMessage(j.data.choices[0].message.content, j.data.sources));
+            messages.push({ role: 'assistant', content: j.data.choices[0].message.content, sources: j.data.sources });
+        }
+    }
+
+    chatDiv.scrollTop = chatDiv.scrollHeight;
     input.value = '';
     topicSelect.value = '';
-    topicSelect.value = (j.data.sources?.collection && j.data.sources?.chunks > 0) ? j.data.sources.collection : '';
-    await loadChat();
 }
 
 function loadChat() {
-    // existing chat load logic
+    chatDiv.innerHTML = '';
+    for (const msg of messages) {
+        const div = document.createElement('div');
+        if (msg.role === 'user') {
+            div.className = 'msg user';
+            div.textContent = msg.content;
+        } else {
+            div.className = 'widget';
+            div.innerHTML = renderMarkdown(msg.content || '');
+        }
+        chatDiv.appendChild(div);
+    }
+    chatDiv.scrollTop = chatDiv.scrollHeight;
+}
+
+// Append user message before send()
+function appendUserMessage(text) {
+    const div = document.createElement('div');
+    div.className = 'msg user';
+    div.textContent = text;
+    chatDiv.appendChild(div);
+    chatDiv.scrollTop = chatDiv.scrollHeight;
+}
+
+// Show/hide typing indicator
+function showTyping(visible) {
+    const typing = document.getElementById('typing');
+    typing.style.display = visible ? 'block' : 'none';
+}
+
+// Handle SSE streaming response with real-time tool execution events
+async function handleSSEStream(response) {
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let currentEvent = null;
+    let assistantMessage = null;
+
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const lines = buffer.split('\n');
+        buffer = lines.pop(); // keep incomplete line in buffer
+
+        for (const line of lines) {
+            if (line.startsWith('event: ')) {
+                currentEvent = line.slice(7).trim();
+            } else if (line.startsWith('data: ')) {
+                const dataStr = line.slice(6).trim();
+                if (!dataStr) continue;
+                try {
+                    const data = JSON.parse(dataStr);
+                    handleSSEEvent(currentEvent, data);
+                } catch (e) {
+                    console.error('SSE parse error:', e);
+                }
+                currentEvent = null;
+            }
+        }
+    }
+
+    showTyping(false);
+}
+
+function handleSSEEvent(event, data) {
+    switch (event) {
+        case 'tool_execution_start':
+            chatDiv.appendChild(renderToolCall(data.tool, data.args));
+            break;
+        case 'tool_execution_end':
+            chatDiv.appendChild(renderToolResult(data.tool, data.result));
+            break;
+        case 'assistant_message':
+            if (data.content?.trim()) {
+                chatDiv.appendChild(renderAssistantMessage(data.content, data.sources));
+                messages.push({ role: 'assistant', content: data.content, sources: data.sources });
+            }
+            break;
+        case 'error':
+            showTyping(false);
+            const errDiv = document.createElement('div');
+            errDiv.className = 'msg error';
+            errDiv.textContent = 'Error: ' + (data.message || 'Unknown error');
+            chatDiv.appendChild(errDiv);
+            break;
+    }
+    chatDiv.scrollTop = chatDiv.scrollHeight;
 }
 
 form.addEventListener('submit', e => {

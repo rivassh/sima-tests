@@ -420,4 +420,121 @@ class ChatQueryService
         }
         return end($userMessages);
     }
+
+    /**
+     * Handle a chat completion request with native tool-calling support,
+     * streaming SSE events to the client as tools execute.
+     *
+     * Yields events:
+     *   - tool_execution_start: {tool, args, id}
+     *   - tool_execution_end:   {tool, result, id}
+     *   - assistant_message:    {content, sources, tool_calls}
+     *
+     * Each event is emitted as server-sent events so the frontend can render
+     * real-time tool progress bubbles alongside the final answer or
+     * display an error if the LLM request fails.
+     */
+    public function completeWithToolsStreaming(array $messages, string $model, float $temperature, ?int $maxTokens, array $tools, int $maxToolRounds = 5, ?string $conversationId = null, ?string $userId = null, ?string $toolChoice = null, ?string $contextCollection = null): \Generator
+    {
+        try {
+            $conversation = $this->history->resolveConversation($conversationId, $userId);
+            $stored = $this->history->recentMessages((int) $conversation->id);
+            $messages = $this->history->merge($messages, $stored);
+
+            $intent = $this->intentParser->classify($messages);
+            $contextCollection = $this->intentParser->resolveCollection($messages, $contextCollection);
+
+            if ($intent['intent'] ?? null !== 'candidate_search') {
+                $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
+            } else {
+                $enhancedMessages = $messages;
+            }
+        } catch (\Throwable $e) {
+            yield ['event' => 'error', 'data' => ['message' => 'Failed to initialize conversation: ' . $e->getMessage()]];
+            return;
+        }
+
+        try {
+            $response = $this->llmProvider->completeWithTools($enhancedMessages, $tools, $model, $temperature, $maxTokens, $toolChoice);
+        } catch (\Throwable $e) {
+            yield ['event' => 'error', 'data' => ['message' => 'LLM request failed: ' . $e->getMessage()]];
+            return;
+        }
+
+        $round = 0;
+        $executedToolCalls = [];
+
+        while (isset($response['choices'][0]['message']['tool_calls']) && $round < $maxToolRounds) {
+            $round++;
+            $assistantMessage = $response['choices'][0]['message'];
+            $enhancedMessages[] = $assistantMessage;
+
+            foreach ($assistantMessage['tool_calls'] as $toolCall) {
+                $function = $toolCall['function'] ?? [];
+                $name = $function['name'] ?? '';
+                $args = isset($function['arguments'])
+                    ? (is_string($function['arguments'])
+                        ? json_decode($function['arguments'], true)
+                        : $function['arguments'])
+                    : [];
+
+                yield ['event' => 'tool_execution_start', 'data' => [
+                    'tool' => $name,
+                    'args' => $args,
+                    'id' => $toolCall['id'] ?? '',
+                ]];
+
+                try {
+                    $result = $this->toolRegistry->call($name, $args);
+                } catch (\Throwable $e) {
+                    $result = ['error' => $e->getMessage()];
+                }
+
+                yield ['event' => 'tool_execution_end', 'data' => [
+                    'tool' => $name,
+                    'result' => $result,
+                    'id' => $toolCall['id'] ?? '',
+                ]];
+
+                $executedToolCalls[] = [
+                    'id' => $toolCall['id'] ?? '',
+                    'type' => $toolCall['type'] ?? 'function',
+                    'function' => [
+                        'name' => $name,
+                        'arguments' => is_string($function['arguments'] ?? '') ? $function['arguments'] : json_encode($args, JSON_UNESCAPED_UNICODE),
+                    ],
+                    'result' => $result,
+                ];
+
+                $enhancedMessages[] = [
+                    'role' => 'tool',
+                    'tool_call_id' => $toolCall['id'] ?? '',
+                    'content' => json_encode($result, JSON_UNESCAPED_UNICODE),
+                ];
+            }
+
+            // Follow-up rounds must not force another tool call, otherwise the
+            // model can never produce the final answer.
+            try {
+                $response = $this->llmProvider->completeWithTools($enhancedMessages, $tools, $model, $temperature, $maxTokens, 'auto');
+            } catch (\Throwable $e) {
+                yield ['event' => 'error', 'data' => ['message' => 'LLM tool loop failed: ' . $e->getMessage()]];
+                return;
+            }
+        }
+
+        $answer = $response['choices'][0]['message']['content'] ?? $response['content'] ?? '';
+        $this->history->persist($messages, $stored, $conversation, (string) $answer, [
+            'intent' => $intent['intent'] ?? null,
+            'channel' => 'completions',
+            'tool_rounds' => $round,
+        ]);
+
+        yield ['event' => 'assistant_message', 'data' => [
+            'content' => $answer,
+            'sources' => $this->grounding,
+            'tool_calls' => $executedToolCalls,
+        ]];
+    }
+
 }
