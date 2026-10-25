@@ -46,7 +46,10 @@ WORKDIR /var/www/websites/sima
 
 # Copy application files (excluding vendor and git)
 COPY . .
-RUN rm -rf vendor && composer install --no-dev --optimize-autoloader
+RUN rm -rf vendor && composer update --optimize-autoloader \
+    && composer dump-autoload --optimize \
+    && php artisan package:discover --ansi \
+    && php artisan boost:install
 
 # Build frontend assets (if needed)
 # RUN npm install && npm run build

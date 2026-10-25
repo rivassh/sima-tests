@@ -1,11 +1,11 @@
 <?php
 
-namespace App\AI\Streaming;
+namespace App\Services\AI\Streaming;
 
-use App\AI\Contracts\LLMClientInterface;
-use App\AI\DTO\StreamChunk;
-use App\AI\Helpers\PersianNormalizer;
-use App\AI\Helpers\RTLHelper;
+use App\Services\AI\Contracts\LLMClientInterface;
+use App\Services\AI\DTO\StreamChunk;
+use App\Services\AI\Helpers\PersianNormalizer;
+use App\Services\AI\Helpers\RTLHelper;
 
 /**
  * Extended SSE handler for UI delta streaming.
@@ -46,7 +46,7 @@ class SseUiHandler
         yield $this->formatSSE('data: {"type":"start","model":"' . $model . '"}' . "\n\n");
 
         try {
-            $request = new \App\AI\DTO\ChatCompletionRequest(
+            $request = new \App\Services\AI\DTO\ChatCompletionRequest(
                 model: $model,
                 messages: $messages,
                 temperature: $temperature,

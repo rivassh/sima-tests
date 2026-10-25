@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\AI\Streaming\SseUiHandler;
-use App\AI\Contracts\LLMClientInterface;
-use App\AI\DTO\ChatCompletionRequest;
+use App\Services\AI\Streaming\SseUiHandler;
+use App\Services\AI\Contracts\LLMClientInterface;
+use App\Services\AI\DTO\ChatCompletionRequest;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Http;

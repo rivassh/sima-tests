@@ -29,8 +29,8 @@ services:
             - sail
         environment:
             - APP_NAME=SIMA
-            - APP_ENV=development
-            - APP_DEBUG=false
+            - APP_ENV=local
+            - APP_DEBUG=true
             - APP_URL=http://localhost
             - DB_CONNECTION=pgsql
             - DB_HOST=sima-db
