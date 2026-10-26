@@ -136,5 +136,14 @@ Route::middleware(['api', 'ApiVersion::class'])->group(function () {
         Route::get('chat/collections', [ChatController::class, 'collections'])
             ->name('chat.collections')
             ->middleware('throttle:chat_query');
+
+        // Conversation history endpoints
+        Route::get('chat/conversations', [ChatController::class, 'conversations'])
+            ->name('chat.conversations')
+            ->middleware('throttle:chat_query');
+        Route::get('chat/conversations/{conversationId}', [ChatController::class, 'conversationMessages'])
+            ->where('conversationId', '[0-9]+')
+            ->name('chat.conversation.messages')
+            ->middleware('throttle:chat_query');
     });
 });
