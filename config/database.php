@@ -130,6 +130,10 @@ return [
     'migrations' => [
         'table' => 'migrations',
         'update_date_on_publish' => true,
+        'paths' => [
+            base_path('database/migrations'),
+            base_path('app/Modules/Chat/database/migrations'),
+        ],
     ],
 
     /*
