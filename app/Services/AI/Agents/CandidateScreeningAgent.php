@@ -126,8 +126,9 @@ class CandidateScreeningAgent
         }
 
         // Fetch candidates and assessments from database
-        $candidates = Candidate::whereIn('id', $candidateIds)->get();
+        $candidates = Candidate::whereIn('id', $candidateIds)->select('id', 'external_id', 'source', 'full_name', 'skills', 'raw_profile')->get();
         $assessments = CandidateAssessment::whereIn('candidate_id', $candidateIds)
+            ->select('candidate_id', 'technical_score', 'cultural_score', 'overall_score', 'reasoning', 'shortlisted')
             ->orderBy('overall_score', 'desc')
             ->get()
             ->keyBy('candidate_id');

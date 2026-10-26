@@ -30,7 +30,7 @@ class JobVisionApplicationCrawler
     {
         Log::info('Starting application crawl for all job posts');
 
-        $jobPosts = JobPost::where('source', 'jobvision')->get();
+        $jobPosts = JobPost::where('source', 'jobvision')->select('id', 'external_id', 'status')->get();
 
         $totalStored = 0;
         $totalFailed = 0;
