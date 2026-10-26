@@ -5,6 +5,7 @@ use App\Http\Middleware\RBAC\PermissionMiddleware;
 use App\Http\Middleware\RBAC\RBACMiddleware;
 use App\Http\Middleware\RBAC\RoleMiddleware;
 use App\Http\Middleware\RBAC\RoleOrPermissionMiddleware;
+use App\Http\Middleware\SecurityHeadersMiddleware;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -27,6 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role_or_permission' => RoleOrPermissionMiddleware::class,
             'rbac' => RBACMiddleware::class,
             'apiVersion' => \App\Http\Middleware\ApiVersionMiddleware::class,
+            'securityHeaders' => \App\Http\Middleware\SecurityHeadersMiddleware::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

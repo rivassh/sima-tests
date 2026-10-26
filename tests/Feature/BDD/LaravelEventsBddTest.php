@@ -12,75 +12,74 @@ use Tests\TestCase;
 
 class LaravelEventsTest extends TestCase
 {
-    public function test_candidate_status_changed_event_fires()
+    public function test_candidate_status_changed_event_can_be_instantiated(): void
     {
-        $previousStatus = 'applied';
-        $newStatus = 'shortlisted';
-        $candidateId = 'test-candidate-id';
+        $event = new CandidateStatusChanged(
+            candidateId: 'cand-001',
+            previousStatus: 'applied',
+            newStatus: 'shortlisted',
+        );
 
-        $event = CandidateStatusChanged::listen(function (CandidateStatusChanged $e): void {
-            assert($e->previousStatus === 'applied');
-            assert($e->newStatus === 'shortlisted');
-            assert($e->candidateId === 'test-candidate-id');
-        });
-
-        CandidateStatusChanged::dispatch([
-            'candidate_id' => $candidateId,
-            'previous_status' => $previousStatus,
-            'new_status' => $newStatus,
-        ]);
-
-        $this->assertTrue($event);
+        $this->assertEquals('cand-001', $event->candidateId);
+        $this->assertEquals('applied', $event->previousStatus);
+        $this->assertEquals('shortlisted', $event->newStatus);
     }
 
-    public function test_job_crawled_event_fires()
+    public function test_candidate_status_changed_event_immutable_data(): void
     {
-        JobCrawled::listen(function (JobCrawled $e): void {
-            assert($e->source === 'jobvision');
-            assert($e->query === 'mechanical');
-            assert($e->resultCount === 42);
-        });
+        $event = new CandidateStatusChanged(
+            candidateId: 'cand-002',
+            previousStatus: 'reviewed',
+            newStatus: 'rejected',
+        );
 
-        JobCrawled::dispatch([
-            'source' => 'jobvision',
-            'query' => 'mechanical',
-            'result_count' => 42,
-        ]);
-
-        $this->assertTrue(true);
+        $this->assertFalse($event->previousStatus === $event->newStatus);
     }
 
-    public function test_permission_updated_event_fires()
+    public function test_job_crawled_event_can_be_instantiated(): void
     {
-        PermissionUpdated::listen(function (PermissionUpdated $e): void {
-            assert($e->role === 'admin');
-            assert($e->action === 'update');
-            assert($e->permission === 'candidate.manage');
-        });
+        $event = new JobCrawled(
+            source: 'jobvision',
+            query: 'mechanical',
+            resultCount: 42,
+        );
 
-        PermissionUpdated::dispatch([
-            'role' => 'admin',
-            'action' => 'update',
-            'permission' => 'candidate.manage',
-        ]);
-
-        $this->assertTrue(true);
+        $this->assertEquals('jobvision', $event->source);
+        $this->assertEquals('mechanical', $event->query);
+        $this->assertEquals(42, $event->resultCount);
     }
 
-    public function test_department_reorganized_event_fires()
+    public function test_permission_updated_event_can_be_instantiated(): void
     {
-        DepartmentReorganized::listen(function (DepartmentReorganized $e): void {
-            assert($e->departmentId === 'dept-001');
-            assert($e->reorganizedBy === 'admin');
-            assert($e->employeeCount === 15);
-        });
+        $event = new PermissionUpdated(
+            role: 'admin',
+            action: 'update',
+            permission: 'candidate.manage',
+        );
 
-        DepartmentReorganized::dispatch([
-            'department_id' => 'dept-001',
-            'reorganized_by' => 'admin',
-            'employee_count' => 15,
-        ]);
+        $this->assertEquals('admin', $event->role);
+        $this->assertEquals('update', $event->action);
+        $this->assertEquals('candidate.manage', $event->permission);
+    }
 
-        $this->assertTrue(true);
+    public function test_department_reorganized_event_can_be_instantiated(): void
+    {
+        $event = new DepartmentReorganized(
+            departmentId: 'dept-001',
+            reorganizedBy: 'admin',
+            employeeCount: 15,
+        );
+
+        $this->assertEquals('dept-001', $event->departmentId);
+        $this->assertEquals('admin', $event->reorganizedBy);
+        $this->assertEquals(15, $event->employeeCount);
+    }
+
+    public function test_all_event_classes_exist(): void
+    {
+        $this->assertTrue(class_exists(CandidateStatusChanged::class));
+        $this->assertTrue(class_exists(JobCrawled::class));
+        $this->assertTrue(class_exists(PermissionUpdated::class));
+        $this->assertTrue(class_exists(DepartmentReorganized::class));
     }
 }

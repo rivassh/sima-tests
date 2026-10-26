@@ -11,6 +11,7 @@ use App\Http\Controllers\TalentAcquisitionController;
 use App\Modules\Assessment\AssessmentController;
 use App\Modules\Chat\Http\Controllers\ChatController;
 use App\Modules\HR\Http\Controllers\API\DepartmentController;
+use App\Modules\MobileAuth\Controllers\MobileAuthController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -85,6 +86,14 @@ Route::middleware(['api'])->prefix('v1')->group(function () {
     Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->prefix('escalation')->group(function () {
         Route::post('grant', [EscalationController::class, 'grant']);
         Route::post('revoke', [EscalationController::class, 'revoke']);
+    });
+
+    // Mobile-only authentication endpoints (public, no auth middleware)
+    Route::middleware(['api'])->group(function () {
+        Route::post('mobile-auth/send-otp', [\App\Modules\MobileAuth\Controllers\MobileAuthController::class, 'sendOtp'])
+            ->name('mobile-auth.send-otp');
+        Route::post('mobile-auth/verify-otp', [\App\Modules\MobileAuth\Controllers\MobileAuthController::class, 'verifyOtp'])
+            ->name('mobile-auth.verify-otp');
     });
 
     // Health check endpoint
