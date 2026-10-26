@@ -334,27 +334,26 @@ class GenericScreeningEngine
             $scores = $this->scoreCandidates($matrix, [$candidateProfile]);
 
             if (!empty($scores)) {
+                $scores[0]['candidate_id'] = (string) $candidate->id;
                 $allCandidates[] = $scores[0];
             }
         }
 
-        // Sort by technical score descending
+        // Sort by overall score descending
         usort($allCandidates, function ($a, $b) {
             return $b['technical_score'] <=> $a['technical_score'];
         });
 
         // Take top-N and format
-        $shortlist = array_slice($allCandidates, 0, $limit);
+        $topCandidates = array_slice($allCandidates, 0, $limit);
 
         $formatted = [];
-        foreach ($shortlist as $idx => $scored) {
-            $candidateId = (string) $scored['skills'][0] ?? ''; // first skill as placeholder; real lookup needed
-
-            $dbCandidate = $dbCandidates->firstWhere('id', $candidateId);
+        foreach ($topCandidates as $idx => $scored) {
+            $dbCandidate = $dbCandidates->firstWhere('id', $scored['candidate_id'] ?? null);
 
             $formatted[] = [
-                'candidate_id' => (string) $candidateId,
-                'uuid' => (string) $dbCandidate?->id ?? (string) $candidateId,
+                'candidate_id' => (string) ($scored['candidate_id'] ?? ''),
+                'uuid' => (string) ($dbCandidate?->id ?? ''),
                 'external_id' => (string) ($dbCandidate?->external_id ?? ''),
                 'name' => (string) ($dbCandidate?->full_name ?? ''),
                 'overall_score' => round($scored['technical_score'], 4),
