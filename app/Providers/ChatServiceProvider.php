@@ -61,7 +61,7 @@ class ChatServiceProvider extends ServiceProvider
         $this->app->bind(\App\Modules\Chat\Rag\HybridRetrieval::class, HybridRetrieval::class);
 
         // RagRetrieverInterface → concrete implementation
-        $this->app->bind(RagRetrieverInterface::class, DatabaseRetrieval::class);
+        $this->app->bind(RagRetrieverInterface::class, HybridRetrieval::class);
 
         // Prompt builder — takes RagRetrieverInterface
         $this->app->bind(PromptBuilder::class, function ($app) {
@@ -105,9 +105,10 @@ class ChatServiceProvider extends ServiceProvider
 
         // Collection indexer
         $this->app->bind(\App\Modules\Chat\Rag\CollectionIndexer::class, function ($app) {
-            return new \App\Modules\Chat\Rag\CollectionIndexer(
-                collectionName: config('chat.rag.auto_context_collection', 'jobvision-chat'),
-                model: config('chat.embedding_model', 'text-embedding-ada-002'),
+            return new CollectionIndexer(
+                $app->make(CollectionRegistryInterface::class),
+                $app->make(DocumentChunker::class),
+                $app->make(DocumentChunkRepository::class),
             );
         });
     }
@@ -117,6 +118,14 @@ class ChatServiceProvider extends ServiceProvider
      */
     public function boot()
     {
-        //
+        $this->app->bind('docs', function () {
+            return new HybridRetrieval(
+                app(CollectionRegistryInterface::class),
+                app(DocumentChunker::class),
+                app(DocumentChunkRepository::class),
+            );
+        });
+
+        CollectionRegistry::configure(config('collections'));
     }
 }
