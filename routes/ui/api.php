@@ -28,13 +28,17 @@ use App\Http\Controllers\AI\HealthController;
 
 Route::middleware(['api', 'ApiVersion::class'])->group(function () {
     /*
+     * Health and Queue endpoints (unauthenticated)
+     */
+    Route::get('health', [HealthController::class, 'check']);
+    Route::get('queue/health', [HealthController::class, 'queueHealth']);
+    /*
      * Versioned route groups — currently v1. Add additional version groups
      * (e.g. v2) as new API iterations are released. Version negotiation
      * via Accept header can be added later.
     */
     Route::prefix('v1')->group(function () {
-        // Health check endpoint (unauthenticated)
-        Route::middleware(['api', 'ApiVersion::class'])->get('health', [HealthController::class, 'check']);
+        // Health check endpoint (unauthenticated) — declared at top level for version coverage
         // Generative UI Schema endpoints
         Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->group(function () {
             Route::post('generative-ui/dashboard-schema', [GenerativeUISchemaController::class, 'dashboardSchema']);
