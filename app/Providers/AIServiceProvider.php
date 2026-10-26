@@ -5,6 +5,8 @@ namespace App\Providers;
 use Illuminate\Support\ServiceProvider;
 use App\Services\AI\Contracts\LLMClientInterface;
 use App\Services\AI\Adapters\MimoAdapterClient;
+use App\Services\AI\Agents\GenericScreeningEngine;
+use App\Services\Talent\CandidateSourceFactory;
 
 /**
  * AI Service Provider.
@@ -27,6 +29,13 @@ class AIServiceProvider extends ServiceProvider
             return new MimoAdapterClient(
                 baseUrl: config('llm.base_url', 'http://localhost:8000'),
                 apiKey: config('llm.api_key', '')
+            );
+        });
+
+        $this->app->bind(GenericScreeningEngine::class, function ($app) {
+            return new GenericScreeningEngine(
+                $app->make(LLMClientInterface::class),
+                $app->make(CandidateSourceFactory::class)
             );
         });
     }
