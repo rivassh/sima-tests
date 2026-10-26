@@ -2,68 +2,65 @@
 
 namespace App\Http\Controllers\AI;
 
-use App\Http\Controllers\Controller;
-use App\Services\AI\Contracts\LLMClientInterface;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 
-class HealthController extends Controller
+/**
+ * HealthController — lightweight health-check endpoint.
+ *
+ * Returns a JSON payload with application metadata, including the
+ * negotiated API version. This is the default health endpoint used
+ * by Laravel's built-in health check and by Docker's HEALTHCHECK.
+ */
+class HealthController
 {
-    protected LLMClientInterface $llmClient;
-
-    public function __construct(LLMClientInterface $llmClient)
+    /**
+     * Return health status with API version metadata.
+     *
+     * Endpoint: GET /api/v1/health
+     */
+    public function check(Request $request): JsonResponse
     {
-        $this->llmClient = $llmClient;
-    }
-
-    public function index(): JsonResponse
-    {
-        return response()->json([
-            'status' => 'healthy',
-            'service' => 'simA-ai-gateway',
-            'version' => 'v2',
-            'adapter' => 'modular-mimo-adapter',
-        ], 200);
-    }
-
-    public function check(): JsonResponse
-    {
-        $isHealthy = $this->llmClient->healthCheck();
+        $version = $request->attributes->get('api_version', '1');
 
         return response()->json([
-            'status' => $isHealthy ? 'healthy' : 'unhealthy',
+            'status' => 'ok',
             'service' => 'simA-ai-gateway',
             'version' => '1.0.0',
             'adapter' => 'modular-mimo-adapter',
-        ], $isHealthy ? 200 : 503);
-    }
-
-    public function listModels(): JsonResponse
-    {
-        $models = $this->llmClient->listModels();
-
-        return response()->json([
-            'models' => $models,
+            'api_version' => $version,
         ]);
     }
 
-    public function keyUsage(): JsonResponse
+    /**
+     * Return queue health status with pending/failed job counts.
+     *
+     * Endpoint: GET /api/v1/queue/health
+     */
+    public function queueHealth(Request $request): JsonResponse
     {
-        if (method_exists($this->llmClient, 'getKeyUsage')) {
-            $usage = $this->llmClient->getKeyUsage();
-            return response()->json($usage);
+        $version = $request->attributes->get('api_version', '1');
+
+        $queueHealth = [
+            'driver' => config('queue.default'),
+            'pending' => 0,
+            'failed' => 0,
+        ];
+
+        try {
+            $queueHealth['pending'] = DB::table('jobs')->count();
+            $queueHealth['failed'] = DB::table('failed_jobs')->count();
+        } catch (\Exception $e) {
+            $queueHealth['error'] = 'Queue tables not available';
         }
 
-        return response()->json(['error' => 'Key usage not available'], 501);
-    }
-
-    public function rotateKeys(): JsonResponse
-    {
-        if (method_exists($this->llmClient, 'forceKeyRotation')) {
-            $result = $this->llmClient->forceKeyRotation();
-            return response()->json($result);
-        }
-
-        return response()->json(['error' => 'Key rotation not available'], 501);
+        return response()->json([
+            'status' => 'ok',
+            'service' => 'simA-queue',
+            'version' => '1.0.0',
+            'api_version' => $version,
+            'queue' => $queueHealth,
+        ]);
     }
 }

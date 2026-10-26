@@ -1,0 +1,1 @@
+Dates: use `now()` helper; emit timestamps as ISO 8601 strings (`now()->toISOString()`).

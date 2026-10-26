@@ -16,18 +16,136 @@ use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| Talent Acquisition API Routes
+| API Routes
 |--------------------------------------------------------------------------
 |
-| These routes are loaded by the service provider within a group
-| which contains the "api" middleware group.
-|
+| These routes are loaded by the service provider within the "api" middleware
+| group. The ApiVersion middleware is applied to all API responses so that
+ * every response carries an X-API-Version header reflecting the negotiated
+ * version (currently v1 by default).
 */
 
-Route::middleware(['api'])->prefix('v1')->group(function () {
-    // Generative UI Schema endpoints
-    Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->group(function () {
-        Route::post('generative-ui/dashboard-schema', [GenerativeUISchemaController::class, 'dashboardSchema']);
+use App\Http\Controllers\AI\HealthController;
+
+Route::middleware(['api', 'ApiVersion::class'])->group(function () {
+    /*
+     * Health and Queue endpoints (unauthenticated)
+     */
+    Route::get('health', [HealthController::class, 'check']);
+    Route::get('queue/health', [HealthController::class, 'queueHealth']);
+    /*
+     * Versioned route groups — currently v1. Add additional version groups
+     * (e.g. v2) as new API iterations are released. Version negotiation
+     * via Accept header can be added later.
+    */
+    Route::prefix('v1')->group(function () {
+        // Health check endpoint (unauthenticated) — declared at top level for version coverage
+        // Generative UI Schema endpoints
+        Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->group(function () {
+            Route::post('generative-ui/dashboard-schema', [GenerativeUISchemaController::class, 'dashboardSchema']);
+        });
+
+        // Assessment endpoints (authenticated)
+        Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->group(function () {
+            Route::apiResource('assessments', AssessmentController::class)
+                ->only(['index', 'show', 'store', 'update'])
+                ->scoped([
+                    'assessment' => 'candidate_id',
+                ]);
+
+            Route::post('assessments/{candidateId}', [AssessmentController::class, 'assess'])
+                ->where('candidateId', '[0-9a-f-]+');
+        });
+
+        // Talent acquisition endpoints
+        Route::middleware('\\App\\Http\\Middleware\\ApiAuthMiddleware')->group(function () {
+            Route::post('talent/screen', [TalentAcquisitionController::class, 'screen']);
+            Route::post('talent/shortlist-top', [TalentAcquisitionController::class, 'shortlistTop']);
+            Route::get('talent/screening/{jobId}', [TalentAcquisitionController::class, 'screeningStatus'])
+                ->where('jobId', '[0-9a-f-]+');
+        });
+
+        // HR department management endpoints
+        Route::prefix('hr')->group(function () {
+            Route::get('departments', [DepartmentController::class, 'index']);
+            Route::post('departments', [DepartmentController::class, 'store']);
+            Route::get('departments/{id}', [DepartmentController::class, 'show']);
+            Route::put('departments/{id}', [DepartmentController::class, 'update']);
+            Route::delete('departments/{id}', [DepartmentController::class, 'destroy']);
+            Route::get('departments/{id}/employees', [DepartmentController::class, 'employees']);
+            Route::get('stats', [App\Modules\HR\Http\Controllers\API\UserController::class, 'statsOverview']);
+
+            // Candidate management endpoints (search, filter, view)
+            Route::get('candidates-stats', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'stats']);
+            Route::get('candidates/filters', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'filters']);
+            Route::get('candidates', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'index']);
+            Route::get('candidates/{id}', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'show']);
+        });
+
+        // Audit log endpoints
+        Route::prefix('audit')->group(function () {
+            Route::get('logs', [AuditController::class, 'index']);
+            Route::get('stats', [AuditController::class, 'statistics']);
+        });
+
+        // Candidate search endpoints
+        Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->prefix('search')->group(function () {
+            Route::get('candidates', [SearchController::class, 'searchCandidates']);
+            Route::get('autocomplete', [SearchController::class, 'autocomplete']);
+            Route::get('facets', [SearchController::class, 'facets']);
+            Route::get('popular', [SearchController::class, 'popular']);
+            Route::get('dashboard-stats', [SearchController::class, 'dashboardStats']);
+        });
+
+        // Permission escalation endpoints
+        Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->prefix('escalation')->group(function () {
+            Route::post('grant', [EscalationController::class, 'grant']);
+            Route::post('revoke', [EscalationController::class, 'revoke']);
+        });
+
+        // RBAC management endpoints (authenticated, role-gated)
+        Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->prefix('rbac')->group(function () {
+            Route::get('roles', [RoleController::class, 'index']);
+            Route::post('roles', [RoleController::class, 'store']);
+            Route::get('roles/{id}', [RoleController::class, 'show']);
+            Route::put('roles/{id}', [RoleController::class, 'update']);
+            Route::delete('roles/{id}', [RoleController::class, 'destroy']);
+            Route::get('permissions', [PermissionController::class, 'index']);
+            Route::post('permissions', [PermissionController::class, 'store']);
+            Route::get('permissions/{id}', [PermissionController::class, 'show']);
+            Route::put('permissions/{id}', [PermissionController::class, 'update']);
+            Route::delete('permissions/{id}', [PermissionController::class, 'destroy']);
+            Route::get('users', [UserController::class, 'index']);
+            Route::get('users/{user}', [UserController::class, 'show']);
+            Route::put('users/{user}', [UserController::class, 'update']);
+            Route::delete('users/{user}', [UserController::class, 'destroy']);
+            Route::get('users/{user}/audit-logs', [UserController::class, 'auditLogs']);
+        });
+
+        // Chat endpoints (ported from cchat.adlr.ir)
+        // 1st evaluation: plain OpenAI chat-completions payload
+        Route::post('chat/completions', [ChatController::class, 'completions'])
+            ->name('chat.completions')
+            ->middleware('throttle:chat_completions');
+
+        // 2nd evaluation: legacy RAG payload with collection_id + top_k
+        Route::post('chat/query', [ChatController::class, 'query'])
+            ->name('chat.query')
+            ->middleware('throttle:chat_query');
+
+        // Knowledge collections available for RAG-grounded queries
+        Route::get('chat/collections', [ChatController::class, 'collections'])
+            ->name('chat.collections')
+            ->middleware('throttle:chat_query');
+
+        // Conversation history endpoints
+        Route::get('chat/conversations', [ChatController::class, 'conversations'])
+            ->name('chat.conversations')
+            ->middleware('throttle:chat_query');
+        Route::get('chat/conversations/{conversationId}', [ChatController::class, 'conversationMessages'])
+            ->where('conversationId', '[0-9]+')
+            ->name('chat.conversation.messages')
+            ->middleware('throttle:chat_query');
     });
 
     // Assessment endpoints (authenticated)
@@ -50,7 +168,7 @@ Route::middleware(['api'])->prefix('v1')->group(function () {
             ->where('jobId', '[0-9a-f-]+');
     });
 
-// HR department management endpoints
+    // HR department management endpoints
     Route::prefix('hr')->middleware('rateLimit')->group(function () {
         Route::get('departments', [DepartmentController::class, 'index']);
         Route::post('departments', [DepartmentController::class, 'store']);
@@ -101,7 +219,7 @@ Route::middleware(['api'])->prefix('v1')->group(function () {
         ->name('health')
         ->withoutMiddleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware']);
 
-// RBAC management endpoints (authenticated, role-gated)
+    // RBAC management endpoints (authenticated, role-gated)
     Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware', 'rateLimit'])->prefix('rbac')->group(function () {
         Route::get('roles', [RoleController::class, 'index']);
         Route::post('roles', [RoleController::class, 'store']);

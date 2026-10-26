@@ -1,0 +1,1 @@
+Controllers: multi-method resource-style. Delegate business logic to Services via constructor injection.

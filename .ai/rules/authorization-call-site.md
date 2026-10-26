@@ -1,0 +1,1 @@
+Authorization call site: use `$this->authorize('gate.name')` inside controllers.

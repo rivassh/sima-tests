@@ -123,4 +123,21 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | API Version Configuration
+    |--------------------------------------------------------------------------
+    |
+    | These configuration options control API versioning behavior:
+    | - default_version: The fallback API version when no version prefix
+    |   is matched in the URL path.
+    | - supported_versions: List of API versions that are supported.
+    |
+    */
+
+    'api' => [
+        'default_version' => '1',
+        'supported_versions' => ['1'],
+    ],
+
 ];

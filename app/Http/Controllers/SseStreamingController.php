@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\AI\Streaming\SSEHandler;
+use App\Services\AI\Streaming\SseUiHandler;
 use App\Services\AI\Contracts\LLMClientInterface;
 use App\Services\AI\DTO\ChatCompletionRequest;
 use Illuminate\Http\Request;
@@ -27,10 +27,10 @@ class SseStreamingController extends Controller
             ['role' => 'user', 'content' => request('prompt', 'Generate a dashboard widget')],
         ];
 
-        $handler = new SSEHandler($client);
+        $handler = new SseUiHandler($client);
 
         return response()->stream(function () use ($handler, $messages) {
-            foreach ($handler->streamChat($messages) as $chunk) {
+            foreach ($handler->streamUiDeltas($messages) as $chunk) {
                 echo $chunk;
                 flush();
             }

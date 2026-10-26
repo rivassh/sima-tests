@@ -1,0 +1,1 @@
+Architecture: organize domain logic under `app/Modules/*` (e.g. HR, Chat, Assessment).

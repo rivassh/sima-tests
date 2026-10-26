@@ -5,6 +5,8 @@ namespace App\Modules\Chat\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Chat\Http\Middleware\StreamGuardMiddleware;
 use App\Modules\Chat\Contracts\CollectionRegistryInterface;
+use App\Modules\Chat\Models\ChatConversation;
+use App\Modules\Chat\Models\ChatMessage;
 use App\Modules\Chat\Services\CircuitBreaker;
 use App\Modules\Chat\Services\ChatQueryService;
 use App\Modules\Chat\Services\CostBudgetGuard;
@@ -177,6 +179,77 @@ class ChatController extends Controller
             tools: $validated['tools'] ?? null,
             toolChoice: $validated['tool_choice'] ?? null,
         );
+    }
+
+    /**
+     * List the authenticated user's chat conversations.
+     *
+     * @param Request $request
+     * @return JsonResponse
+     */
+    public function conversations(Request $request): JsonResponse
+    {
+        $userId = $this->resolveUserId($request);
+
+        $conversations = ChatConversation::where('user_id', $userId)
+            ->orderByDesc('id')
+            ->limit((int) config('chat.history.max_turns', 20))
+            ->get();
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $conversations->map(fn (ChatConversation $conversation) => [
+                'id' => (int) $conversation->id,
+                'title' => $conversation->title,
+                'message_count' => $conversation->messages()->count(),
+                'last_message_at' => $conversation->messages()->max('created_at'),
+                'created_at' => $conversation->created_at?->toIso8601String(),
+            ])->values(),
+        ]);
+    }
+
+    /**
+     * Get the persisted message history of a single conversation.
+     *
+     * @param Request $request
+     * @return JsonResponse
+     */
+    public function conversationMessages(Request $request, int $conversationId): JsonResponse
+    {
+        $userId = $this->resolveUserId($request);
+        $conversation = ChatConversation::find($conversationId);
+
+        if ($conversation === null) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Conversation not found',
+            ], 404);
+        }
+
+        // Access control: users can only read their own conversations
+        if ((int) $conversation->user_id !== (int) $userId) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Conversation not found',
+            ], 404);
+        }
+
+        $messages = $conversation->messages()
+            ->orderBy('created_at', 'asc')
+            ->limit((int) config('chat.history.max_turns', 20))
+            ->get();
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $messages->map(fn (ChatMessage $message) => [
+                'id' => (int) $message->id,
+                'conversation_id' => (int) $message->conversation_id,
+                'role' => $message->role,
+                'content' => $message->content,
+                'metadata' => $message->metadata,
+                'created_at' => $message->created_at?->toIso8601String(),
+            ])->values(),
+        ]);
     }
 
     /**

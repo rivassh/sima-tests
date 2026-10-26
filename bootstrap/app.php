@@ -30,6 +30,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'apiVersion' => \App\Http\Middleware\ApiVersionMiddleware::class,
             'securityHeaders' => \App\Http\Middleware\SecurityHeadersMiddleware::class,
         ]);
+
+        // API version middleware alias
+        $middleware->alias([
+            'api.version' => \App\Http\Middleware\ApiVersion::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
