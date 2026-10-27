@@ -128,7 +128,15 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
         }
         // -----------------------------------------------------------------
 
-        $response = $this->llmProvider->completeWithTools($enhancedMessages, $tools, $model, $temperature, $maxTokens, $toolChoice);
+        try {
+            $response = $this->llmProvider->completeWithTools($enhancedMessages, $tools, $model, $temperature, $maxTokens, $toolChoice);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Failed to process chat completion: ' . $e->getMessage(),
+                'error_type' => get_class($e),
+            ], 500);
+        }
 
         $round = 0;
         $executedToolCalls = [];
@@ -172,7 +180,15 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
 
             // Follow-up rounds must not force another tool call, otherwise the
             // model can never produce the final answer.
-            $response = $this->llmProvider->completeWithTools($enhancedMessages, $tools, $model, $temperature, $maxTokens, 'auto');
+            try {
+                $response = $this->llmProvider->completeWithTools($enhancedMessages, $tools, $model, $temperature, $maxTokens, 'auto');
+            } catch (\Throwable $e) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'LLM tool loop failed: ' . $e->getMessage(),
+                    'error_type' => get_class($e),
+                ], 500);
+            }
         }
 
         $answer = $response['choices'][0]['message']['content'] ?? $response['content'] ?? '';
@@ -228,7 +244,15 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
 
         $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
 
-        $response = $this->llmProvider->complete($enhancedMessages, $model, $temperature, $maxTokens);
+        try {
+            $response = $this->llmProvider->complete($enhancedMessages, $model, $temperature, $maxTokens);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Failed to process chat completion: ' . $e->getMessage(),
+                'error_type' => get_class($e),
+            ], 500);
+        }
 
         $answer = $response['choices'][0]['message']['content'] ?? $response['content'] ?? '';
         $this->history->persist($messages, $stored, $conversation, (string) $answer, [
@@ -255,7 +279,15 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
         if (! $lastUserMessage) {
             $this->grounding = ['collection' => $collectionName, 'chunks' => 0];
 
-            $response = $this->llmProvider->complete($messages, $model, $temperature, $maxTokens);
+            try {
+                $response = $this->llmProvider->complete($messages, $model, $temperature, $maxTokens);
+            } catch (\Throwable $e) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Failed to process chat query: ' . $e->getMessage(),
+                    'error_type' => get_class($e),
+                ], 500);
+            }
 
             $answer = $response['choices'][0]['message']['content'] ?? $response['content'] ?? '';
             $this->history->persist($messages, $stored, $conversation, (string) $answer, [
@@ -283,7 +315,15 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
         $enhancedMessages = $this->promptBuilder->injectContext($messages, $ragContext);
 
         // Call LLM provider
-        $response = $this->llmProvider->complete($enhancedMessages, $model, $temperature, $maxTokens);
+        try {
+            $response = $this->llmProvider->complete($enhancedMessages, $model, $temperature, $maxTokens);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Failed to process chat query: ' . $e->getMessage(),
+                'error_type' => get_class($e),
+            ], 500);
+        }
 
         $answer = $response['choices'][0]['message']['content'] ?? $response['content'] ?? '';
         $this->history->persist($messages, $stored, $conversation, (string) $answer, [
