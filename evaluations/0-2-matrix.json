@@ -1,0 +1,143 @@
+[
+  {
+    "id": "criterion_1_education",
+    "weight": 1.0,
+    "category": "education",
+    "name": "Bachelor's degree in Mechanical Engineering",
+    "min_threshold": "Bachelor's or equivalent",
+    "evidence_fields": [
+      "education_history",
+      "degree",
+      "field_of_study"
+    ],
+    "extraction_prompt": "Extract education requirement: minimum Bachelor's degree (workplace, manufacturing, energy conversion)",
+    "match_keywords": [
+      "مهندسی مکانیک",
+      "کارشناسی",
+      "لیسانس",
+      "BSc",
+      "Bachelor"
+    ],
+    "description": "Minimum Bachelor's in mechanical engineering with design, manufacturing, or energy conversion specialization"
+  },
+  {
+    "id": "criterion_2_experience",
+    "weight": 1.0,
+    "category": "experience",
+    "name": "Minimum 4 years documented HPHT experience",
+    "min_threshold": "4 years minimum",
+    "evidence_fields": [
+      "experience",
+      "work_history"
+    ],
+    "extraction_prompt": "Extract experience requirement: minimum 4 years in design, construction, fabrication, or high-pressure piping systems (HPHT), oil & gas labs/industry, reactors, high-pressure hydraulics",
+    "match_keywords": [
+      "۴ سال",
+      "۴ سال سابقه",
+      "سال سابقه",
+      "HPHT",
+      "تجربه"
+    ],
+    "description": "Minimum 4 years documented experience in HPHT piping systems design, construction, fabrication or oil & gas labs/industry, reactors, high-pressure hydraulics"
+  },
+  {
+    "id": "criterion_3_design_software",
+    "weight": 0.9,
+    "category": "technical",
+    "name": "Mastery of SolidWorks or CATIA",
+    "min_threshold": "Required for production",
+    "evidence_fields": [
+      "skills",
+      "software_skills"
+    ],
+    "extraction_prompt": "Extract software requirement: complete mastery of SolidWorks or CATIA (3D modeling, drafting, stress/FEA simulation)",
+    "match_keywords": [
+      "SolidWorks",
+      "CATIA",
+      "CAD"
+    ],
+    "description": "Complete mastery of SolidWorks or CATIA (3D modeling, drafting, stress/FEA simulation)"
+  },
+  {
+    "id": "criterion_4_pressure_systems",
+    "weight": 1.0,
+    "category": "technical",
+    "name": "Mastery of HPHT piping, connections, valves (500-700 bar / 10000 psi)",
+    "min_threshold": "Required for production",
+    "evidence_fields": [
+      "skills",
+      "specializations"
+    ],
+    "extraction_prompt": "Extract pressure system requirement: mastery of piping, connections, and valves operating at 500 to 700 bar (10,000 psi)",
+    "match_keywords": [
+      "پایپینگ",
+      "اتصالات",
+      "شیرآلات",
+      "فشار بالا",
+      "HPHT"
+    ],
+    "description": "Mastery of piping, connections, and valves operating at 500-700 bar (10,000 psi)"
+  },
+  {
+    "id": "criterion_5_metallurgy",
+    "weight": 0.8,
+    "category": "technical",
+    "name": "Knowledge of resistant materials, metallurgy, sealing under high temp/pressure",
+    "min_threshold": "Required for production",
+    "evidence_fields": [
+      "skills",
+      "metallurgy"
+    ],
+    "extraction_prompt": "Extract metallurgy requirement: knowledge of resistant materials/alloys, sealing under high temp/pressure (polymer fluids, elastomeric, gasketed)",
+    "match_keywords": [
+      "متالورژی",
+      "آلیاژهای مقاوم",
+      "آب‌بندی",
+      "سیل",
+      "الیوم",
+      "پلیمری",
+      "الیومرسی"
+    ],
+    "description": "Knowledge of resistant materials/alloys, sealing under high temp/pressure (polymer fluids, elastomeric, gasketed)"
+  },
+  {
+    "id": "criterion_6_manufacturing",
+    "weight": 0.8,
+    "category": "manufacturing",
+    "name": "Mastery of precision CNC machining, boring, honing, dimensional QC",
+    "min_threshold": "Required for production",
+    "evidence_fields": [
+      "skills",
+      "manufacturing_processes"
+    ],
+    "extraction_prompt": "Extract manufacturing process requirement: mastery of precision CNC machining, boring, honing, dimensional quality control, interaction with manufacturers/fabricators",
+    "match_keywords": [
+      "CNC",
+      "ماشین‌کاری دقیق",
+      "بورینگ",
+      "هونینگ",
+      "کیفی‌سازی ابعادی"
+    ],
+    "description": "Mastery of precision CNC machining, boring, honing, dimensional quality control, interaction with manufacturers/fabricators"
+  },
+  {
+    "id": "criterion_7_personal_traits",
+    "weight": 0.6,
+    "category": "personal",
+    "name": "Enterprising, energetic, capable in field assembly and equipment testing",
+    "min_threshold": "Preferred but important",
+    "evidence_fields": [
+      "personal_profile",
+      "self_description"
+    ],
+    "extraction_prompt": "Extract personal trait requirement: enterprising, energetic, capable in field assembly and equipment testing",
+    "match_keywords": [
+      "روحیه عمل‌گرایی",
+      "پرانرژی",
+      "توانمند",
+      " مونتاژ",
+      "تست میدانی"
+    ],
+    "description": "Enterprising, energetic, capable in field assembly and equipment testing"
+  }
+]

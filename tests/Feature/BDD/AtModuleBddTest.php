@@ -25,7 +25,11 @@ protected function setUp(): void
         // Run migrations
         $this->artisan('migrate', ['--path' => 'app/Modules/ATS/database/migrations', '--force' => true]);
 
-        Http::fake(['*' => Http::response(['choices' => [['message' => ['role' => 'assistant', 'content' => '{}']]]], 200)]);
+        // Default HTTP fake for LLM calls (LLM adapter uses http://modular-mimo-adapter:8000)
+        Http::fake([
+            'modular-mimo-adapter:8000/*' => Http::response(['choices' => [['message' => ['role' => 'assistant', 'content' => '{}']]]], 200),
+            'localhost:8000/*' => Http::response(['choices' => [['message' => ['role' => 'assistant', 'content' => '{}']]]], 200),
+        ]);
     }
 
     #[Test]
@@ -167,5 +171,56 @@ protected function setUp(): void
         $this->assertGreaterThan(0, $result['results'][$application1->id]['screening_score']);
         $this->assertEquals('applied', $application1->fresh()->status);
         $this->assertNotNull($application1->fresh()->screened_at);
+    }
+
+    #[Test]
+    public function ats_crawler_orchestrator_imports_candidates(): void
+    {
+        // Override Http::fake to handle both JobVision API and LLM calls
+        Http::fake([
+            'jobvision.ir/*' => Http::response([
+                'candidates' => [
+                    [
+                        'candidate_id' => 'jvid_001',
+                        'personal_info' => ['full_name' => 'Ali Engineer'],
+                        'skills' => [['name' => 'SolidWorks'], ['name' => 'HPHT systems']],
+                        'work_history' => [
+                            ['duration_years' => 5, 'title' => 'Mechanical Engineer'],
+                        ],
+                        'education_history' => [
+                            ['degree' => 'B.Sc', 'field_of_study' => 'Mechanical Engineering'],
+                        ],
+                    ],
+                    [
+                        'candidate_id' => 'jvid_002',
+                        'personal_info' => ['full_name' => 'Sara Designer'],
+                        'skills' => [['name' => 'CATIA'], ['name' => 'CAD']],
+                        'work_history' => [],
+                    ],
+                ],
+            ], 200),
+            '*' => Http::response(['choices' => [['message' => ['role' => 'assistant', 'content' => '{}']]]], 200),
+        ]);
+
+        $jobPost = JobPost::create([
+            'id' => Str::uuid()->toString(),
+            'external_id' => 'ext_test',
+            'source' => 'ats',
+            'title' => 'Mechanical Engineer - HPHT',
+            'department' => 'Engineering',
+            'location' => 'Tehran',
+            'employment_type' => 'full-time',
+            'description' => 'Position for HPHT Mechanical Engineer',
+            'openings' => 1,
+            'status' => JobPost::STATUS_ACTIVE,
+            'posted_at' => now(),
+        ]);
+
+        $orchestrator = app(\App\Modules\ATS\Services\Crawlers\CrawlerOrchestrator::class);
+
+        $result = $orchestrator->importCandidates($jobPost, 'jobvision');
+
+        $this->assertCount(2, $result);
+        $this->assertLessThanOrEqual(2, \App\Models\Candidate::where('source', 'jobvision')->count());
     }
 }

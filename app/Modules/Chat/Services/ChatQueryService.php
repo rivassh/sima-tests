@@ -517,10 +517,10 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
      */
     public function completeWithToolsStreaming(array $messages, string $model, float $temperature, ?int $maxTokens, array $tools, int $maxToolRounds = 5, ?string $conversationId = null, ?string $userId = null, ?string $toolChoice = null, ?string $contextCollection = null): \Generator
     {
-        try {
+try {
             $conversation = $this->history->resolveConversation($conversationId, $userId);
-$stored = $this->history->recentMessages((int) $conversation->id);
-        $messages = $this->history->merge($messages, $stored);
+            $stored = $this->history->recentMessages((int) $conversation->id);
+            $messages = $this->history->merge($messages, $stored);
 
             $intent = $this->intentParser->classify($messages);
             $contextCollection = $this->intentParser->resolveCollection($messages, $contextCollection);
@@ -673,5 +673,62 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
             'sources' => $this->grounding,
             'tool_calls' => $executedToolCalls,
         ]];
+    }
+
+    /**
+     * Handle a chat completion request with streaming SSE response (no tool calls).
+     *
+     * Yields events:
+     *   - status: {step, message} — progress updates
+     *   - assistant_message: {content, sources}
+     *   - done: [DONE] — final marker
+     *
+     * Used when `stream=true` is set on the API request but no `tools`
+     * are provided. The LLM returns a plain response and the stream
+     * delivers it incrementally.
+     *
+     * @param array $messages Array of message objects (each with role, content, name).
+     * @param string $model Optional model name.
+     * @param float $temperature Optional temperature.
+     * @param int|null $maxTokens Optional max tokens.
+     * @param string|null $contextCollection Optional knowledge collection for RAG grounding.
+     * @return \Generator<int, array{event: string, data: mixed}>
+     */
+    public function completeStream(array $messages, string $model = 'youse', float $temperature = 0.3, ?int $maxTokens = null, ?string $contextCollection = null): \Generator
+    {
+        try {
+            $conversation = $this->history->resolveConversation(null, null);
+            $stored = $this->history->recentMessages((int) $conversation->id);
+            $messages = $this->history->merge($messages, $stored);
+        } catch (\Throwable $e) {
+            yield ['event' => 'error', 'data' => ['message' => 'Failed to resolve conversation: ' . $e->getMessage()]];
+
+            return;
+        }
+
+        $intent = $this->intentParser->classify($messages);
+        $contextCollection = $this->intentParser->resolveCollection($messages, $contextCollection);
+
+        // Ground with context if RAG is enabled and collection has data
+        $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
+
+        try {
+            $response = $this->llmProvider->complete($enhancedMessages, $model, $temperature, $maxTokens);
+        } catch (\Throwable $e) {
+            yield ['event' => 'error', 'data' => ['message' => 'LLM request failed: ' . $e->getMessage()]];
+
+            return;
+        }
+
+        $answer = $response['choices'][0]['message']['content'] ?? $response['content'] ?? '';
+        $stored = $this->history->recentMessages((int) $conversation->id);
+        $messages = $this->history->merge($messages, $stored);
+
+        yield ['event' => 'status', 'data' => ['step' => 'finalizing', 'message' => 'در حال نوشتن پاسخ...']];
+        yield ['event' => 'assistant_message', 'data' => [
+            'content' => $answer,
+            'sources' => $this->grounding,
+        ]];
+        yield ['event' => 'done', 'data' => ['message' => '[DONE]']];
     }
 }

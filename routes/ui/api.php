@@ -83,7 +83,7 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
         });
 
         // HR department management endpoints
-        Route::prefix('hr')->group(function () {
+        Route::prefix('hr')->middleware(['\App\Http\Middleware\ApiAuthMiddleware'])->group(function () {
             Route::get('departments', [DepartmentController::class, 'index']);
             Route::post('departments', [DepartmentController::class, 'store']);
             Route::get('departments/{id}', [DepartmentController::class, 'show']);
@@ -185,7 +185,7 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
     });
 
     // HR department management endpoints
-    Route::prefix('hr')->middleware('rateLimit')->group(function () {
+    Route::prefix('hr')->middleware(['\App\Http\Middleware\ApiAuthMiddleware', 'rateLimit'])->group(function () {
         Route::get('departments', [DepartmentController::class, 'index']);
         Route::post('departments', [DepartmentController::class, 'store']);
         Route::get('departments/{id}', [DepartmentController::class, 'show']);

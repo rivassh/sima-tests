@@ -24,6 +24,7 @@ use App\Modules\Chat\Services\JobProfileRegistry;
 use App\Modules\Chat\Services\PromptBuilder;
 use App\Modules\Chat\Tools\CandidatesTool;
 use App\Modules\Chat\Tools\RenderDynamicUiTool;
+use App\Modules\Chat\Tools\RetrieveContextTool;
 use App\Modules\Chat\Tools\ScreenCandidateTool;
 use App\Modules\Chat\Tools\ToolRegistry;
 use Illuminate\Support\ServiceProvider;
@@ -87,6 +88,8 @@ class ChatServiceProvider extends ServiceProvider
             $registry->register('screen_candidate', $screenTool, $screenTool->definition());
             $renderTool = new RenderDynamicUiTool();
             $registry->register('render_dynamic_ui', $renderTool, $renderTool->definition());
+            $retrieveTool = new RetrieveContextTool($app->make(PromptBuilder::class));
+            $registry->register('retrieve_context', $retrieveTool, $retrieveTool->definition());
             return $registry;
         });
 

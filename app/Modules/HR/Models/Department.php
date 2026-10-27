@@ -12,6 +12,8 @@ class Department extends Model
 
     protected $fillable = [
         'name',
+        'code',
+        'is_active',
         'description',
         'parent_id',
         'manager_id',
@@ -23,6 +25,7 @@ class Department extends Model
     protected $casts = [
         'budget' => 'decimal:2',
         'headcount' => 'integer',
+        'is_active' => 'boolean',
     ];
 
     // Self-referencing for hierarchical departments

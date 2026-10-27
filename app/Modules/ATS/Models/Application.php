@@ -11,6 +11,12 @@ class Application extends Model
     public $incrementing = false;
     protected $keyType = 'string';
 
+    public const STATUS_APPLIED = 'applied';
+    public const STATUS_REVIEWED = 'reviewed';
+    public const STATUS_SHORTLISTED = 'shortlisted';
+    public const STATUS_REJECTED = 'rejected';
+    public const STATUS_HIRED = 'hired';
+
     protected $fillable = [
         'id',
         'job_post_id',

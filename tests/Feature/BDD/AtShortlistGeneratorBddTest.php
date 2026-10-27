@@ -6,9 +6,9 @@ use App\Modules\ATS\Models\JobPost;
 use App\Modules\ATS\Models\Application;
 use App\Modules\ATS\Models\Shortlist;
 use App\Modules\ATS\Models\ShortlistItem;
+use App\Models\Candidate;
 use App\Modules\ATS\Services\Shortlist\ShortlistGenerator;
 use App\Services\AI\Agents\GenericScreeningEngine;
-use App\Models\Candidate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
@@ -167,5 +167,91 @@ class AtShortlistGeneratorBddTest extends TestCase
 
         $items = ShortlistItem::where('shortlist_id', $shortlist->id)->count();
         $this->assertEquals(0, $items);
+    }
+
+    #[Test]
+    public function ats_shortlist_generator_custom_limit(): void
+    {
+        $jobPost = JobPost::create([
+            'id' => Str::uuid()->toString(),
+            'external_id' => 'ext_limit',
+            'source' => 'ats',
+            'title' => 'Mechanical Engineer - HPHT',
+            'department' => 'Engineering',
+            'location' => 'Tehran',
+            'employment_type' => 'full-time',
+            'description' => 'Position for HPHT Mechanical Engineer',
+            'openings' => 1,
+            'status' => JobPost::STATUS_ACTIVE,
+            'posted_at' => now(),
+            'requirements_matrix' => [
+                ['skill' => 'SolidWorks', 'category' => 'technical', 'weight' => 1.0, 'priority' => 'required'],
+                ['skill' => 'HPHT systems', 'category' => 'technical', 'weight' => 0.8, 'priority' => 'required'],
+            ],
+        ]);
+
+        $candidates = [];
+        for ($i = 0; $i < 4; $i++) {
+            $candidates[] = Candidate::create([
+                'id' => Str::uuid()->toString(),
+                'external_id' => 'cand_limit_' . $i,
+                'source' => 'ats',
+                'full_name' => 'Limit Candidate ' . $i,
+                'skills' => ['SolidWorks', 'HPHT systems'],
+                'experience_years' => 5,
+            ]);
+            Application::create([
+                'id' => Str::uuid()->toString(),
+                'job_post_id' => $jobPost->id,
+                'candidate_id' => $candidates[$i]->id,
+                'source' => 'ats',
+                'status' => Application::STATUS_APPLIED,
+                'parsed_profile' => json_encode(['skills' => ['SolidWorks', 'HPHT systems'], 'experience_years' => 5]),
+                'screening_score' => 0.95,
+            ]);
+        }
+
+        $engine = $this->createMock(GenericScreeningEngine::class);
+        $engine->method('generateShortlist')->willReturn([
+            ['candidate_id' => $candidates[0]->id, 'uuid' => $candidates[0]->id, 'rank' => 1, 'overall_score' => 0.95],
+            ['candidate_id' => $candidates[1]->id, 'uuid' => $candidates[1]->id, 'rank' => 2, 'overall_score' => 0.90],
+        ]);
+
+        $generator = new ShortlistGenerator($engine);
+        $shortlist = $generator->generate($jobPost, 2);
+
+        $this->assertInstanceOf(Shortlist::class, $shortlist);
+        $this->assertEquals(2, $shortlist->limit);
+        $items = ShortlistItem::where('shortlist_id', $shortlist->id)->get();
+        $this->assertCount(2, $items);
+    }
+
+    #[Test]
+    public function ats_shortlist_generator_empty_matrix_fallback(): void
+    {
+        $jobPost = JobPost::create([
+            'id' => Str::uuid()->toString(),
+            'external_id' => 'ext_empty_matrix',
+            'source' => 'ats',
+            'title' => 'Empty Matrix Role',
+            'department' => 'Engineering',
+            'location' => 'Tehran',
+            'status' => JobPost::STATUS_ACTIVE,
+            'posted_at' => now(),
+            'description' => 'Needs SolidWorks experience with CAD skills',
+            'requirements_matrix' => [],
+        ]);
+
+        $engine = $this->createMock(GenericScreeningEngine::class);
+        $engine->method('extractMatrixFromText')->willReturn([]);
+        $engine->method('generateShortlist')->willReturn([]);
+
+        $generator = new ShortlistGenerator($engine);
+
+        $shortlist = $generator->generate($jobPost, 5);
+
+        $this->assertInstanceOf(Shortlist::class, $shortlist);
+        $this->assertEquals('empty', $shortlist->status);
+        $this->assertEquals([], $shortlist->candidates);
     }
 }

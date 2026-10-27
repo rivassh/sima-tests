@@ -79,7 +79,91 @@ class ChatController extends Controller
 
         $stream = $request->boolean('stream');
 
-        if ($stream && !empty($validated['tools'] ?? null)) {
+        if ($stream) {
+            // Layer 1+2: Guard — validate request + rate limit before streaming.
+            $guard = app(StreamGuardMiddleware::class);
+            $guard->validateRequest($request);
+            $guard->rateLimit($request);
+
+            // Layer 5: Language detection — reject unsupported languages.
+            $langDetector = app(LanguageDetector::class);
+            $langError = $langDetector->enforce($request, ['persian', 'english', 'mixed']);
+            if ($langError !== null) {
+                return $this->streamErrorResponse($langError->getData());
+            }
+
+            // Layer 6: Security moderation — reject injection/PII/toxicity.
+            $securityModerator = app(SecurityModerator::class);
+            $securityModerator->enforce($request);
+
+            // Layer 7: FAQ fallback — return static answer if matched.
+            $faqFallback = app(FaqFallback::class);
+            $faqMatch = $faqFallback->match($request);
+            if ($faqMatch !== null) {
+                return $this->streamStaticResponse($faqMatch['answer']);
+            }
+
+            // Layer 4: Circuit breaker — check before opening stream.
+            $breaker = app(CircuitBreaker::class);
+            if ($breaker->isOpen($validated['model'] ?? 'youse')) {
+                return $this->streamErrorResponse([
+                    'error' => 'circuit_breaker_open',
+                    'message' => 'Service temporarily unavailable. Please retry shortly.',
+                ]);
+            }
+
+            // Layer 9: Cost budget — reject before stream opens if daily token limit exceeded.
+            $costGuard = app(CostBudgetGuard::class);
+            $costError = $costGuard->enforce($request);
+            if ($costError !== null) {
+                return $this->streamErrorResponse($costError);
+            }
+
+            // Layer 3: Timeout — wrap the generator with a hard deadline.
+            $timeout = app(StreamTimeout::class);
+
+            // Layer 8: Queue/Async — wrap for long-running tool detection.
+            $queueAsync = app(QueueAsync::class);
+
+            try {
+                $streamGenerator = $this->chatService->completeStream(
+                    messages: $validated['messages'],
+                    model: $validated['model'] ?? 'youse',
+                    temperature: $validated['temperature'] ?? 0.7,
+                    maxTokens: $validated['max_tokens'] ?? null,
+                    contextCollection: $validated['context_collection'] ?? null,
+                );
+
+                // Apply decorator chain: StructuredOutputValidator → QueueAsync → StreamTimeout
+                $guardedStream = $timeout->enforce($queueAsync->maybeQueue($streamGenerator));
+
+                // Layer 10: Structured Output Validator — validate tool calls before yielding.
+                $structuredValidator = app(StructuredOutputValidator::class);
+                $guardedStream = $structuredValidator->validate($guardedStream);
+
+                return response()->stream(function () use ($guardedStream) {
+                    foreach ($guardedStream as $event) {
+                        echo "event: {$event['event']}\n";
+                        echo "data: " . json_encode($event['data'], JSON_UNESCAPED_UNICODE) . "\n\n";
+                        if (ob_get_level() > 0) {
+                            ob_flush();
+                        }
+                        flush();
+                    }
+                }, 200, [
+                    'Content-Type' => 'text/event-stream',
+                    'Cache-Control' => 'no-cache',
+                    'X-Accel-Buffering' => 'no',
+                ]);
+            } catch (\Throwable $e) {
+                return $this->streamErrorResponse([
+                    'message' => $e->getMessage(),
+                    'type' => 'stream_error',
+                ]);
+            }
+        }
+
+        if (!empty($validated['tools'] ?? null)) {
             // Layer 1+2: Guard — validate request + rate limit before streaming.
             $guard = app(StreamGuardMiddleware::class);
             $guard->validateRequest($request);

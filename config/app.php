@@ -171,6 +171,7 @@ return [
         App\Providers\ChatServiceProvider::class,
         App\Providers\JobVisionCrawlerServiceProvider::class,
         App\Providers\SearchServiceProvider::class,
+        App\Providers\ATS\ATSServiceProvider::class,
     ],
 
 ];
