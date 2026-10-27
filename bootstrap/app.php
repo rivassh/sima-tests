@@ -1,11 +1,5 @@
 <?php
 
-use App\Http\Middleware\RateLimitMiddleware;
-use App\Http\Middleware\RBAC\PermissionMiddleware;
-use App\Http\Middleware\RBAC\RBACMiddleware;
-use App\Http\Middleware\RBAC\RoleMiddleware;
-use App\Http\Middleware\RBAC\RoleOrPermissionMiddleware;
-use App\Http\Middleware\SecurityHeadersMiddleware;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;

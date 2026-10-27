@@ -60,8 +60,8 @@ class ChatServiceProvider extends ServiceProvider
         $this->app->bind(\App\Modules\Chat\Rag\VectorRetrieval::class, VectorRetrieval::class);
         $this->app->bind(\App\Modules\Chat\Rag\HybridRetrieval::class, HybridRetrieval::class);
 
-        // RagRetrieverInterface → concrete implementation
-        $this->app->bind(RagRetrieverInterface::class, HybridRetrieval::class);
+        // RagRetrieverInterface → concrete implementation (DatabaseRetrieval avoids circular dep with HybridRetrieval)
+        $this->app->bind(RagRetrieverInterface::class, DatabaseRetrieval::class);
 
         // Prompt builder — takes RagRetrieverInterface
         $this->app->bind(PromptBuilder::class, function ($app) {
