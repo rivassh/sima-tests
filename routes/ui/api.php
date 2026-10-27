@@ -27,7 +27,7 @@ use Illuminate\Support\Facades\Route;
 
 use App\Http\Controllers\AI\HealthController;
 
-Route::middleware(['api', 'ApiVersion::class'])->group(function () {
+Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->group(function () {
     /*
      * Health and Queue endpoints (unauthenticated)
      */
@@ -39,7 +39,8 @@ Route::middleware(['api', 'ApiVersion::class'])->group(function () {
      * via Accept header can be added later.
     */
     Route::prefix('v1')->group(function () {
-        // Health check endpoint (unauthenticated) — declared at top level for version coverage
+        // Health check endpoint (unauthenticated)
+        Route::get('health', [HealthController::class, 'check'])->name('v1.health');
         // Generative UI Schema endpoints
         Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->group(function () {
             Route::post('generative-ui/dashboard-schema', [GenerativeUISchemaController::class, 'dashboardSchema']);
@@ -125,8 +126,7 @@ Route::middleware(['api', 'ApiVersion::class'])->group(function () {
         // Chat endpoints (ported from cchat.adlr.ir)
         // 1st evaluation: plain OpenAI chat-completions payload
         Route::post('chat/completions', [ChatController::class, 'completions'])
-            ->name('chat.completions')
-            ->middleware('throttle:chat_completions');
+            ->name('chat.completions');
 
         // 2nd evaluation: legacy RAG payload with collection_id + top_k
         Route::post('chat/query', [ChatController::class, 'query'])

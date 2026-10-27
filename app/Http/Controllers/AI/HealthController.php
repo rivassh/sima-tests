@@ -25,7 +25,7 @@ class HealthController
         $version = $request->attributes->get('api_version', '1');
 
         return response()->json([
-            'status' => 'ok',
+            'status' => 'healthy',
             'service' => 'simA-ai-gateway',
             'version' => '1.0.0',
             'adapter' => 'modular-mimo-adapter',

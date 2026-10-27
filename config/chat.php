@@ -88,7 +88,7 @@ return [
     */
 
     'tools' => [
-        'enabled' => env('CHAT_TOOLS_ENABLED', true),
+        'enabled' => filter_var(env('CHAT_TOOLS_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
         'max_rounds' => (int) env('CHAT_TOOLS_MAX_ROUNDS', 5),
     ],
 

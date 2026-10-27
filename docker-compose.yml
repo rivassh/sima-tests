@@ -38,17 +38,13 @@ services:
             - DB_DATABASE=sima
             - DB_USERNAME=sima
             - DB_PASSWORD=secret
-            - REDIS_HOST=sima-redis
-            - REDIS_PASSWORD=null
-            - REDIS_PORT=6379
-            - CACHE_STORE=redis
-            - QUEUE_CONNECTION=redis
-            - SESSION_DRIVER=redis
+            - CACHE_STORE=database
+            - QUEUE_CONNECTION=database
+            - SESSION_DRIVER=file
         ports:
           - 8089:8000
         depends_on:
             - sima-db
-            - sima-redis
 
     sima-worker:
         image: sima-app:latest
@@ -74,13 +70,12 @@ services:
             - REDIS_HOST=sima-redis
             - REDIS_PASSWORD=null
             - REDIS_PORT=6379
-            - CACHE_STORE=redis
-            - QUEUE_CONNECTION=redis
-            - SESSION_DRIVER=redis
+            - CACHE_STORE=database
+            - QUEUE_CONNECTION=database
+            - SESSION_DRIVER=file
         command: ["php", "artisan", "queue:work", "--sleep=2", "--tries=3", "--max-time=3600"]
         depends_on:
             - sima-db
-            - sima-redis
 
     sima-nginx:
         image: nginx:alpine
@@ -107,7 +102,6 @@ services:
             - './.env:/var/www/websites/sima/.env'
         depends_on:
             - sima-db
-            - sima-redis
         networks:
             - sail
         environment:
@@ -142,25 +136,25 @@ services:
         networks:
             - sail
 
-    sima-redis:
-        image: redis:7-alpine
-        restart: unless-stopped
-        profiles: ["dev", "sima-core"]
-        mem_limit: 128m
-        networks:
-            - sail
+              #    sima-redis:
+              #        image: redis:7-alpine
+              #        restart: unless-stopped
+              #        profiles: ["dev", "sima-core"]
+              #        mem_limit: 128m
+              #        networks:
+              #            - sail
 
-    sima-phpmyadmin:
-        image: phpmyadmin/phpmyadmin
-        restart: unless-stopped
-        profiles: ["dev"]
-        ports:
-            - '8087:80'
-        environment:
-            - PMA_HOST=sima-db
-            - MYSQL_ROOT_PASSWORD=secret
-        networks:
-            - sail
+              #    sima-phpmyadmin:
+              #        image: phpmyadmin/phpmyadmin
+              #        restart: unless-stopped
+              #        profiles: ["dev"]
+              #        ports:
+              #            - '8087:80'
+              #        environment:
+              #            - PMA_HOST=sima-db
+              #            - MYSQL_ROOT_PASSWORD=secret
+              #        networks:
+              #            - sail
 
 networks:
     sail:

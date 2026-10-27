@@ -28,12 +28,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'role_or_permission' => RoleOrPermissionMiddleware::class,
             'rbac' => RBACMiddleware::class,
             'apiVersion' => \App\Http\Middleware\ApiVersionMiddleware::class,
-            'securityHeaders' => \App\Http\Middleware\SecurityHeadersMiddleware::class,
-        ]);
-
-        // API version middleware alias
-        $middleware->alias([
             'api.version' => \App\Http\Middleware\ApiVersion::class,
+            'securityHeaders' => \App\Http\Middleware\SecurityHeadersMiddleware::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

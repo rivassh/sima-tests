@@ -4,9 +4,9 @@ namespace App\Modules\Chat\Services;
 
 use App\Modules\Chat\Contracts\ChatProviderInterface;
 use App\Modules\Chat\Contracts\RagRetrieverInterface;
-use App\Modules\Chat\Services\IntentParser;
-use App\Modules\Chat\Services\PromptBuilder;
+use App\Modules\Chat\Tools\ToolRegistry;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Orchestrates chat queries: intent parsing, RAG retrieval, system prompt
@@ -20,16 +20,21 @@ use Illuminate\Http\JsonResponse;
  * carries the previous turns, and both the question and the answer are
  * persisted so the next turn can be grounded in them.
  */
-
 class ChatQueryService
 {
     protected ChatProviderInterface $llmProvider;
+
     protected IntentParser $intentParser;
+
     protected JobProfileRegistry $profiles;
+
     protected PromptBuilder $promptBuilder;
+
     protected RagRetrieverInterface $retriever;
+
     protected ConversationHistoryService $history;
-    protected \App\Modules\Chat\Tools\ToolRegistry $toolRegistry;
+
+    protected ToolRegistry $toolRegistry;
 
     /**
      * Which knowledge collection grounded the last answer, and how many
@@ -40,13 +45,13 @@ class ChatQueryService
      */
     protected array $grounding = ['collection' => null, 'chunks' => 0];
 
-public function __construct(
+    public function __construct(
         ChatProviderInterface $llmProvider,
         IntentParser $intentParser,
         PromptBuilder $promptBuilder,
         RagRetrieverInterface $retriever,
         ConversationHistoryService $history,
-        \App\Modules\Chat\Tools\ToolRegistry $toolRegistry,
+        ToolRegistry $toolRegistry,
         JobProfileRegistry $profiles
     ) {
         $this->llmProvider = $llmProvider;
@@ -66,14 +71,13 @@ public function __construct(
      * result is appended to the conversation, and the LLM is called again
      * for a final answer. This repeats up to $maxToolRounds times.
      *
-     * @param array $messages Array of message objects (each with role, content, name).
-     * @param string $model Optional model name.
-     * @param float $temperature Optional temperature.
-     * @param int|null $maxTokens Optional max tokens.
-     * @param array $tools Array of OpenAI-function-tool definitions.
-     * @param int $maxToolRounds Maximum number of tool-call round trips (default 5).
-     * @param string|null $toolChoice Optional tool_choice directive for the first round.
-     * @return JsonResponse
+     * @param  array  $messages  Array of message objects (each with role, content, name).
+     * @param  string  $model  Optional model name.
+     * @param  float  $temperature  Optional temperature.
+     * @param  int|null  $maxTokens  Optional max tokens.
+     * @param  array  $tools  Array of OpenAI-function-tool definitions.
+     * @param  int  $maxToolRounds  Maximum number of tool-call round trips (default 5).
+     * @param  string|null  $toolChoice  Optional tool_choice directive for the first round.
      */
     public function completeWithTools(array $messages, string $model, float $temperature, ?int $maxTokens, array $tools, int $maxToolRounds = 5, ?string $conversationId = null, ?string $userId = null, ?string $toolChoice = null, ?string $contextCollection = null): JsonResponse
     {
@@ -102,21 +106,21 @@ public function __construct(
                 if ($matchedProfile) {
                     $reqArray = JobProfileRegistry::getRequirements($matchedProfile['title']);
                     if (! empty($reqArray)) {
-                        $requirementsText = "Job requirements for this candidate search:
-";
+                        $requirementsText = 'Job requirements for this candidate search:
+';
                         foreach ($reqArray as $i => $req) {
                             $priorityMap = ['required' => 'Required', 'important' => 'Important', 'nice_to_have' => 'Nice to have'];
                             $priority = $priorityMap[$req['priority'] ?? 'required'] ?? 'Required';
                             $cat = ucfirst($req['category'] ?? 'technical');
                             $skill = $req['skill'] ?? 'skill';
-                            $exp = $req['min_experience'] !== null ? 'min. ' . $req['min_experience'] . ' yr exp' : 'no exp requirement';
-                            $requirementsText .= '- ' . ($i + 1) . '. ' . $skill . ' [' . $priority . '] (' . $cat . '): ' . $exp . "\n";
+                            $exp = $req['min_experience'] !== null ? 'min. '.$req['min_experience'].' yr exp' : 'no exp requirement';
+                            $requirementsText .= '- '.($i + 1).'. '.$skill.' ['.$priority.'] ('.$cat.'): '.$exp."\n";
                         }
                         $enhancedMessages[] = [
                             'role' => 'developer',
                             'content' => "You are searching for candidates for the role matched to the user's request. Use the following pre-defined job requirements matrix when calling the `candidates` tool. Do NOT ask the user to provide requirements — use these exact arguments:
-" . trim($requirementsText) . "
-IMPORTANT: The candidates tool expects a `job_requirements` array where each item has `skill`, `weight` (0-1), `priority` (required/important/nice_to_have), `category` (technical/cultural/experience), and `min_experience` (integer or null). Fill these fields from the requirements above. Return candidates sorted by relevance_score. Do not include any text outside the tool call.",
+".trim($requirementsText).'
+IMPORTANT: The candidates tool expects a `job_requirements` array where each item has `skill`, `weight` (0-1), `priority` (required/important/nice_to_have), `category` (technical/cultural/experience), and `min_experience` (integer or null). Fill these fields from the requirements above. Return candidates sorted by relevance_score. Do not include any text outside the tool call.',
                         ];
                     }
                 }
@@ -198,7 +202,7 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
     {
         $tools = $this->resolveTools($tools);
 
-        if (!empty($tools)) {
+        if (! empty($tools)) {
             return $this->completeWithTools(
                 messages: $messages,
                 model: $model,
@@ -248,7 +252,7 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
 
         $lastUserMessage = $this->getLastUserMessage($messages);
 
-        if (!$lastUserMessage) {
+        if (! $lastUserMessage) {
             $this->grounding = ['collection' => $collectionName, 'chunks' => 0];
 
             $response = $this->llmProvider->complete($messages, $model, $temperature, $maxTokens);
@@ -348,7 +352,7 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
      */
     protected function resolveTools(?array $tools): array
     {
-        if (!empty($tools)) {
+        if (! empty($tools)) {
             return $tools;
         }
 
@@ -394,13 +398,13 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
             if (is_array($config) && ($config['source_type'] ?? 'table') === 'table') {
                 $table = (string) ($config['source_table'] ?? '');
 
-                if ($table !== '' && \Illuminate\Support\Facades\DB::getSchemaBuilder()->hasTable($table)) {
-                    return \Illuminate\Support\Facades\DB::table($table)->limit(1)->count() > 0;
+                if ($table !== '' && DB::getSchemaBuilder()->hasTable($table)) {
+                    return DB::table($table)->limit(1)->count() > 0;
                 }
             }
 
-            if (\Illuminate\Support\Facades\DB::getSchemaBuilder()->hasTable('document_chunks')) {
-                return \Illuminate\Support\Facades\DB::table('document_chunks')
+            if (DB::getSchemaBuilder()->hasTable('document_chunks')) {
+                return DB::table('document_chunks')
                     ->where('collection', $collection)
                     ->limit(1)
                     ->count() > 0;
@@ -422,7 +426,7 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
         // Surface the tool calls so the client can render what was produced.
         // Prefer the calls actually executed during the round-trip; fall back
         // to whatever the final upstream response carried.
-        if (!empty($executedToolCalls)) {
+        if (! empty($executedToolCalls)) {
             $message['tool_calls'] = $executedToolCalls;
         } elseif (isset($response['choices'][0]['message']['tool_calls'])) {
             $message['tool_calls'] = $response['choices'][0]['message']['tool_calls'];
@@ -450,10 +454,11 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
 
     protected function getLastUserMessage(array $messages): ?array
     {
-        $userMessages = array_filter($messages, fn($m) => ($m['role'] ?? '') === 'user');
+        $userMessages = array_filter($messages, fn ($m) => ($m['role'] ?? '') === 'user');
         if (empty($userMessages)) {
             return null;
         }
+
         return end($userMessages);
     }
 
@@ -474,14 +479,20 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
     {
         try {
             $conversation = $this->history->resolveConversation($conversationId, $userId);
-            $stored = $this->history->recentMessages((int) $conversation->id);
-            $messages = $this->history->merge($messages, $stored);
+$stored = $this->history->recentMessages((int) $conversation->id);
+        $messages = $this->history->merge($messages, $stored);
 
             $intent = $this->intentParser->classify($messages);
             $contextCollection = $this->intentParser->resolveCollection($messages, $contextCollection);
 
+            yield ['event' => 'status', 'data' => ['step' => 'retrieving context', 'message' => 'در حال جستجوی داده‌ها...']];
+
             if ($intent['intent'] ?? null !== 'candidate_search') {
                 $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
+
+                if ($this->grounding['chunks'] > 0) {
+                    yield ['event' => 'status', 'data' => ['step' => 'context ready', 'chunks' => $this->grounding['chunks'], 'collection' => $this->grounding['collection'], 'message' => $this->grounding['chunks'].' قطعه یافت شد']];
+                }
 
                 // --- Auto-inject JobProfileRegistry requirements ---
                 // When user asks "find laboratory technician candidate", auto-populate
@@ -501,17 +512,19 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
                                 $priority = $priorityMap[$req['priority'] ?? 'required'] ?? 'Required';
                                 $cat = ucfirst($req['category'] ?? 'technical');
                                 $skill = $req['skill'] ?? 'skill';
-                                $exp = $req['min_experience'] !== null ? 'min. ' . $req['min_experience'] . ' yr exp' : 'no exp requirement';
-                                $requirementsText .= '- ' . ($i + 1) . '. ' . $skill . ' [' . $priority . '] (' . $cat . '): ' . $exp . "\n";
+                                $exp = $req['min_experience'] !== null ? 'min. '.$req['min_experience'].' yr exp' : 'no exp requirement';
+                                $requirementsText .= '- '.($i + 1).'. '.$skill.' ['.$priority.'] ('.$cat.'): '.$exp."\n";
                             }
                             // Inject as a developer/system message so the LLM knows
                             // exactly what job_requirements to use — it never asks the user.
                             $enhancedMessages[] = [
                                 'role' => 'developer',
                                 'content' => "You are searching for candidates for the role matched to the user's request. Use the following pre-defined job requirements matrix when calling the `candidates` tool. Do NOT ask the user to provide requirements — use these exact arguments:
-" . trim($requirementsText) . "
-IMPORTANT: The candidates tool expects a `job_requirements` array where each item has `skill`, `weight` (0-1), `priority` (required/important/nice_to_have), `category` (technical/cultural/experience), and `min_experience` (integer or null). Fill these fields from the requirements above. Return candidates sorted by relevance_score. Do not include any text outside the tool call.",
+".trim($requirementsText).'
+IMPORTANT: The candidates tool expects a `job_requirements` array where each item has `skill`, `weight` (0-1), `priority` (required/important/nice_to_have), `category` (technical/cultural/experience), and `min_experience` (integer or null). Fill these fields from the requirements above. Return candidates sorted by relevance_score. Do not include any text outside the tool call.',
                             ];
+
+                            yield ['event' => 'status', 'data' => ['step' => 'analyzing request', 'message' => 'در حال تحلیل درخواست...'.($matchedProfile['title'] ?? '')]];
                         }
                     }
                 }
@@ -520,14 +533,18 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
                 $enhancedMessages = $messages;
             }
         } catch (\Throwable $e) {
-            yield ['event' => 'error', 'data' => ['message' => 'Failed to initialize conversation: ' . $e->getMessage()]];
+            yield ['event' => 'error', 'data' => ['message' => 'Failed to initialize conversation: '.$e->getMessage()]];
+
             return;
         }
+
+        yield ['event' => 'status', 'data' => ['step' => 'thinking', 'message' => 'در حال تفکر...']];
 
         try {
             $response = $this->llmProvider->completeWithTools($enhancedMessages, $tools, $model, $temperature, $maxTokens, $toolChoice);
         } catch (\Throwable $e) {
-            yield ['event' => 'error', 'data' => ['message' => 'LLM request failed: ' . $e->getMessage()]];
+            yield ['event' => 'error', 'data' => ['message' => 'LLM request failed: '.$e->getMessage()]];
+
             return;
         }
 
@@ -547,6 +564,10 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
                         ? json_decode($function['arguments'], true)
                         : $function['arguments'])
                     : [];
+
+                if ($round === 1 && isset($assistantMessage['tool_calls'][0]['function']['name']) && $assistantMessage['tool_calls'][0]['function']['name'] === $name) {
+                    yield ['event' => 'status', 'data' => ['step' => 'executing tool', 'tool' => $name, 'message' => 'در حال اجرای '.$name.'...']];
+                }
 
                 yield ['event' => 'tool_execution_start', 'data' => [
                     'tool' => $name,
@@ -583,15 +604,22 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
                 ];
             }
 
+            if ($round < $maxToolRounds) {
+                yield ['event' => 'status', 'data' => ['step' => 'thinking', 'message' => 'در حال تفکر...']];
+            }
+
             // Follow-up rounds must not force another tool call, otherwise the
             // model can never produce the final answer.
             try {
                 $response = $this->llmProvider->completeWithTools($enhancedMessages, $tools, $model, $temperature, $maxTokens, 'auto');
             } catch (\Throwable $e) {
-                yield ['event' => 'error', 'data' => ['message' => 'LLM tool loop failed: ' . $e->getMessage()]];
+                yield ['event' => 'error', 'data' => ['message' => 'LLM tool loop failed: '.$e->getMessage()]];
+
                 return;
             }
         }
+
+        yield ['event' => 'status', 'data' => ['step' => 'finalizing', 'message' => 'در حال نوشتن پاسخ...']];
 
         $answer = $response['choices'][0]['message']['content'] ?? $response['content'] ?? '';
         $this->history->persist($messages, $stored, $conversation, (string) $answer, [
@@ -606,5 +634,4 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
             'tool_calls' => $executedToolCalls,
         ]];
     }
-
 }

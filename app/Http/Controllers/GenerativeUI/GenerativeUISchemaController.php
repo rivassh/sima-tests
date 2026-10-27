@@ -9,7 +9,7 @@ use Illuminate\Support\Str;
 
 class GenerativeUISchemaController extends Controller
 {
-    public const ALLOWED_WIDGET_TYPES = ['chart', 'table', 'card', 'form'];
+    public const ALLOWED_WIDGET_TYPES = ['chart', 'table', 'card', 'form', 'chat_card', 'chat_table', 'chat_form'];
 
     public function dashboardSchema(Request $request): JsonResponse
     {
@@ -46,7 +46,7 @@ class GenerativeUISchemaController extends Controller
         return [
             'type' => $type,
             'id' => Str::uuid()->toString(),
-            'title' => ucfirst($type) . ' Widget',
+            'title' => ucfirst($type).' Widget',
             'config' => $config,
         ];
     }
@@ -77,6 +77,28 @@ class GenerativeUISchemaController extends Controller
                 return [
                     'fields' => ['name', 'email', 'skills'],
                     'action' => '/api/v1/candidates',
+                    'method' => 'POST',
+                    'filters' => $filters,
+                ];
+            case 'chat_card':
+                return [
+                    'template' => 'candidate_summary',
+                    'fields' => ['name', 'skills', 'experience', 'relevance_score'],
+                    'action' => '/api/v1/chat/candidate-detail',
+                    'method' => 'POST',
+                    'filters' => $filters,
+                ];
+            case 'chat_table':
+                return [
+                    'columns' => ['name', 'skills', 'experience_years', 'education', 'relevance_score'],
+                    'resource' => 'candidates.search',
+                    'filters' => $filters,
+                    'sortable' => true,
+                ];
+            case 'chat_form':
+                return [
+                    'fields' => ['job_requirements', 'screening_notes'],
+                    'action' => '/api/v1/chat/screen-candidate',
                     'method' => 'POST',
                     'filters' => $filters,
                 ];

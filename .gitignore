@@ -40,6 +40,7 @@ test*.php
 debug*.php
 laravel
 *.bak
+*.jpg
 
 # Scratch/dev artifacts (never commit)
 probe_llm.php

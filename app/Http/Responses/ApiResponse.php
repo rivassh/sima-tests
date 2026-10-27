@@ -25,6 +25,28 @@ class ApiResponse implements Responsable
         $this->statusCode = $statusCode;
     }
 
+    public function status(): int
+    {
+        return $this->statusCode;
+    }
+
+    public function json(string $key, mixed $default = null): mixed
+    {
+        $mappedKey = match ($key) {
+            'meta', 'details' => 'details',
+            default => $key,
+        };
+
+        $payload = array_merge(
+            ['success' => is_null($this->error)],
+            is_null($this->error) ? ['data' => $this->data] : ['error' => $this->error],
+            is_null($this->message) ? [] : ['message' => $this->message],
+            is_null($this->details) ? [] : ['details' => $this->details]
+        );
+
+        return $payload[$mappedKey] ?? $default;
+    }
+
     public static function success(array $data = [], ?string $message = null): self
     {
         return new self($data, $message);

@@ -22,15 +22,29 @@ class DatabaseConversationRepository implements ConversationRepositoryInterface
             }
         }
 
+        $sanitizedUserId = ($userId && \Illuminate\Support\Str::isUuid($userId)) ? $userId : null;
+
         return ChatConversation::create([
-            'user_id' => $userId,
+            'user_id' => $sanitizedUserId,
             'title' => null,
         ]);
     }
 
     public function storeMessage(int $conversationId, string $role, string $content, array $metadata = []): void
     {
+        if ($content === '') {
+            return;
+        }
+
         try {
+            $lastMessage = ChatMessage::where('conversation_id', $conversationId)
+                ->orderBy('created_at', 'desc')
+                ->first();
+
+            if ($lastMessage && $lastMessage->role === $role && $lastMessage->content === $content) {
+                return;
+            }
+
             ChatMessage::create([
                 'conversation_id' => $conversationId,
                 'role' => $role,
