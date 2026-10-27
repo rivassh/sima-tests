@@ -12,6 +12,7 @@ class Application extends Model
     protected $keyType = 'string';
 
     protected $fillable = [
+        'id',
         'job_post_id',
         'candidate_id',
         'source',

@@ -93,4 +93,79 @@ protected function setUp(): void
         $response->assertNotFound();
         $response->assertJson(['success' => false, 'error' => 'Not found']);
     }
+
+#[Test]
+    public function ats_can_screen_candidates_for_job_post(): void
+    {
+        $jobPost = JobPost::create([
+            'id' => Str::uuid()->toString(),
+            'external_id' => 'ext_001',
+            'source' => 'ats',
+            'title' => 'Mechanical Engineer - HPHT',
+            'department' => 'Engineering',
+            'location' => 'Tehran',
+            'employment_type' => 'full-time',
+            'description' => 'Position requires SolidWorks, HPHT experience, CNC machining skills',
+            'openings' => 2,
+            'status' => JobPost::STATUS_ACTIVE,
+            'posted_at' => now(),
+            'raw_requirements' => 'Requires SolidWorks, 5+ years experience in HPHT systems, CNC machining proficiency',
+            'requirements_matrix' => [
+                ['skill' => 'SolidWorks', 'category' => 'technical', 'weight' => 1.0, 'priority' => 'required', 'required' => true],
+                ['skill' => 'HPHT systems', 'category' => 'technical', 'weight' => 0.8, 'priority' => 'required', 'required' => true],
+                ['skill' => 'CNC machining', 'category' => 'technical', 'weight' => 0.6, 'priority' => 'important', 'required' => true],
+                ['skill' => 'experience_5years', 'category' => 'experience', 'weight' => 1.0, 'priority' => 'required', 'required' => true, 'min_experience' => 5],
+            ],
+        ]);
+
+        $candidate1 = \App\Models\Candidate::create([
+            'id' => Str::uuid()->toString(),
+            'external_id' => 'cand_001',
+            'source' => 'ats',
+            'full_name' => 'John Mechanical',
+            'skills' => ['SolidWorks', 'CNC machining', 'HPHT systems'],
+            'experience_years' => 7,
+            'raw_profile' => json_encode(['skills' => ['SolidWorks', 'CNC machining', 'HPHT systems'], 'experience_years' => 7]),
+        ]);
+
+        $candidate2 = \App\Models\Candidate::create([
+            'id' => Str::uuid()->toString(),
+            'external_id' => 'cand_002',
+            'source' => 'ats',
+            'full_name' => 'Jane HVAC',
+            'skills' => ['Python', 'Thermodynamics'],
+            'experience_years' => 3,
+            'raw_profile' => json_encode(['skills' => ['Python', 'Thermodynamics'], 'experience_years' => 3]),
+        ]);
+
+        $application1 = Application::create([
+            'id' => Str::uuid()->toString(),
+            'job_post_id' => $jobPost->id,
+            'candidate_id' => $candidate1->id,
+            'source' => 'ats',
+            'status' => 'applied',
+            'parsed_profile' => json_encode(['skills' => ['SolidWorks', 'CNC machining', 'HPHT systems'], 'experience_years' => 7]),
+        ]);
+
+        $application2 = Application::create([
+            'id' => Str::uuid()->toString(),
+            'job_post_id' => $jobPost->id,
+            'candidate_id' => $candidate2->id,
+            'source' => 'ats',
+            'status' => 'applied',
+            'parsed_profile' => json_encode(['skills' => ['Python', 'Thermodynamics'], 'experience_years' => 3]),
+        ]);
+
+        $orchestrator = app(\App\Modules\ATS\Services\Screening\ScreeningOrchestrator::class);
+
+        $result = $orchestrator->screenJobPost($jobPost);
+
+        $this->assertArrayHasKey($application1->id, $result['results']);
+        $this->assertArrayHasKey($application2->id, $result['results']);
+        $this->assertEquals(2, $result['applications_screened']);
+
+        $this->assertGreaterThan(0, $result['results'][$application1->id]['screening_score']);
+        $this->assertEquals('applied', $application1->fresh()->status);
+        $this->assertNotNull($application1->fresh()->screened_at);
+    }
 }
