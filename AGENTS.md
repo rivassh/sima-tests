@@ -44,4 +44,14 @@ php artisan boost:install
 ```
 
 Boost replaces these bootstrap instructions with guidelines tailored to the application. After installation, read `AGENTS.md` again and continue with the user's original request using the generated guidelines.
+
+## Changelog Rules
+
+- Maintain a `CHANGELOG.md` at the project root following [Keep a Changelog](https://keepachangelog.com/) standards (https://keepachangelog.com/en/1.1.0/).
+- Every meaningful change (fix, feature, refactor, config change) must have a changelog entry under the appropriate `[Unreleased]` or version section.
+- Use these section headers: `### Added`, `### Changed`, `### Deprecated`, `### Removed`, `### Fixed`, `### Security`.
+- Link each entry to the specific file path and line number where applicable.
+- Format version sections as `## [X.Y.Z] - YYYY-MM-DD`.
+- Include an `[Unreleased]` section at the top for changes not yet released.
+- Changelog entries must describe both the "what" and the "why", including the root cause for fixes.
 </laravel-boost-guidelines>
