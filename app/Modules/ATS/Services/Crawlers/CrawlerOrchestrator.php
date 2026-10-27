@@ -7,37 +7,51 @@ use App\Modules\ATS\Models\JobPost;
 use App\Modules\ATS\Models\Application;
 use App\Services\Talent\CandidateSourceFactory;
 use App\Services\Talent\Crawlers\JobVisionCrawler;
-use App\Services\Talent\Crawlers\JobinjaCrawler;
 use Illuminate\Support\Str;
 
 class CrawlerOrchestrator
 {
+    protected array $crawlers = [
+        'jobvision' => JobVisionCrawler::class,
+    ];
+
     public function __construct(
         protected CandidateSourceFactory $sourceFactory,
     ) {
     }
 
-    public function crawlAndCreateApplications(JobPost $jobPost, string $source = 'jobvision'): array
+    public function supportedSources(): array
     {
-        $crawlers = [
-            'jobvision' => new JobVisionCrawler(),
-            'jobinja' => new JobinjaCrawler(),
-        ];
+        return array_merge(
+            array_keys($this->crawlers),
+            $this->sourceFactory->supported()
+        );
+    }
 
-        $crawler = $crawlers[$source] ?? null;
-        if ($crawler === null) {
+    public function importCandidates(JobPost $jobPost, string $source = 'jobvision'): array
+    {
+        $source = strtolower(trim($source));
+        $crawlerClass = $this->crawlers[$source] ?? null;
+
+        if ($crawlerClass === null) {
             throw new \InvalidArgumentException("Unsupported source: {$source}");
         }
 
-        $rawProfiles = $crawler->fetch($jobPost->title);
+        $crawler = new $crawlerClass();
+
+        $rawProfiles = $crawler->fetchCandidates();
+
+        $sourceParser = $this->sourceFactory->make($source);
 
         $created = [];
 
         foreach ($rawProfiles as $rawProfile) {
-            $parsed = $this->sourceFactory->make($source)->parse($rawProfile);
+            $parsed = $sourceParser->parse($rawProfile);
+
+            $externalId = $parsed['external_id'] ?? Str::uuid()->toString();
 
             $candidate = Candidate::firstOrNew([
-                'external_id' => $parsed['external_id'] ?? Str::uuid()->toString(),
+                'external_id' => $externalId,
                 'source' => $source,
             ]);
 
@@ -48,6 +62,7 @@ class CrawlerOrchestrator
             $candidate->fill([
                 'full_name' => $parsed['full_name'] ?? '',
                 'skills' => $parsed['skills'] ?? [],
+                'experience_years' => $this->calculateExperienceYears($parsed['experience'] ?? []),
                 'raw_profile' => array_merge(
                     (array) ($candidate->raw_profile ?? []),
                     [
@@ -71,12 +86,23 @@ class CrawlerOrchestrator
             $application->fill([
                 'source' => $source,
                 'status' => Application::STATUS_APPLIED,
-                'parsed_profile' => $parsed,
+                'parsed_profile' => json_encode($parsed),
             ])->save();
 
             $created[] = $application;
         }
 
         return $created;
+    }
+
+    protected function calculateExperienceYears(array $experience): int
+    {
+        $totalYears = 0;
+        foreach ($experience as $entry) {
+            $years = $entry['duration_years'] ?? $entry['duration'] ?? 0;
+            $totalYears += (int) $years;
+        }
+
+        return $totalYears;
     }
 }
