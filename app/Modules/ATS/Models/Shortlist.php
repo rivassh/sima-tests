@@ -12,6 +12,7 @@ class Shortlist extends Model
     protected $keyType = 'string';
 
     protected $fillable = [
+        'id',
         'job_post_id',
         'name',
         'rationale',

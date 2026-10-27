@@ -27,7 +27,7 @@ class ShortlistGenerator
         }
 
         $applications = Application::where('job_post_id', $jobPost->id)
-            ->whereIn('status', [Application::class, 'reviewed', 'screened'])
+            ->whereIn('status', [Application::STATUS_APPLIED, Application::STATUS_REVIEWED])
             ->with('candidate')
             ->get();
 

@@ -12,6 +12,7 @@ class ShortlistItem extends Model
     protected $keyType = 'string';
 
     protected $fillable = [
+        'id',
         'shortlist_id',
         'candidate_id',
         'rank',
