@@ -6,4 +6,4 @@
 	url = /opt/ymls/sima-nlp-worker.git
 [submodule "services/modular-mimo-adapter"]
 	path = services/modular-mimo-adapter
-	url = /opt/ymls/sima/services/modular-mimo-adapter
+	url = /opt/repos/bare/mimo-adapter-module.git
