@@ -12,6 +12,7 @@ use App\Modules\Assessment\AssessmentController;
 use App\Modules\Chat\Http\Controllers\ChatController;
 use App\Modules\HR\Http\Controllers\API\DepartmentController;
 use App\Modules\MobileAuth\Controllers\MobileAuthController;
+use App\Modules\ATS\Controllers\ATSController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -64,6 +65,21 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::post('talent/shortlist-top', [TalentAcquisitionController::class, 'shortlistTop']);
             Route::get('talent/screening/{jobId}', [TalentAcquisitionController::class, 'screeningStatus'])
                 ->where('jobId', '[0-9a-f-]+');
+        });
+
+        // ATS module endpoints (authenticated)
+        Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->prefix('ats')->group(function () {
+            Route::post('job-posts', [ATSController::class, 'createJobPost'])->name('ats.job-posts.create');
+            Route::get('job-posts/{id}', [ATSController::class, 'getJobPost'])->name('ats.job-posts.show');
+            Route::get('job-posts/{id}/applications', [ATSController::class, 'listApplications'])->name('ats.job-posts.applications');
+
+            Route::post('job-posts/{id}/screen/{applicationId}', [ATSController::class, 'screenApplication'])->name('ats.screen.application');
+            Route::post('job-posts/{id}/screen-all', [ATSController::class, 'screenAllCandidates'])->name('ats.screen.all');
+
+            Route::post('job-posts/{id}/shortlist', [ATSController::class, 'generateShortlist'])->name('ats.shortlist.generate');
+            Route::get('shortlists/{id}', [ATSController::class, 'getShortlist'])->name('ats.shortlists.show');
+
+            Route::post('job-posts/{id}/import/{source}', [ATSController::class, 'createFromCrawler'])->name('ats.crawler.import');
         });
 
         // HR department management endpoints
