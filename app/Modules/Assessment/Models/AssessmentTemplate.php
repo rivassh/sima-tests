@@ -18,6 +18,7 @@ class AssessmentTemplate extends Model
         'name',
         'type',
         'description',
+        'is_active',
         'questions',
         'scoring_criteria',
     ];

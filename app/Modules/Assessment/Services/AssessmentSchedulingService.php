@@ -20,7 +20,7 @@ class AssessmentSchedulingService
         $shortlist = Shortlist::findOrFail($shortlistId);
         $shortlistItem = ShortlistItem::findOrFail($shortlistItemId);
 
-        $candidate = $shortlistItem->candidate();
+        $candidate = $shortlistItem->candidate;
         if (!$candidate) {
             throw new \Exception('Candidate not found for shortlisted item');
         }
@@ -35,9 +35,9 @@ class AssessmentSchedulingService
             'shortlist_item_id' => $shortlistItemId,
             'assessment_template_id' => $template->id ?? null,
             'status' => 'scheduled',
-            'technical_score' => null,
-            'cultural_score' => null,
-            'overall_score' => null,
+'technical_score' => 0,
+            'cultural_score' => 0,
+            'overall_score' => 0,
             'reasoning' => [],
             'shortlisted' => true,
             'timestamp' => now(),

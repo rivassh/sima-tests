@@ -87,6 +87,7 @@ class AssessmentTemplateService
         ];
 
         foreach ($defaultTemplates as $templateData) {
+            $templateData['id'] = (string) \Illuminate\Support\Str::uuid();
             AssessmentTemplate::firstOrCreate(
                 ['name' => $templateData['name']],
                 $templateData

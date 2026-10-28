@@ -10,16 +10,20 @@ return new class extends Migration
     {
         Schema::create('candidate_assessments', function (Blueprint $table) {
             $table->uuid('id')->primary();
-            $table->uuid('candidate_id');
-            $table->foreign('candidate_id')->references('id')->on('candidates')->onDelete('cascade');
-            $table->string('job_title')->nullable();
-            $table->decimal('technical_score', 5, 3);
-            $table->decimal('cultural_score', 5, 3);
-            $table->decimal('overall_score', 5, 3);
-            $table->jsonb('reasoning')->nullable();
-            $table->boolean('shortlisted')->default(false);
-            $table->timestamp('timestamp')->useCurrent();
+            $table->string('shortlist_id')->nullable()->index();
+            $table->string('shortlist_item_id')->nullable()->index();
+            $table->string('assessment_template_id')->nullable()->index();
+            $table->string('candidate_id')->nullable()->index();
+            $table->string('job_title')->default('Unknown');
+            $table->decimal('technical_score', 8, 2)->default(null)->nullable();
+            $table->decimal('cultural_score', 8, 2)->default(null)->nullable();
+            $table->decimal('overall_score', 8, 2)->default(null)->nullable();
+            $table->json('reasoning')->default(null)->nullable();
+            $table->boolean('shortlisted')->default(true)->nullable();
+            $table->string('status')->default('scheduled');
+            $table->timestamp('timestamp')->nullable();
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 
