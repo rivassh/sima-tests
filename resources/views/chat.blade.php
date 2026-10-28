@@ -187,6 +187,7 @@
             border-top: 1px solid var(--border);
             background: var(--surface);
             padding: 1rem 1.5rem;
+            margin-top: auto;
         }
 
         .composer { display: flex; gap: .75rem; align-items: flex-end; }
