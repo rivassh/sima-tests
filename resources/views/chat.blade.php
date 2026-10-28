@@ -140,6 +140,29 @@
         .msg.assistant .bubble { background: var(--assistant); }
         .msg.error .bubble { background: var(--error-bg); border-color: var(--error-border); color: var(--error-text); }
 
+        .msg.assistant .bubble { position: relative; padding-right: 2.5rem; }
+
+        .msg.assistant .copy-btn {
+            position: absolute;
+            top: .4rem;
+            left: .4rem;
+            background: var(--widget-bg);
+            border: 1px solid var(--widget-border);
+            border-radius: 8px;
+            width: 28px;
+            height: 28px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity .2s;
+        }
+
+        .msg.assistant:hover .copy-btn { opacity: 1; }
+        .msg.assistant .copy-btn:hover { background: var(--brand-soft); border-color: var(--brand); }
+        .msg.assistant .copy-btn svg { width: 14px; height: 14px; }
+
         .msg .bubble.widget {
             background: var(--widget-bg);
             border: 1px solid var(--widget-border);
@@ -278,12 +301,62 @@
             bubble.textContent = content;
         }
 
+        // Add copy button for assistant messages
+        if (role === 'assistant') {
+            const copyBtn = document.createElement('button');
+            copyBtn.className = 'copy-btn';
+            copyBtn.title = 'Copy to clipboard';
+            copyBtn.setAttribute('aria-label', 'Copy assistant response to clipboard');
+            copyBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+            copyBtn.addEventListener('click', () => copyToClipboard(content, copyBtn));
+            bubble.appendChild(copyBtn);
+        }
+
         wrapper.appendChild(label);
         wrapper.appendChild(bubble);
         messagesEl.appendChild(wrapper);
         scrollToEnd();
 
         return bubble;
+    }
+
+    function copyToClipboard(text, btn) {
+        const fallback = () => {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'absolute';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch (e) {}
+            document.body.removeChild(ta);
+        };
+
+        const originalTitle = btn.getAttribute('title');
+        const originalLabel = btn.getAttribute('aria-label');
+
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(() => {
+                showCopyFeedback(btn, 'Copied!');
+            }).catch(() => {
+                fallback();
+                showCopyFeedback(btn, 'Copied!');
+            });
+        } else {
+            fallback();
+            showCopyFeedback(btn, 'Copied!');
+        }
+    }
+
+    function showCopyFeedback(btn, message) {
+        const originalTitle = btn.getAttribute('title');
+        const originalLabel = btn.getAttribute('aria-label');
+        btn.setAttribute('title', message);
+        btn.setAttribute('aria-label', message);
+        setTimeout(() => {
+            btn.setAttribute('title', originalTitle);
+            btn.setAttribute('aria-label', originalLabel);
+        }, 2000);
     }
 
     // Markdown rendering function (uses marked.js + DOMPurify)
