@@ -712,6 +712,17 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
         // Ground with context if RAG is enabled and collection has data
         $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
 
+        // Progress: analyzing request
+        yield ['event' => 'status', 'data' => ['step' => 'analyzing', 'message' => 'در حال تحلیل درخواست...']];
+
+        // Progress: retrieving context if RAG is used
+        if ($this->grounding['chunks'] > 0) {
+            yield ['event' => 'status', 'data' => ['step' => 'context', 'chunks' => $this->grounding['chunks'], 'collection' => $this->grounding['collection'], 'message' => $this->grounding['chunks'] . ' قطعه یافت شد']];
+        }
+
+        // Progress: thinking/generating
+        yield ['event' => 'status', 'data' => ['step' => 'thinking', 'message' => 'در حال تفکر...']];
+
         try {
             $response = $this->llmProvider->complete($enhancedMessages, $model, $temperature, $maxTokens);
         } catch (\Throwable $e) {
@@ -724,7 +735,7 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
         $stored = $this->history->recentMessages((int) $conversation->id);
         $messages = $this->history->merge($messages, $stored);
 
-        yield ['event' => 'status', 'data' => ['step' => 'finalizing', 'message' => 'در حال نوشتن پاسخ...']];
+        yield ['event' => 'status', 'data' => ['step' => 'finalizing', 'message' => 'در حال نگارش پاسخ...']];
         yield ['event' => 'assistant_message', 'data' => [
             'content' => $answer,
             'sources' => $this->grounding,
