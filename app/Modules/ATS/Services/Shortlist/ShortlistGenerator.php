@@ -17,7 +17,7 @@ class ShortlistGenerator
     ) {
     }
 
-    public function generate(JobPost $jobPost, int $limit = 5): Shortlist
+    public function generate(JobPost $jobPost, int $limit = 5, ?array $candidateIds = null): Shortlist
     {
         $matrix = $jobPost->requirements_matrix ?? [];
 
@@ -26,14 +26,19 @@ class ShortlistGenerator
             $jobPost->update(['requirements_matrix' => $matrix]);
         }
 
-        $applications = Application::where('job_post_id', $jobPost->id)
-            ->whereIn('status', [Application::STATUS_APPLIED, Application::STATUS_REVIEWED])
-            ->with('candidate')
-            ->get();
+        // If candidateIds provided directly, use them; otherwise filter through Applications
+        if (!is_null($candidateIds)) {
+            $directCandidateIds = $candidateIds;
+            $applications = collect();
+        } else {
+            $applications = Application::where('job_post_id', $jobPost->id)
+                ->whereIn('status', [Application::STATUS_APPLIED, Application::STATUS_REVIEWED])
+                ->with('candidate')
+                ->get();
+            $directCandidateIds = $applications->pluck('candidate_id')->toArray();
+        }
 
-        $candidateIds = $applications->pluck('candidate_id')->toArray();
-
-        if (empty($candidateIds)) {
+        if (empty($directCandidateIds)) {
             return Shortlist::create([
                 'id' => Str::uuid()->toString(),
                 'job_post_id' => $jobPost->id,
@@ -48,12 +53,12 @@ class ShortlistGenerator
 
         $shortlistData = $this->engine->generateShortlist([
             'requirements_matrix' => $matrix,
-            'candidate_ids' => $candidateIds,
+            'candidate_ids' => $directCandidateIds,
             'limit' => $limit,
             'job_title' => $jobPost->title,
         ]);
 
-        return DB::transaction(function () use ($jobPost, $shortlistData, $limit, $applications, $candidateIds) {
+        return DB::transaction(function () use ($jobPost, $shortlistData, $limit, $directCandidateIds, $applications) {
             $shortlist = Shortlist::create([
                 'id' => Str::uuid()->toString(),
                 'job_post_id' => $jobPost->id,
@@ -71,7 +76,7 @@ class ShortlistGenerator
                 ShortlistItem::create([
                     'id' => Str::uuid()->toString(),
                     'shortlist_id' => $shortlist->id,
-                    'candidate_id' => $this->resolveCandidateId($candidateId, $candidateIds, $applications),
+                    'candidate_id' => $this->resolveCandidateId($candidateId, $directCandidateIds, $applications),
                     'rank' => $item['rank'] ?? ($idx + 1),
                     'overall_score' => $item['overall_score'] ?? $item['technical_score'] ?? 0.0,
                     'rationale' => $item['rationale'] ?? '',

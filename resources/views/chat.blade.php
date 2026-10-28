@@ -245,7 +245,7 @@
     const SYSTEM_PROMPT = 'You are a helpful assistant for the JobVision system. Only answer questions related to JobVision job post data and available datasets. If a question is outside the scope of available data, respond that the data is not available in the current version. Answer in the same language the user asked in.';
 
     const messagesEl = document.getElementById('messages');
-    const emptyEl = document.getElementById('empty');
+    let emptyEl = document.getElementById('empty');
     const form = document.getElementById('composer');
     const inputEl = document.getElementById('input');
     const sendEl = document.getElementById('send');

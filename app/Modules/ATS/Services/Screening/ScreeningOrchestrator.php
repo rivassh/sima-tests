@@ -56,7 +56,7 @@ class ScreeningOrchestrator
     }
 
     public function screenJobPost(JobPost $jobPost, array $candidateIds = []): array
-    {
+{
         $matrix = $jobPost->requirements_matrix;
         if (empty($matrix)) {
             if (!empty($jobPost->raw_requirements)) {
@@ -83,11 +83,46 @@ class ScreeningOrchestrator
             ];
         }
 
+        // Also include candidates passed directly if any
+        if (!empty($candidateIds)) {
+            foreach ($candidateIds as $candidateId) {
+                // Check if already processed via Application
+                $alreadyProcessed = array_keys($results) ?? [];
+                if (!in_array($candidateId, $alreadyProcessed)) {
+                    // Fetch the candidate directly from DB
+                    $candidate = \App\Models\Candidate::where('id', $candidateId)->first();
+                    if ($candidate) {
+                        $applicationLike = (object) [
+                            'id' => null,
+                            'candidate_id' => $candidate->id,
+                            'status' => 'applied',
+                        ];
+                        $result = $this->screenCandidateInternal($matrix, $candidate);
+                        $results[$candidate->id] = [
+                            'screening_score' => $result['technical_score'] ?? 0.0,
+                            'screening_result' => $result,
+                            'application_id' => null,
+                        ];
+                    }
+                }
+            }
+        }
+
         return [
             'job_post_id' => $jobPost->id,
             'requirements_matrix' => $matrix,
             'applications_screened' => count($results),
             'results' => $results,
         ];
+    }
+
+    private function screenCandidateInternal(array $matrix, \App\Models\Candidate $candidate): array
+    {
+        $profile = [
+            'skills' => $candidate->skills,
+            'experience_years' => $candidate->experience_years,
+        ];
+
+        return $this->engine->scoreCandidates($matrix, [$profile]);
     }
 }
