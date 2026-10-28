@@ -57,6 +57,15 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
 
             Route::post('assessments/{candidateId}', [AssessmentController::class, 'assess'])
                 ->where('candidateId', '[0-9a-f-]+');
+
+            // Scheduling endpoints
+            Route::post('assessments/shortlist/{shortlist}/schedule', [AssessmentController::class, 'schedule'])
+                ->where('shortlist', '[0-9a-f-]+')
+                ->name('assessments.shortlist.schedule');
+
+            Route::post('assessments/shortlist/{shortlist}/schedule/template', [AssessmentController::class, 'scheduleWithTemplate'])
+                ->where('shortlist', '[0-9a-f-]+')
+                ->name('assessments.schedule.with-template');
         });
 
         // Talent acquisition endpoints

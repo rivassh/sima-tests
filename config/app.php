@@ -172,6 +172,7 @@ return [
         App\Providers\JobVisionCrawlerServiceProvider::class,
         App\Providers\SearchServiceProvider::class,
         App\Providers\ATS\ATSServiceProvider::class,
+        App\Providers\Assessment\AssessmentServiceProvider::class,
     ],
 
 ];

@@ -4,13 +4,25 @@ namespace App\Modules\Assessment;
 
 use App\Models\Candidate;
 use App\Models\CandidateAssessment;
+use App\Modules\Assessment\Services\AssessmentSchedulingService;
+use App\Modules\Assessment\Services\AssessmentScoringService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Illuminate\Support\Carbon;
 
 class AssessmentController
 {
+    protected $schedulingService;
+    protected $scoringService;
+
+    public function __construct(
+        AssessmentSchedulingService $schedulingService,
+        AssessmentScoringService $scoringService
+    ) {
+        $this->schedulingService = $schedulingService;
+        $this->scoringService = $scoringService;
+    }
+
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -34,7 +46,7 @@ class AssessmentController
         $overallScore = ($validated['technical_score'] + $validated['cultural_score']) / 2;
 
         $assessment = CandidateAssessment::create([
-            'id' => Str::uuid(),
+            'id' => (string) Str::uuid(),
             'candidate_id' => $validated['candidate_id'],
             'job_title' => $validated['job_title'] ?? null,
             'technical_score' => $validated['technical_score'],
@@ -58,6 +70,7 @@ class AssessmentController
             'reasoning' => 'sometimes|array',
             'shortlisted' => 'sometimes|boolean',
             'job_title' => 'sometimes|string|max:255',
+            'status' => 'sometimes|in:scheduled,in_progress,completed,rejected',
         ]);
 
         $assessment = CandidateAssessment::find($assessmentId);
@@ -70,8 +83,7 @@ class AssessmentController
         }
 
         $assessment->fill($validated);
-        
-        // Recalculate overall score if either score was updated
+
         if (array_key_exists('technical_score', $validated) || array_key_exists('cultural_score', $validated)) {
             $technical = $validated['technical_score'] ?? $assessment->technical_score;
             $cultural = $validated['cultural_score'] ?? $assessment->cultural_score;
@@ -114,7 +126,7 @@ class AssessmentController
 
         return response()->json([
             'success' => true,
-            'assessments' => $assessments->map(fn($a) => $a->toArray())->toArray(),
+            'assessments' => $assessments->items(),
             'pagination' => [
                 'current_page' => $assessments->currentPage(),
                 'last_page' => $assessments->lastPage(),
@@ -143,7 +155,6 @@ class AssessmentController
             ], 404);
         }
 
-        // Convert from percentage to decimal for internal storage
         $technicalScore = $validated['technical_score'] / 100;
         $culturalScore = $validated['cultural_score'] / 100;
 
@@ -162,6 +173,65 @@ class AssessmentController
                 'created_at' => now()->toISOString(),
             ],
         ]);
+    }
+
+    public function schedule(Request $request, string $shortlistId): JsonResponse
+    {
+        $validated = $request->validate([
+            'template_type' => 'sometimes|in:technical,behavioral,cognitive',
+            'candidate_ids' => 'sometimes|array',
+            'options' => 'sometimes|array',
+        ]);
+
+        try {
+            $assessments = $this->schedulingService->scheduleForMultipleShortlisted(
+                $shortlistId,
+                $validated['candidate_ids'] ?? null,
+                $validated
+            );
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Assessments scheduled successfully',
+                'count' => $assessments->count(),
+                'assessments' => $assessments->map(fn($a) => $a->toArray())->toArray(),
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'error' => 'Scheduling failed',
+                'message' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    public function scheduleWithTemplate(Request $request, string $shortlistId): JsonResponse
+    {
+        $validated = $request->validate([
+            'template_type' => 'required|in:technical,behavioral,cognitive',
+            'candidate_ids' => 'sometimes|array',
+        ]);
+
+        try {
+            $assessments = $this->schedulingService->scheduleForMultipleShortlisted(
+                $shortlistId,
+                $validated['candidate_ids'] ?? null,
+                ['template_type' => $validated['template_type']]
+            );
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Assessments scheduled with ' . $validated['template_type'] . ' template',
+                'count' => $assessments->count(),
+                'assessments' => $assessments->map(fn($a) => $a->toArray())->toArray(),
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'error' => 'Scheduling failed',
+                'message' => $e->getMessage(),
+            ], 500);
+        }
     }
 
     public function scoringLogic(array $criteria, array $scores): array

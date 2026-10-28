@@ -9,8 +9,11 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('candidate_assessments', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('candidate_id')->constrained('candidates')->onDelete('cascade');
+            $table->uuid('id')->primary();
+            $table->uuid('shortlist_id')->nullable()->index();
+            $table->uuid('shortlist_item_id')->nullable()->index();
+            $table->uuid('assessment_template_id')->nullable()->index();
+            $table->enum('status', ['scheduled', 'in_progress', 'completed', 'rejected'])->default('scheduled');
             $table->float('technical_score')->nullable();
             $table->float('cultural_score')->nullable();
             $table->text('feedback')->nullable();
@@ -18,15 +21,14 @@ return new class extends Migration
             $table->timestamps();
             $table->softDeletes();
 
-            $table->index(['candidate_id']);
-            $table->index(['technical_score', 'cultural_score']);
+            $table->foreign('shortlist_id')->references('id')->on('ats_shortlists')->onDelete('set null');
+            $table->foreign('shortlist_item_id')->references('id')->on('ats_shortlist_items')->onDelete('set null');
+            $table->foreign('assessment_template_id')->references('id')->on('assessment_templates')->onDelete('set null');
         });
     }
 
     public function down(): void
     {
-        Schema::disableForeignKeyConstraints();
         Schema::dropIfExists('candidate_assessments');
-        Schema::enableForeignKeyConstraints();
     }
 };

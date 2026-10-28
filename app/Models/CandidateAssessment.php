@@ -19,6 +19,10 @@ class CandidateAssessment extends Model
         'overall_score',
         'reasoning',
         'shortlisted',
+        'shortlist_id',
+        'shortlist_item_id',
+        'assessment_template_id',
+        'status',
         'timestamp',
     ];
 
@@ -28,6 +32,10 @@ class CandidateAssessment extends Model
         'overall_score' => 'float',
         'reasoning' => 'array',
         'shortlisted' => 'boolean',
+        'shortlist_id' => 'uuid',
+        'shortlist_item_id' => 'uuid',
+        'assessment_template_id' => 'uuid',
+        'status' => 'string',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];
