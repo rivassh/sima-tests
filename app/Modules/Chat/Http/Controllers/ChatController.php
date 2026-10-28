@@ -252,6 +252,13 @@ class ChatController extends Controller
             }
         }
 
+        // Layer 7: FAQ fallback — return static answer if matched.
+            $faqFallback = app(FaqFallback::class);
+            $faqMatch = $faqFallback->match($request);
+            if ($faqMatch !== null) {
+                return $this->streamStaticResponse($faqMatch['answer']);
+            }
+
         return $this->chatService->complete(
             messages: $validated['messages'],
             model: $validated['model'] ?? 'youse',

@@ -28,6 +28,17 @@ class FaqFallback
         'how to reset password' => 'Contact your system administrator. Password reset is handled via the HR module.',
         'how to add a new department' => 'POST /api/v1/hr/departments with name, parent_id, manager_id, and description.',
         'what is the org chart' => 'GET /api/v1/hr/org-chart returns the hierarchical department tree with employee counts.',
+'candidate names' => 'اطلاعاتی درباره نام کارجوها در داده‌های موجود نیست.',
+        'name candidates' => 'اطلاعاتی درباره نام کارجوها در داده‌های موجود نیست.',
+        'give me candidate names' => 'اطلاعاتی درباره نام کارجوها در داده‌های موجود نیست.',
+        'اسم کارجوها' => 'اطلاعاتی درباره نام کارجوها در داده‌های موجود نیست.',
+        'اسم کارجو' => 'اطلاعاتی درباره نام کارجوها در داده‌های موجود نیست.',
+        'نام کارجوها' => 'اطلاعاتی درباره نام کارجوها در داده‌های موجود نیست.',
+        'نام کارجو' => 'اطلاعاتی درباره نام کارجوها در داده‌های موجود نیست.',
+        'کاندیدای' => 'اطلاعاتی درباره نام کارجوها در داده‌های موجود نیست.',
+        'کارجو' => 'اطلاعاتی درباره نام کارجوها در داده‌های موجود نیست.',
+        'names of candidates' => 'اطلاعاتی درباره نام کارجوها در داده‌های موجود نیست.',
+        'candidate name' => 'اطلاعاتی درباره نام کارجوها در داده‌های موجود نیست.',
     ];
 
     /**

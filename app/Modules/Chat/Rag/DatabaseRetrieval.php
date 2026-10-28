@@ -33,9 +33,9 @@ class DatabaseRetrieval implements RagRetrieverInterface
         ],
         'candidates' => [
             'table' => 'candidates',
-            'text' => ['full_name', 'skills', 'raw_profile'],
-            'display' => ['full_name', 'skills', 'experience_years', 'location', 'employment_type'],
-            'label' => 'full_name',
+            'text' => ['skills', 'raw_profile'],
+            'display' => ['skills', 'experience_years', 'location', 'employment_type'],
+            'label' => 'id',
             'doc_type' => 'candidate',
         ],
     ];
@@ -112,7 +112,8 @@ class DatabaseRetrieval implements RagRetrieverInterface
 
         $label = $row[$source['label']] ?? null;
         if (! empty($label)) {
-            $parts[] = ($source['doc_type'] === 'job_post' ? 'Job Title: ' : 'Name: ').$label;
+            $labelText = $source['doc_type'] === 'job_post' ? 'Job Title: ' : 'Candidate ID: ';
+            $parts[] = $labelText.$label;
         }
 
         if (! empty($row['description'])) {

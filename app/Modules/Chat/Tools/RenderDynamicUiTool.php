@@ -126,7 +126,7 @@ class RenderDynamicUiTool
             }
 
             $rows[$index] = array_merge($row, [
-                'name' => $candidate->full_name,
+                'name' => 'نام کارجو در داده‌ها موجود نیست',
                 'skills' => $candidate->skills,
             ]);
         }

@@ -88,7 +88,7 @@ class ScreenCandidateTool
             'source' => $source,
             'candidate' => [
                 'candidate_id' => $candidate->external_id ?? $candidate->id,
-                'personal_info' => ['full_name' => $candidate->full_name],
+                'personal_info' => ['candidate_id' => $candidate->external_id ?? $candidate->id],
                 'skills' => $candidate->skills ?? [],
                 'work_history' => $candidate->raw_profile['experience'] ?? [],
                 'education_history' => $candidate->raw_profile['education'] ?? [],
@@ -110,7 +110,7 @@ class ScreenCandidateTool
                 'technical_score' => $result['assessment_data']['technical_score'] ?? 0,
                 'cultural_score' => $result['assessment_data']['cultural_score'] ?? 0,
                 'overall_score' => $result['assessment_data']['overall_score'] ?? 0,
-                'shortlisted' => $result['assessment_data']['shortlisted'] ?? false,
+'shortlisted' => $result['assessment_data']['shortlisted'] ?? false,
                 'reasoning' => $result['assessment_data']['reasoning'] ?? [],
             ];
         } catch (\Throwable $e) {

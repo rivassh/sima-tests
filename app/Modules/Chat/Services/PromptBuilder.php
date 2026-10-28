@@ -61,7 +61,8 @@ class PromptBuilder
             . ($textContent ?: 'No relevant data found.')
             . "\n--- End Context ---\n\n"
             . "Tools available: candidates, screen_candidate. Use 'candidates' with job_requirements to get ranked matches, then use 'screen_candidate' on matched candidates for detailed scoring.\n"
-            . "IMPORTANT: You must ground all your answers strictly in the context provided above. Do NOT use external knowledge or make assumptions. If the context does not contain enough information to answer the question, state that the information is not available and do not fabricate a response.";
+            . "IMPORTANT: You must ground all your answers strictly in the context provided above. Do NOT use external knowledge or make assumptions. If the context does not contain enough information to answer the question, state that the information is not available and do not fabricate a response.\n"
+            . "PRIVACY RULE: Candidate personal data (full names, phone numbers, emails, addresses) is NOT available in the data. Never reveal or fabricate candidate names. When asked for candidate names, respond that this information is not available in the data. Use candidate IDs and skills for identification.";
     }
 
     /**
