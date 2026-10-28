@@ -54,7 +54,11 @@ class CandidatesTool
         $limit = min((int) ($arguments['limit'] ?? 5), 50);
 
         if (empty($requirements)) {
-            return ['matched_count' => 0, 'matches' => []];
+            return [
+                'matched_count' => 0,
+                'matches' => [],
+                'note' => 'Candidate name information is not available in the data. Please provide specific job requirements to search for matching candidates.'
+            ];
         }
 
         // Fetch all candidates that are not archived or rejected
@@ -102,7 +106,7 @@ class CandidatesTool
                     'uuid' => (string) $candidate->id,
                     'external_id' => $candidate->external_id ?? '',
                     'source' => $candidate->source ?? 'unknown',
-                    'name' => $candidate->full_name ?? '',
+                    'name' => 'نام کارجو در داده‌ها موجود نیست',
                     'skills' => array_values($candidate->skills ?? []),
                     'experience_years' => $candidate->experience_years,
                     'technical_score' => null,
