@@ -173,18 +173,6 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             ->middleware('throttle:chat_query');
     });
 
-    // Assessment endpoints (authenticated)
-    Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->group(function () {
-        Route::apiResource('assessments', AssessmentController::class)
-            ->only(['index', 'show', 'store', 'update'])
-            ->scoped([
-                'assessment' => 'candidate_id',
-            ]);
-
-        Route::post('assessments/{candidateId}', [AssessmentController::class, 'assess'])
-            ->where('candidateId', '[0-9a-f-]+');
-    });
-
     // Talent acquisition endpoints
     Route::middleware('\\App\\Http\\Middleware\\ApiAuthMiddleware')->group(function () {
         Route::post('talent/screen', [TalentAcquisitionController::class, 'screen']);
@@ -262,22 +250,6 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
         Route::delete('users/{user}', [UserController::class, 'destroy']);
         Route::get('users/{user}/audit-logs', [UserController::class, 'auditLogs']);
     });
-
-    // Chat endpoints (ported from cchat.adlr.ir)
-    // 1st evaluation: plain OpenAI chat-completions payload
-    Route::post('chat/completions', [ChatController::class, 'completions'])
-        ->name('chat.completions')
-        ->middleware('throttle:chat_completions');
-
-    // 2nd evaluation: legacy RAG payload with collection_id + top_k
-    Route::post('chat/query', [ChatController::class, 'query'])
-        ->name('chat.query')
-        ->middleware('throttle:chat_query');
-
-    // Knowledge collections available for RAG-grounded queries
-    Route::get('chat/collections', [ChatController::class, 'collections'])
-        ->name('chat.collections')
-        ->middleware('throttle:chat_query');
 });
 
 /*
