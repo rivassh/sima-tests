@@ -6,6 +6,7 @@ use App\Modules\HR\Http\Controllers\API\DepartmentController;
 use App\Modules\HR\Http\Controllers\API\DocumentController;
 use App\Modules\HR\Http\Controllers\API\OrgChartController;
 use App\Modules\HR\Http\Controllers\API\CandidateController;
+use App\Modules\HR\Http\Controllers\API\RequisitionController;
 
 /*
 |--------------------------------------------------------------------------
@@ -65,4 +66,31 @@ Route::middleware(['auth:sanctum', 'api'])->prefix('hr')->group(function () {
     // Statistics and reports
     Route::get('stats/overview', [UserController::class, 'statsOverview']);
     Route::get('stats/departments', [DepartmentController::class, 'statsByDepartment']);
+});
+
+// Requisition and workforce planning routes
+Route::middleware(['auth:sanctum', 'api', 'role:admin,hiring_manager,hr'])->prefix('hr')->group(function () {
+    // Requisition management
+    Route::get('requisitions', [RequisitionController::class, 'index']);
+    Route::get('requisitions/{requisition}', [RequisitionController::class, 'show']);
+    Route::post('requisitions', [RequisitionController::class, 'store']);
+    Route::put('requisitions/{requisition}', [RequisitionController::class, 'update']);
+    Route::delete('requisitions/{requisition}', [RequisitionController::class, 'destroy']);
+
+    // Requisition workflow
+    Route::post('requisitions/{requisition}/submit', [RequisitionController::class, 'submit']);
+    Route::post('requisitions/{requisition}/approve', [RequisitionController::class, 'approve']);
+    Route::post('requisitions/{requisition}/reject', [RequisitionController::class, 'reject']);
+    Route::post('requisitions/{requisition}/fulfill', [RequisitionController::class, 'fulfill']);
+
+    // Approval dashboard
+    Route::get('approvals/pending', [RequisitionController::class, 'pendingApprovals']);
+
+    // Headcount forecasting
+    Route::get('forecast/headcount/{department}', [RequisitionController::class, 'forecast']);
+    Route::get('forecast/company-wide', [RequisitionController::class, 'companyForecast']);
+
+    // Budget tracking
+    Route::get('budget/{department}', [RequisitionController::class, 'budgetSummary']);
+    Route::get('budget/{department}/history', [RequisitionController::class, 'budgetHistory']);
 });

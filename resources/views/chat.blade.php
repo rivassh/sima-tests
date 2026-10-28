@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>دستیار هوش مصنوعی SIMA</title>
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.7/dist/purify.min.js"></script>
     <style>
         :root {
             --bg: #f8fafc;
@@ -289,7 +289,22 @@
     // Markdown rendering function (uses marked.js + DOMPurify)
     function renderMarkdown(text) {
         if (!text) return '';
-        return DOMPurify.sanitize(marked.parse(text));
+        // Defensive: tolerate marked.js version drift (v4 vs v5+ API surface).
+        // Some builds expose `marked()` as a function and others expose `marked.parse()`.
+        const markedLib = window.marked || {};
+        const parseFn = typeof markedLib.parse === 'function'
+            ? markedLib.parse
+            : (typeof markedLib === 'function' ? markedLib : null);
+        if (typeof parseFn !== 'function') {
+            // Last-resort fallback: escape and render as plain text so the
+            // assistant message is still visible instead of blank/broken.
+            return String(text || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+        try {
+            return DOMPurify.sanitize(parseFn.call(markedLib, String(text)));
+        } catch (e) {
+            return String(text || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
     }
 
     function addTypingIndicator() {
