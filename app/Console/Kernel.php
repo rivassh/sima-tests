@@ -12,7 +12,15 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule): void
     {
-        // $schedule->command('inspire')->hourly();
+        // Poll JobVision for job posting updates every 5 minutes
+        $schedule->command('jobvision:collect')
+            ->everyFiveMinutes()
+            ->runInBackground();
+            
+        // Poll JobVision for candidate/applications updates every 10 minutes
+        $schedule->command('jobvision:collect --applications')
+            ->everyTenMinutes()
+            ->runInBackground();
     }
 
     /**
