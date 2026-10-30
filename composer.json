@@ -19,6 +19,7 @@
         "spatie/laravel-permission": "^7.0"
     },
     "require-dev": {
+        "behat/behat": "^3.11",
         "fakerphp/faker": "^1.23",
         "laravel/boost": "^2.2",
         "laravel/pail": "^1.2.5",

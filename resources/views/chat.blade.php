@@ -222,10 +222,92 @@
         .send:disabled { opacity: .5; cursor: not-allowed; }
 
         .hint { margin: .5rem 0 0; font-size: .75rem; color: var(--muted); }
+
+        .auth-shell {
+            max-width: 860px;
+            margin: 0 auto;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+        }
+
+        .auth-card {
+            margin: auto;
+            max-width: 420px;
+            width: 100%;
+            background: var(--widget-bg);
+            border: 1px solid var(--widget-border);
+            border-radius: 16px;
+            padding: 2rem;
+            box-shadow: var(--widget-shadow);
+            text-align: center;
+        }
+
+        .auth-header { margin-bottom: 1.5rem; }
+        .auth-header h1 { font-size: 1.15rem; margin: 0 0 .25rem; }
+        .auth-header p { color: var(--muted); font-size: .85rem; margin: 0; }
+
+        .auth-step { text-align: start; }
+        .auth-step label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: .35rem; }
+
+        .auth-step input {
+            width: 100%;
+            padding: .7rem .9rem;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            font: inherit;
+            background: var(--bg);
+            color: var(--text);
+        }
+
+        .auth-step input:focus { outline: 2px solid var(--brand-soft); border-color: var(--brand); }
+
+        .auth-hint { font-size: .75rem; color: var(--muted); margin: .5rem 0 0; }
+        .auth-error { font-size: .8rem; color: var(--error-text); margin: .5rem 0 0; }
+        .text-error { color: var(--error-text); }
+        .btn-block { width: 100%; justify-content: center; margin-top: 1rem; }
+        .btn-outline { background: transparent; }
+        .auth-footer { margin-top: 1.5rem; font-size: .75rem; color: var(--muted); }
+
+        .hidden { display: none !important; }
     </style>
 </head>
 <body>
 <div class="shell">
+    <div id="auth-screen" class="auth-shell hidden">
+        <div class="auth-card">
+            <div class="auth-header">
+                <div class="logo">S</div>
+                <h1>ورود به دستیار SIMA</h1>
+                <p>با شماره موبایل وارد شوید</p>
+            </div>
+
+            <div id="auth-step-phone" class="auth-step active">
+                <div class="form-group">
+                    <label>شماره موبایل</label>
+                    <input type="text" id="phone-input" placeholder="+989123456789" maxlength="15">
+                </div>
+                <button class="btn btn-primary btn-block" id="send-otp-btn">ارسال کد تایید</button>
+                <p class="auth-hint" id="otp-timer"></p>
+            </div>
+
+            <div id="auth-step-otp" class="auth-step hidden">
+                <div class="form-group">
+                    <label>کد تایید ۶ رقمی</label>
+                    <input type="text" id="otp-input" placeholder="۱۲۳۴۵۶" maxlength="6" inputmode="numeric">
+                </div>
+                <button class="btn btn-primary btn-block" id="verify-otp-btn">تایید و ورود</button>
+                <button class="btn btn-text btn-block" id="back-to-phone-btn">بازگشت به شماره موبایل</button>
+                <p class="auth-error text-error" id="auth-error"></p>
+            </div>
+
+            <div class="auth-footer">
+                <span id="auth-status"></span>
+            </div>
+        </div>
+    </div>
+
     <header>
         <div class="brand">
             <div class="logo">S</div>
@@ -237,6 +319,7 @@
         <div class="header-actions">
             <a class="btn" href="/">داشبورد</a>
             <button class="btn" id="clear" type="button">گفتگوی جدید</button>
+            <button class="btn btn-outline" id="logout-btn">خروج</button>
         </div>
     </header>
 
@@ -268,15 +351,186 @@
     const MODEL = 'youse';
     const SYSTEM_PROMPT = 'You are a helpful assistant for the JobVision system. Only answer questions related to JobVision job post data and available datasets. If a question is outside the scope of available data, respond that the data is not available in the current version. Answer in the same language the user asked in.';
 
+    const OTP_ENDPOINT = '/api/mobile-auth/send-otp';
+    const VERIFY_ENDPOINT = '/api/mobile-auth/verify-otp';
+    const TOKEN_KEY = 'sima_chat_token';
+
     const messagesEl = document.getElementById('messages');
     let emptyEl = document.getElementById('empty');
     const form = document.getElementById('composer');
     const inputEl = document.getElementById('input');
     const sendEl = document.getElementById('send');
+    const authScreen = document.getElementById('auth-screen');
+    const logoutBtn = document.getElementById('logout-btn');
 
     let history = [];
     let sending = false;
+    let authToken = localStorage.getItem(TOKEN_KEY);
 
+    // --- Auth helpers ---
+    function getAuthHeaders() {
+        const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+        if (authToken) {
+            headers['Authorization'] = 'Bearer ' + authToken;
+        }
+        return headers;
+    }
+
+    function setAuthStatus(text) {
+        document.getElementById('auth-status').textContent = text || '';
+    }
+
+    async function checkAuth() {
+        authToken = localStorage.getItem(TOKEN_KEY);
+        if (authToken) {
+            authScreen.classList.add('hidden');
+            setAuthStatus('');
+            sendEl.disabled = false;
+            inputEl.disabled = false;
+        } else {
+            authScreen.classList.remove('hidden');
+            sendEl.disabled = true;
+            inputEl.disabled = true;
+            inputEl.placeholder = 'ابتدا وارد حساب کاربری شوید...';
+            setAuthStatus('');
+        }
+    }
+
+    // --- OTP login flow ---
+    document.getElementById('send-otp-btn').addEventListener('click', async () => {
+        const phoneInput = document.getElementById('phone-input');
+        const phone = phoneInput.value.trim();
+        setAuthStatus('');
+
+        if (!phone) {
+            return;
+        }
+
+        if (!isPhoneValid(phone)) {
+            const err = document.getElementById('auth-error');
+            err.textContent = 'شماره موبایل نامعتبر است.';
+            err.style.display = 'block';
+            return;
+        }
+
+        const normalized = phone.replace(/^0/, '+98');
+
+        const btn = document.getElementById('send-otp-btn');
+        btn.disabled = true;
+        btn.textContent = 'ارسال...';
+
+        try {
+            const res = await fetch(OTP_ENDPOINT, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                body: JSON.stringify({ phone: normalized })
+            });
+            const data = await res.json();
+
+            if (!res.ok) {
+                throw new Error(data.message || 'خطا در ارسال کد');
+            }
+
+            // Show OTP input step
+            document.getElementById('auth-step-phone').classList.add('hidden');
+            document.getElementById('auth-step-otp').classList.remove('hidden');
+
+            // If debug code available (dev mode), auto-fill
+            if (data.debug_code) {
+                document.getElementById('otp-input').value = data.debug_code;
+            }
+
+            // Start countdown timer
+            startOtpTimer();
+        } catch (e) {
+            const err = document.getElementById('auth-error');
+            err.textContent = e.message;
+            err.style.display = 'block';
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'ارسال کد تایید';
+        }
+    });
+
+    document.getElementById('verify-otp-btn').addEventListener('click', async () => {
+        const phone = document.getElementById('phone-input').value.trim();
+        const code = document.getElementById('otp-input').value.trim();
+        setAuthStatus('');
+
+        if (!code) {
+            const err = document.getElementById('auth-error');
+            err.textContent = 'کد تایید وارد کنید.';
+            err.style.display = 'block';
+            return;
+        }
+
+        const btn = document.getElementById('verify-otp-btn');
+        btn.disabled = true;
+
+        try {
+            const res = await fetch(VERIFY_ENDPOINT, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                body: JSON.stringify({ phone, code })
+            });
+            const data = await res.json();
+
+            if (!res.ok) {
+                throw new Error(data.message || 'کد تایید اشتباه است.');
+            }
+
+            // Store token
+            authToken = data.token;
+            localStorage.setItem(TOKEN_KEY, authToken);
+
+            // Hide auth screen
+            authScreen.classList.add('hidden');
+            sendEl.disabled = false;
+            inputEl.disabled = false;
+            inputEl.placeholder = 'پیام خود را بنویسید...';
+            setAuthStatus('');
+
+            // Welcome message
+            addMessage('assistant', 'سلام! به دستیار هوش مصنوعی SIMA خوش آمدید. چطور می‌توانم کمکتان کنم؟');
+        } catch (e) {
+            const err = document.getElementById('auth-error');
+            err.textContent = e.message;
+            err.style.display = 'block';
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    document.getElementById('back-to-phone-btn').addEventListener('click', () => {
+        document.getElementById('auth-step-otp').classList.add('hidden');
+        document.getElementById('auth-step-phone').classList.remove('hidden');
+        document.getElementById('auth-error').style.display = 'none';
+    });
+
+    function startOtpTimer() {
+        let secondsLeft = 60;
+        const timerEl = document.getElementById('otp-timer');
+        timerEl.textContent = 'کد بین ۶۰ ثانیه دیگر منقضی می‌شود...';
+        timerEl.style.color = '#4f46e5';
+
+        const interval = setInterval(() => {
+            secondsLeft--;
+            timerEl.textContent = `${secondsLeft} ثانیه دیگر کد منقضی می‌شود`;
+            if (secondsLeft <= 0) {
+                clearInterval(interval);
+                timerEl.textContent = 'کد منقضی شد. لطفاً دوباره ارسال کنید.';
+                timerEl.style.color = '#b91c1c';
+            }
+        }, 1000);
+    }
+
+    logoutBtn.addEventListener('click', () => {
+        localStorage.removeItem(TOKEN_KEY);
+        authToken = null;
+        checkAuth();
+    });
+
+    // --- Messaging ---
     function scrollToEnd() {
         messagesEl.scrollTop = messagesEl.scrollHeight;
     }
@@ -413,7 +667,7 @@
         try {
             const response = await fetch(ENDPOINT, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                headers: getAuthHeaders(),
                 body: JSON.stringify({
                     model: MODEL,
                     messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...history],
@@ -427,6 +681,12 @@
             const payload = await response.json().catch(() => null);
 
             if (!response.ok) {
+                if (response.status === 401) {
+                    localStorage.removeItem(TOKEN_KEY);
+                    authToken = null;
+                    checkAuth();
+                    throw new Error('월습니다.');
+                }
                 const detail = payload?.messages
                     ? Object.values(payload.messages).flat().join(' ')
                     : (payload?.message || payload?.error || ('خطای ' + response.status));

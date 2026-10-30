@@ -5,6 +5,8 @@ namespace App\Modules\MobileAuth\Controllers;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Laravel\Sanctum\PersonalAccessToken;
 use Spatie\Permission\PermissionServiceProvider;
 
 /**
@@ -104,6 +106,9 @@ class MobileAuthController extends \App\Http\Controllers\Controller
 
         $user->update(['phone_verified_at' => now()]);
 
+        // Create Sanctum personal access token for API auth
+        $token = $user->createToken('chat-session')->plainTextToken;
+
         return response()->json([
             'status' => 'success',
             'message' => 'Authentication successful.',
@@ -113,6 +118,7 @@ class MobileAuthController extends \App\Http\Controllers\Controller
                 'phone_number' => $user->phone_number,
                 'role' => [],
             ],
+            'token' => $token,
         ]);
     }
 }

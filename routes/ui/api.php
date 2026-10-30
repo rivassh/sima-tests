@@ -148,29 +148,27 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::get('users/{user}/audit-logs', [UserController::class, 'auditLogs']);
         });
 
-        // Chat endpoints (ported from cchat.adlr.ir)
-        // 1st evaluation: plain OpenAI chat-completions payload
-        Route::post('chat/completions', [ChatController::class, 'completions'])
-            ->name('chat.completions');
+        // Chat endpoints (ported from cchat.adlr.ir) — now require authentication
+        Route::middleware(['auth:sanctum'])->group(function () {
+            // 1st evaluation: plain OpenAI chat-completions payload
+            Route::post('chat/completions', [ChatController::class, 'completions'])
+                ->name('chat.completions');
 
-        // 2nd evaluation: legacy RAG payload with collection_id + top_k
-        Route::post('chat/query', [ChatController::class, 'query'])
-            ->name('chat.query')
-            ->middleware('throttle:chat_query');
+            // 2nd evaluation: legacy RAG payload with collection_id + top_k
+            Route::post('chat/query', [ChatController::class, 'query'])
+                ->name('chat.query');
 
-        // Knowledge collections available for RAG-grounded queries
-        Route::get('chat/collections', [ChatController::class, 'collections'])
-            ->name('chat.collections')
-            ->middleware('throttle:chat_query');
+            // Knowledge collections available for RAG-grounded queries
+            Route::get('chat/collections', [ChatController::class, 'collections'])
+                ->name('chat.collections');
 
-        // Conversation history endpoints
-        Route::get('chat/conversations', [ChatController::class, 'conversations'])
-            ->name('chat.conversations')
-            ->middleware('throttle:chat_query');
-        Route::get('chat/conversations/{conversationId}', [ChatController::class, 'conversationMessages'])
-            ->where('conversationId', '[0-9]+')
-            ->name('chat.conversation.messages')
-            ->middleware('throttle:chat_query');
+            // Conversation history endpoints (require authenticated user for access control)
+            Route::get('chat/conversations', [ChatController::class, 'conversations'])
+                ->name('chat.conversations');
+            Route::get('chat/conversations/{conversationId}', [ChatController::class, 'conversationMessages'])
+                ->where('conversationId', '[0-9]+')
+                ->name('chat.conversation.messages');
+        });
     });
 
     // Talent acquisition endpoints

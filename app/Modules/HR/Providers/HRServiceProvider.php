@@ -6,8 +6,13 @@ use Illuminate\Support\ServiceProvider;
 use App\Modules\HR\Models\User as HRUser;
 use App\Modules\HR\Models\Department;
 use App\Modules\HR\Models\EmployeeDocument;
+use App\Modules\HR\Models\Requisition;
+use App\Modules\HR\Models\RequisitionApprovalStep;
+use App\Modules\HR\Models\HeadcountForecast;
+use App\Modules\HR\Services\RequisitionService;
+use App\Modules\HR\Services\HeadcountForecastService;
+use App\Modules\HR\Services\BudgetTrackingService;
 use Illuminate\Support\Facades\View;
-use Illuminate\Support\Facades\Schema;
 
 class HRServiceProvider extends ServiceProvider
 {
@@ -26,6 +31,30 @@ class HRServiceProvider extends ServiceProvider
         
         $this->app->singleton('hr.document', function ($app) {
             return new EmployeeDocument();
+        });
+
+        $this->app->singleton('hr.requisition', function ($app) {
+            return new Requisition();
+        });
+
+        $this->app->singleton('hr.requisition_approval', function ($app) {
+            return new RequisitionApprovalStep();
+        });
+
+        $this->app->singleton('hr.headcount_forecast', function ($app) {
+            return new HeadcountForecast();
+        });
+
+        $this->app->singleton(RequisitionService::class, function ($app) {
+            return new RequisitionService();
+        });
+
+        $this->app->singleton(HeadcountForecastService::class, function ($app) {
+            return new HeadcountForecastService();
+        });
+
+        $this->app->singleton(BudgetTrackingService::class, function ($app) {
+            return new BudgetTrackingService();
         });
     }
 
@@ -47,6 +76,7 @@ class HRServiceProvider extends ServiceProvider
         
         // Load migrations
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
+        $this->loadMigrationsFrom(database_path('migrations'));
         
         // Share HR data with views
         View::composer(['hr::*'], function ($view) {
@@ -68,6 +98,18 @@ class HRServiceProvider extends ServiceProvider
         
         $this->app->bind('App\Modules\HR\Models\EmployeeDocument', function ($app) {
             return new EmployeeDocument();
+        });
+
+        $this->app->bind('App\Modules\HR\Models\Requisition', function ($app) {
+            return new Requisition();
+        });
+
+        $this->app->bind('App\Modules\HR\Models\RequisitionApprovalStep', function ($app) {
+            return new RequisitionApprovalStep();
+        });
+
+        $this->app->bind('App\Modules\HR\Models\HeadcountForecast', function ($app) {
+            return new HeadcountForecast();
         });
     }
 }

@@ -1,0 +1,6 @@
+default:
+  suites:
+    default:
+      paths: ["%paths.base%/tests/Behavior-Driven-Development"]
+      contexts:
+        - Tests\Feature\BDD\FeatureContext

@@ -447,7 +447,7 @@ class ChatController extends Controller
      */
     protected function resolveUserId(Request $request): ?string
     {
-        $user = $request->user();
+        $user = $request->user('sanctum');
 
         return $user?->getAuthIdentifier() !== null ? (string) $user->getAuthIdentifier() : null;
     }
