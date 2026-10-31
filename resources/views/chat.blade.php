@@ -435,11 +435,6 @@
             document.getElementById('auth-step-phone').classList.add('hidden');
             document.getElementById('auth-step-otp').classList.remove('hidden');
 
-            // If debug code available (dev mode), auto-fill
-            if (data.debug_code) {
-                document.getElementById('otp-input').value = data.debug_code;
-            }
-
             // Start countdown timer
             startOtpTimer();
         } catch (e) {

@@ -38,7 +38,7 @@ class MobileAuthController extends \App\Http\Controllers\Controller
         // Store in Redis with TTL (3 minutes)
         cache()->put("mobile_otp:{$phoneNumber}", [
             'code' => $otp,
-            'expires_at' => now()->addMinutes(5)->toIso8601String(),
+            'expires_at' => now()->addMinutes(5)->timestamp,
         ], 300);
 
         // In production: integrate SMS provider here (Twilio, etc.)
@@ -47,7 +47,6 @@ class MobileAuthController extends \App\Http\Controllers\Controller
         return response()->json([
             'status' => 'success',
             'message' => 'OTP sent successfully.',
-            'debug_code' => config('auth.mobile_otp.dev_mode') ? $otp : null,
         ]);
     }
 
@@ -88,19 +87,20 @@ class MobileAuthController extends \App\Http\Controllers\Controller
         // Consume the OTP so it can't be reused
         cache()->forget("mobile_otp:{$phoneNumber}");
 
-        // Find or create user by phone number
+// Find or create user by phone number
         $user = User::where('phone_number', $phoneNumber)->first();
 
         if (! $user) {
             $user = new User();
             $user->phone_number = $phoneNumber;
-            $user->email = null; // Email not required for mobile auth
+            $user->name = 'کاربر موبایل';
+            $user->email = $phoneNumber . '@mobile.local';
+            $user->password = 'placeholder';
             $user->save();
         }
 
-        if (! $user->email_verified_at && empty($user->email)) {
+        if (! $user->email_verified_at) {
             $user->email_verified_at = now();
-            $user->email = $phoneNumber . '@mobile.local';
             $user->save();
         }
 

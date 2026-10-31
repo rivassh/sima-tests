@@ -2,34 +2,36 @@
 
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('dashboard');
-});
-
-Route::get('/chat', function () {
-    return view('chat');
-})->name('chat');
-
-/*
- |--------------------------------------------------------------------------
- | HR Dashboard Routes
- |--------------------------------------------------------------------------
- */
-
-Route::prefix('hr')->group(function () {
-    Route::get('dashboard', function () {
+Route::middleware('ensureOtp')->group(function () {
+    Route::get('/', function () {
         return view('dashboard');
-    })->name('hr.dashboard');
+    });
 
-    Route::get('departments', function () {
-        return view('dashboard');
-    })->name('hr.departments');
+    Route::get('/chat', function () {
+        return view('chat');
+    })->name('chat');
 
-    Route::get('users', function () {
-        return view('dashboard');
-    })->name('hr.users');
+    /*
+     |--------------------------------------------------------------------------
+     | HR Dashboard Routes
+     |--------------------------------------------------------------------------
+     */
 
-    Route::get('candidates', function () {
-        return view('hr.candidates');
-    })->name('hr.candidates');
+    Route::prefix('hr')->group(function () {
+        Route::get('dashboard', function () {
+            return view('dashboard');
+        })->name('hr.dashboard');
+
+        Route::get('departments', function () {
+            return view('dashboard');
+        })->name('hr.departments');
+
+        Route::get('users', function () {
+            return view('dashboard');
+        })->name('hr.users');
+
+        Route::get('candidates', function () {
+            return view('hr.candidates');
+        })->name('hr.candidates');
+    });
 });

@@ -24,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'apiVersion' => \App\Http\Middleware\ApiVersionMiddleware::class,
             'api.version' => \App\Http\Middleware\ApiVersion::class,
             'securityHeaders' => \App\Http\Middleware\SecurityHeadersMiddleware::class,
+            'ensureOtp' => \App\Http\Middleware\EnsureOtpAuthenticated::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
