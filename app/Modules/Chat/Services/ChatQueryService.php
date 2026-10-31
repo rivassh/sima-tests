@@ -64,6 +64,40 @@ class ChatQueryService
     }
 
     /**
+     * Strip monologue/reasoning content from assistant responses.
+     *
+     * Removes internal monologue, thinking tags, reasoning keywords, and other
+     * content that should not appear in final user-facing responses.
+     *
+     * @param string $content
+     * @return string
+     */
+    protected function stripMonologue(string $content): string
+    {
+        // Strip thinking tags
+        $content = preg_replace('/<think[^>]*>.*?<\/think>/s', '', $content);
+
+        // Strip any keywords that indicate internal monologue
+        $keywords = [
+            'reasoning',
+            'thinking',
+            'monologue',
+            'step by step',
+            'let me think',
+            'as I understand',
+            'based on my analysis',
+            'from my perspective',
+        ];
+
+        foreach ($keywords as $keyword) {
+            $pattern = '/\b' . preg_quote($keyword, '/') . '\b.*?(?=\\n\\n|$)/i';
+            $content = preg_replace($pattern, '', $content);
+        }
+
+        return trim($content);
+    }
+
+    /**
      * Handle a chat completion request with native tool-calling support.
      *
      * When $tools is provided, the LLM may return `tool_calls` in the
@@ -191,7 +225,7 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
             }
         }
 
-        $answer = $response['choices'][0]['message']['content'] ?? $response['content'] ?? '';
+        $answer = $this->stripMonologue($response['choices'][0]['message']['content'] ?? $response['content'] ?? '');
         $this->history->persist($messages, $stored, $conversation, (string) $answer, [
             'intent' => $intent['intent'] ?? null,
             'channel' => 'completions',
@@ -254,7 +288,7 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
             ], 500);
         }
 
-        $answer = $response['choices'][0]['message']['content'] ?? $response['content'] ?? '';
+        $answer = $this->stripMonologue($response['choices'][0]['message']['content'] ?? $response['content'] ?? '');
         $this->history->persist($messages, $stored, $conversation, (string) $answer, [
             'intent' => $intent['intent'] ?? null,
             'channel' => 'completions',
@@ -458,9 +492,11 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
 
     protected function formatResponse(array $response, string $model, ?int $conversationId = null, array $executedToolCalls = []): JsonResponse
     {
+        $content = $response['choices'][0]['message']['content'] ?? $response['content'] ?? '';
+        $cleanContent = $this->stripMonologue($content);
         $message = [
             'role' => 'assistant',
-            'content' => $response['choices'][0]['message']['content'] ?? $response['content'] ?? '',
+            'content' => $cleanContent,
         ];
 
         // Surface the tool calls so the client can render what was produced.
@@ -661,7 +697,7 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
 
         yield ['event' => 'status', 'data' => ['step' => 'finalizing', 'message' => 'در حال نوشتن پاسخ...']];
 
-        $answer = $response['choices'][0]['message']['content'] ?? $response['content'] ?? '';
+        $answer = $this->stripMonologue($response['choices'][0]['message']['content'] ?? $response['content'] ?? '');
         $this->history->persist($messages, $stored, $conversation, (string) $answer, [
             'intent' => $intent['intent'] ?? null,
             'channel' => 'completions',
@@ -731,7 +767,7 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
             return;
         }
 
-        $answer = $response['choices'][0]['message']['content'] ?? $response['content'] ?? '';
+        $answer = $this->stripMonologue($response['choices'][0]['message']['content'] ?? $response['content'] ?? '');
         $stored = $this->history->recentMessages((int) $conversation->id);
         $messages = $this->history->merge($messages, $stored);
 
