@@ -1,0 +1,25 @@
+services:
+    metabase:
+        image: metabase/metabase:latest
+        container_name: sima-metabase
+        restart: unless-stopped
+        environment:
+            # Metabase's own application DB stays INTERNAL (SQLite file, named volume).
+            # The ســـیــمـا postgres is added later as a *data source* from the Metabase UI.
+            # MB_DB_* must NOT point at the live `sima` DB: Metabase's liquibase
+            # migrations collide with ســـیــمـا's own `permissions` table.
+            - MB_DB_FILE=/home/metabase/data/metabase.db
+            - JAVA_TIMEZONE=Asia/Tehran
+        ports:
+            - '3000:3000'
+        volumes:
+            - metabase-data:/home/metabase/data
+        networks:
+            - sail
+
+volumes:
+    metabase-data:
+
+networks:
+    sail:
+        external: true

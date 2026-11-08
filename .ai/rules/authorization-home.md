@@ -1,0 +1,1 @@
+Authorization: define Gates via closures in `AuthServiceProvider`. Do not create Policy classes.

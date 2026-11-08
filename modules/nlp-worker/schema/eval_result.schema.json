@@ -1,0 +1,79 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://sima.adlr.ir/schemas/eval_result.schema.json",
+  "title": "SIMA Evaluation Result Artifact",
+  "description": "Contract for the artifact produced by `python run_eval.py` and consumed by `php artisan sima:import-eval-result`.",
+  "type": "object",
+  "required": ["schema_version", "artifact_type", "job_id", "generated_at", "processor", "candidates", "ranking"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "artifact_type": {
+      "type": "string",
+      "const": "sima.eval.result"
+    },
+    "job_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "processor": {
+      "type": "object",
+      "required": ["name", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "version": { "type": "string" },
+        "tokenizer": { "type": "string" },
+        "skill_taxonomy_version": { "type": "string" }
+      }
+    },
+    "candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["external_id", "skills", "score", "matched_skills", "missing_skills"],
+        "additionalProperties": false,
+        "properties": {
+          "external_id": { "type": "string" },
+          "full_name": { "type": ["string", "null"] },
+          "skills": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "matched_skills": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "missing_skills": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "score": { "type": "number", "minimum": 0, "maximum": 100 },
+          "experience_years": { "type": ["number", "null"] },
+          "tokens": { "type": "integer", "minimum": 0 },
+          "normalized_summary": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "ranking": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["external_id", "rank", "score"],
+        "additionalProperties": false,
+        "properties": {
+          "external_id": { "type": "string" },
+          "rank": { "type": "integer", "minimum": 1 },
+          "score": { "type": "number", "minimum": 0, "maximum": 100 }
+        }
+      }
+    }
+  }
+}

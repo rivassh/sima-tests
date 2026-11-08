@@ -1,0 +1,1 @@
+Query layer: query Eloquent directly in controllers; no repository or dedicated query-object layer.

@@ -1,0 +1,13 @@
+services:
+    sima-app:
+        ports: !reset []
+
+    sima-nginx:
+        ports: !reset []
+
+    sima-phpmyadmin:
+        ports: !reset []
+
+networks:
+    sima-net:
+        name: "${SIMA_DOCKER_NETWORK:-sail}"

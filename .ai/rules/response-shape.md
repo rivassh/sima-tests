@@ -1,0 +1,1 @@
+Responses: use `response()->json([...])` arrays; do not create API Resource classes.

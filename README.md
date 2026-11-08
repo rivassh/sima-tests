@@ -1,0 +1,129 @@
+# ســـیــمـا
+
+ســـیــمـا is an AI-powered talent operations platform for recruiting, screening, and HR workflow automation. It combines Laravel-based application services, candidate intelligence, retrieval-augmented chat, and domain-specific evaluation flows in a single product surface.
+
+## Overview
+
+The project is designed for teams that need to:
+
+- collect and normalize candidate data from multiple sources
+- screen applicants against job requirements and organizational criteria
+- surface AI-assisted analysis through a conversational interface
+- manage HR and talent workflows with structured APIs and dashboards
+- maintain observability and traceability during local development and debugging
+
+This repository is a Laravel 13 application with supporting services for PostgreSQL, Redis, Elasticsearch, and AI model integrations. The codebase is organized around HR and talent modules, chat tooling, search services, and operational adapters.
+
+## Main capabilities
+
+- Talent acquisition and candidate evaluation workflows
+- AI-assisted chat, job-aware retrieval, and response generation
+- Screening pipelines for education, experience, and job-fit criteria
+- HR and assessment management modules
+- Role-based access control and application authorization
+- Search indexing and retrieval over structured datasets
+- Docker-based local runtime for application, database, queue, and supporting services
+
+Feature maturity varies by module. The supplementary documents below include an implementation inventory and point-in-time audit findings; verify them against the current code before relying on their status claims.
+
+## Stack
+
+- Laravel 13 / PHP 8.3
+- PostgreSQL 16 + pgvector
+- Redis
+- Elasticsearch
+- Docker Compose
+- Vite + Vue frontend tooling
+- `mimo-adapter` for model-provider access
+
+## Local development
+
+### Prerequisites
+
+- Docker Engine and Docker Compose plugin
+- Git
+- A local `.env` file generated from `.env.example`
+- Access to any required provider credentials or service submodules
+
+### Quick start
+
+From the ســـیــمـا project root:
+
+```bash
+cp .env.example .env
+```
+
+Fill in the local secrets and environment values in `.env`. Keep `APP_KEY` empty during the initial bootstrap so Laravel can generate it automatically.
+
+Start the stack:
+
+```bash
+docker network create sima-net
+docker compose --profile dev up -d --build
+docker compose exec sima-app php artisan key:generate
+docker compose exec sima-app php artisan migrate
+```
+
+If the Docker network already exists, Docker will report it as already present; you can continue with the Compose command. The development stack includes the Laravel app, nginx, PostgreSQL, Redis, the queue worker, and the AI adapter service.
+
+Open the app at [http://localhost:8015](http://localhost:8015). If `NGINX_PORT` is set, nginx listens on that port instead.
+
+Useful routes:
+
+- `/chat` — conversational assistant UI
+- `/dashboard` — operations dashboard
+- `/up` — Laravel health check
+- `/api/v1/health` — API health endpoint
+- `/api/v1/chat/completions` and `/api/v1/chat/query` — chat APIs
+- `/api/v1/talent/screen`, `/api/v1/talent/shortlist-top`, and `/api/v1/talent/screening/{jobId}` — talent screening APIs
+
+## Laravel Telescope
+
+For local debugging and request tracing, the project includes Laravel Telescope. It can record requests, database queries, jobs, cache activity, and exceptions. Telescope is intended for local development; keep it disabled and access-restricted outside that environment.
+
+The package, configuration, provider, and migration are included in the project. Set the following values in `.env` if you want to control the local dashboard:
+
+```env
+TELESCOPE_ENABLED=true
+TELESCOPE_PATH=telescope
+```
+
+Start the development stack, install Composer dependencies, and apply migrations from the app container:
+
+```bash
+docker compose --profile dev up -d --build
+docker compose exec sima-app composer install
+docker compose exec sima-app php artisan migrate
+```
+
+When the app is running locally, open:
+
+```text
+http://localhost:8015/telescope
+```
+
+## Testing
+
+Run the Laravel test suite from the app container:
+
+```bash
+docker compose exec sima-app php artisan test
+```
+
+The PHPUnit configuration uses an in-memory SQLite database for automated tests so the app can validate behavior without depending on the development PostgreSQL instance. For browser-focused QA steps, use [QUICK_START_QA_TESTS.md](QUICK_START_QA_TESTS.md).
+
+## Project documentation
+
+- [Implementation summary](docs/IMPLEMENTATION_SUMMARY.md) — implementation inventory; not a current verification report
+- [JobVision and LinkedIn capability audit](docs/jobvision_linkedin_bdd_audit.md) — point-in-time findings; revalidate before relying on status claims
+- [JobVision-to-chat data flow](docs/jobvision-chat-data-flow.md) — ingestion, chat retrieval, database inventory, and read-only sync checks
+- [Recruiting process](docs/organization/recruiting-process.md) — Persian-language workflow guidance
+- [Leave and attendance](docs/hr/leave-and-attendance.md) — Persian-language HR policy; confirm current policy with HR
+- [Code review standards](docs/engineering/code-review-standards.md) — Persian-language engineering guidance; verify commands against the current environment before running them
+- [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) — deployment notes and operational guidance
+- [QUICK_START_QA_TESTS.md](QUICK_START_QA_TESTS.md) — browser-based QA checklist and smoke flows
+- [CHANGELOG.md](CHANGELOG.md) — notable project changes
+
+## Contributing
+
+Before modifying a module, review the related implementation and tests. Keep local credentials, service keys, and environment values out of git history, and document user-visible or operational changes clearly.

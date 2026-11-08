@@ -1,0 +1,69 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://sima.adlr.ir/schemas/eval_input.schema.json",
+  "title": "SIMA Evaluation Input Artifact",
+  "description": "Contract for the artifact produced by `php artisan sima:export-pending-eval` and consumed by `python run_eval.py`.",
+  "type": "object",
+  "required": ["schema_version", "artifact_type", "job_id", "generated_at", "job", "candidates"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "artifact_type": {
+      "type": "string",
+      "const": "sima.eval.input"
+    },
+    "job_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "job": {
+      "type": "object",
+      "required": ["external_id", "title", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "external_id": { "type": ["string", "null"] },
+        "title": { "type": "string" },
+        "company": { "type": ["string", "null"] },
+        "location": { "type": ["string", "null"] },
+        "source": { "type": "string" },
+        "description": { "type": ["string", "null"] },
+        "required_skills": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "min_experience_years": { "type": ["number", "null"] },
+        "employment_type": { "type": ["string", "null"] }
+      }
+    },
+    "candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["external_id", "full_name", "source", "raw_text"],
+        "additionalProperties": false,
+        "properties": {
+          "external_id": { "type": "string" },
+          "full_name": { "type": "string" },
+          "source": { "type": "string" },
+          "email": { "type": ["string", "null"] },
+          "phone": { "type": ["string", "null"] },
+          "location": { "type": ["string", "null"] },
+          "declared_skills": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "experience_years": { "type": ["number", "null"] },
+          "education_level": { "type": ["string", "null"] },
+          "raw_text": { "type": "string" }
+        }
+      }
+    }
+  }
+}

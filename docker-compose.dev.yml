@@ -1,0 +1,167 @@
+version: '3.8'
+
+services:
+    # ----------------------------------------------------------------------
+    # Development stack: sima-app + sima-nginx + sima-test
+    # Optional profiles:
+    #   --profile db      : adds sima-db (PostgreSQL with pgvector)
+    #   --profile cache   : adds sima-redis
+    #   --profile tools   : adds sima-phpmyadmin
+    # Usage:
+    #   docker compose -f docker-compose.dev.yml up -d            # app + nginx + test only
+    #   docker compose -f docker-compose.dev.yml --profile db up -d  # + database
+    #   docker compose -f docker-compose.dev.yml --profile db,cache,tools up -d  # full stack
+    # ----------------------------------------------------------------------
+
+    sima-app:
+        build:
+            context: ./
+            dockerfile: Dockerfile
+        container_name: sima-app-dev
+        mem_limit: 640m
+        volumes:
+            - './:/var/www/websites/sima:cached'
+            - './.env:/var/www/websites/sima/.env:ro'
+        restart: unless-stopped
+        networks:
+            - sima-dev
+        environment:
+            - APP_NAME=ســـیــمـا
+            - APP_ENV=local
+            - APP_DEBUG=true
+            - APP_URL=http://localhost:8015
+            - DB_CONNECTION=pgsql
+            - DB_HOST=sima-db
+            - DB_PORT=5432
+            - DB_DATABASE=sima
+            - DB_USERNAME=sima
+            - DB_PASSWORD=secret
+            - CACHE_STORE=database
+            - QUEUE_CONNECTION=database
+            - SESSION_DRIVER=file
+        ports:
+            - "8089:9000"
+        depends_on:
+            - sima-db
+        profiles: ["app"]
+
+    sima-nginx:
+        image: nginx:alpine
+        container_name: sima-nginx-dev
+        restart: unless-stopped
+        volumes:
+            - './:/var/www/websites/sima:cached'
+            - './nginx/default.conf:/etc/nginx/conf.d/default.conf:ro'
+        ports:
+            - "8015:80"
+        depends_on:
+            - sima-app
+        networks:
+            - sima-dev
+        profiles: ["app"]
+
+    sima-test:
+        build:
+            context: ./
+            dockerfile: Dockerfile
+        container_name: sima-test-dev
+        mem_limit: 512m
+        volumes:
+            - './:/var/www/websites/sima:cached'
+            - './.env.testing:/var/www/websites/sima/.env:ro'
+        networks:
+            - sima-dev
+        environment:
+            - APP_NAME=ســـیــمـا
+            - APP_ENV=testing
+            - APP_DEBUG=true
+            - DB_CONNECTION=pgsql
+            - DB_HOST=sima-db
+            - DB_PORT=5432
+            - DB_DATABASE=sima_testing
+            - DB_USERNAME=sima
+            - DB_PASSWORD=secret
+            - CACHE_DRIVER=array
+            - SESSION_DRIVER=array
+            - QUEUE_CONNECTION=sync
+        command: ["tail", "-f", "/dev/null"]
+        depends_on:
+            - sima-db
+        profiles: ["app", "test"]
+
+    # ----------------------------------------------------------------------
+    # Optional: PostgreSQL with pgvector for AI/embeddings
+    # Enable with: docker compose -f docker-compose.dev.yml --profile db up -d
+    # ----------------------------------------------------------------------
+    sima-db:
+        image: pgvector/pgvector:pg16
+        container_name: sima-db-dev
+        restart: unless-stopped
+        profiles: ["db"]
+        mem_limit: 512m
+        volumes:
+            - 'sima-db-dev-data:/var/lib/postgresql/data'
+            - ./postgres-initdb:/docker-entrypoint-initdb.d
+        environment:
+            - POSTGRES_DB=sima
+            - POSTGRES_USER=sima
+            - POSTGRES_PASSWORD=secret
+            - POSTGRES_DB_TESTING=sima_testing
+            - PG_WORKMEM=32MB
+        networks:
+            - sima-dev
+        ports:
+            - "5433:5432"
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U sima -d sima"]
+            interval: 5s
+            timeout: 5s
+            retries: 5
+
+    # ----------------------------------------------------------------------
+    # Optional: Redis for caching/sessions/queues
+    # Enable with: docker compose -f docker-compose.dev.yml --profile cache up -d
+    # ----------------------------------------------------------------------
+    sima-redis:
+        image: redis:7-alpine
+        container_name: sima-redis-dev
+        restart: unless-stopped
+        profiles: ["cache"]
+        mem_limit: 128m
+        networks:
+            - sima-dev
+        ports:
+            - "6379:6379"
+        healthcheck:
+            test: ["CMD", "redis-cli", "ping"]
+            interval: 5s
+            timeout: 3s
+            retries: 5
+
+    # ----------------------------------------------------------------------
+    # Optional: phpMyAdmin for database management
+    # Enable with: docker compose -f docker-compose.dev.yml --profile tools up -d
+    # ----------------------------------------------------------------------
+    sima-phpmyadmin:
+        image: phpmyadmin/phpmyadmin
+        container_name: sima-phpmyadmin-dev
+        restart: unless-stopped
+        profiles: ["tools"]
+        ports:
+            - '8087:80'
+        environment:
+            - PMA_HOST=sima-db
+            - PMA_PORT=5432
+            - POSTGRES_USER=sima
+            - POSTGRES_PASSWORD=secret
+        networks:
+            - sima-dev
+        depends_on:
+            - sima-db
+
+networks:
+    sima-dev:
+        driver: bridge
+
+volumes:
+    sima-db-dev-data:

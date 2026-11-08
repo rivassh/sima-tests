@@ -1,0 +1,1 @@
+Tests: `RefreshDatabase` in the base `TestCase` for per-test migrations on an in-memory SQLite.

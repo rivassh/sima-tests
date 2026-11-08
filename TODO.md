@@ -1,0 +1,150 @@
+# 1st rule
+
+* follow and respect @airules
+
+---
+
+## TODO List — ســـیــمـا Project
+
+### 🔴 Priority 1: Critical (Fix Immediately)
+
+1. **Add missing route files** ✅ Done
+   - Created `app/Http/routes/ai.php` with health check and chat endpoints
+   - Created `app/Http/routes/hr.php` with HR management endpoints
+   - Both auto-loaded via `bootstrap/app.php` `withRouting()` configuration
+
+2. **Fix duplicated methods in `User.php`**
+   - Remove custom `hasRole()` and `hasPermission()` methods (Spatie trait provides them)
+
+3. **Fix artisan entry point**
+   - Remove non-existent bootstrap includes (`session.php`, `controller.php`, `event.php`, etc.)
+   - Keep only Laravel standard bootstraps
+
+4. **Fix SSE Handler reference**
+   - Update `SseStreamingController.php` to use correct path: `App\Services\AI\Streaming\SSEHandler`
+
+---
+
+### 🟠 Priority 2: High (Security & Stability)
+
+5. **Implement Rate Limiting** ✅ Done
+    - Created `app/Http/Middleware/RateLimitMiddleware.php` with per-minute + per-hour limits
+    - Registered as `rateLimit` alias in `bootstrap/app.php`
+    - Applied to HR (`/api/v1/hr/*`), RBAC (`/api/v1/rbac/*`), and Search (`/api/v1/search/*`) route groups
+
+6. **Add Form Request Validation** ✅ Done
+    - Created `app/Http/Requests/IndexCandidatesRequest.php` with search/status/source/per_page/page rules
+    - Replaced manual `$request->input()` calls in `CandidateController::index()` with `$request->validated()`
+
+7. **Fix SearchServiceProvider Registration** ✅ Done
+    - Already registered in `bootstrap/providers.php`
+    - Elasticsearch adapter properly configured
+
+8. **Create RBAC Seeder** ✅ Done
+    - `database/seeders/RBACSeeder.php` already existed with roles: admin, recruiter, hiring_manager, auditor
+    - `database/seeders/DatabaseSeeder.php` updated to call RBACSeeder and seed default admin user
+
+9. **Implement SSE Streaming Guard Rails** ✅ Done (Phase 3)
+    - All 8 layers implemented in Phase 3
+
+10. **Add Circuit Breaker Layer** ✅ Done (L4 - Phase 3)
+11. **Add Language Detection Layer** ✅ Done (L5 - Phase 3)
+12. **Add Security Categorization Layer** ✅ Done (L6 - Phase 3)
+13. **Add Human/Static Answer Fallback Layer** ✅ Done (L7 - Phase 3)
+14. **Add Queue/Async Layer for Long Tools** ✅ Done (L8 - Phase 3)
+
+15. **Add Cost/Budget Guard Layer** - Pending
+    - Track tokens per user per day
+    - Hard daily limit; reject stream if budget exceeded
+
+16. **Add Structured Output Validation Layer** - Pending
+    - Validate LLM/tool output against JSON schema before yielding
+    - Yield `error` event on schema mismatch
+
+---
+
+### 🟡 Priority 3: Medium (Functionality)
+
+9. **Implement Crawler Controllers**
+   - Implement `JobVisionCrawler`, `JobinjaCrawler`, `LinkedinCrawler`
+   - Connect to actual crawler APIs/services
+   - Add error handling and retry logic
+
+10. **Add API Response Standardization**
+    - Create `ApiResponse` class with `success()`, `error()`, `paginate()` methods
+    - Update all controllers to use standardized responses
+
+11. **Add API Versioning**
+    - Prefix all routes with `/api/v1/`
+    - Create versioned route groups
+
+12. **Create Health Check Endpoint**
+    - Aggregate status of database, Elasticsearch, LLM adapter
+    - Return 200/503 based on health
+
+---
+
+### 🟢 Priority 4: Low (Performance & Polish)
+
+13. **Add Caching Layer**
+    - Redis cache for frequently accessed data
+    - Cache search results (TTL: 5-15 min)
+    - Cache RBAC permissions/roles (TTL: 1 hour)
+    - Cache HR organizational structure
+
+14. **Optimize Database Queries**
+    - Add eager loading in repositories (`with('notes')`)
+    - Implement proper pagination at query level
+    - Add database indexes for frequently filtered fields
+
+15. **Add Laravel Events**
+    - `CandidateStatusChanged`
+    - `JobCrawled`
+    - `PermissionUpdated`
+    - `DepartmentReorganized`
+
+16. **Add Queue Integration**
+    - Horizon for queue monitoring
+    - Queued email notifications
+    - Queued crawler tasks
+    - Queued search index updates
+
+17. **Add API Documentation**
+    - OpenAPI/Swagger spec
+    - Document all endpoints with examples
+
+18. **Add Security Headers**
+    - X-Content-Type-Options: nosniff
+    - X-Frame-Options: DENY
+    - Content-Security-Policy
+    - Add middleware in `app/Http/Middleware`
+
+---
+
+### 🟡 Priority 3: Medium (Functionality) - CONTINUED
+
+19. **Expand Candidate Database for HPHT/High-Pressure Skills**
+    - Seed 100+ candidates with diverse mechanical engineering skills
+    - Include HPHT (High Pressure High Temperature) specialists
+    - Add SolidWorks/CATIA, High-Pressure Piping, FEA, Metallurgy skills
+    - Run: `php seed_candidates3.php` to populate
+
+20. **Add Chat History Persistence per User**
+    - Store chat history in localStorage keyed by user ID
+    - Users can revisit previous conversations
+    - Implement in Chatbot.vue and other chat components
+    - Support multiple users (mobile-only auth, OTP as future TODO)
+
+21. **Add Mobile-Only Authentication (OTP as Future TODO)**
+    - Phone number login without OTP initially
+    - OTP verification marked as future TODO item
+    - Associate chat history with user identity
+
+---
+
+## Notes
+
+- Start with Priority 1 issues to fix broken functionality
+- Priority 2 items are critical for production readiness
+- Priority 3 and 4 can be addressed incrementally
+- Document each fix with tests before moving to next priority

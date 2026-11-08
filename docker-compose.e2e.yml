@@ -1,0 +1,21 @@
+services:
+  e2e-test:
+    image: mcr.microsoft.com/playwright:v1.48.0-jammy
+    container_name: sima-e2e-test
+    working_dir: /workspace
+    volumes:
+      - /home/hamid/Projects/sima:/workspace
+    environment:
+      - BASE_URL=http://localhost:8089
+      - PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+    depends_on:
+      - sima-app
+    network_mode: "service:sima-sima-app-1"
+    command: >
+      sh -c "
+        echo '=== Running 0.req E2E Black-Box Tests ==='
+        cd /workspace/tests/e2e
+        npm install @playwright/test 2>&1
+        npx playwright test --reporter=line 2>&1
+        echo '=== Tests Complete ==='
+      "

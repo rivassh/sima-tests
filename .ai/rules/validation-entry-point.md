@@ -1,0 +1,1 @@
+Validation entry point: inline `$this->validate()` / `$request->validate()` in controllers; do not create Form Request classes.
