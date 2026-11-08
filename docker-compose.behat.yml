@@ -1,0 +1,57 @@
+services:
+  sima-db:
+    image: pgvector/pgvector:pg16
+    container_name: sima-behat-db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=sima
+      - POSTGRES_USER=sima
+      - POSTGRES_PASSWORD=secret
+      - POSTGRES_DB_TESTING=sima_testing
+    ports:
+      - "5433:5432"
+    volumes:
+      - sima-behat-db-data:/var/lib/postgresql/data
+    networks:
+      - sima-behat-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sima -d sima_testing"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  sima-test:
+    image: sima-app:latest
+    container_name: sima-behat-test
+    build:
+      context: ./
+      dockerfile: Dockerfile
+    volumes:
+      - './:/var/www/websites/sima:cached'
+      - './.env:/var/www/websites/sima/.env'
+    depends_on:
+      sima-db:
+        condition: service_healthy
+    networks:
+      - sima-behat-network
+    environment:
+      - APP_NAME=ســـیــمـا
+      - APP_ENV=testing
+      - APP_DEBUG=true
+      - DB_CONNECTION=pgsql
+      - DB_HOST=sima-db
+      - DB_PORT=5432
+      - DB_DATABASE=sima_testing
+      - DB_USERNAME=sima
+      - DB_PASSWORD=secret
+      - CACHE_STORE=array
+      - SESSION_DRIVER=array
+      - QUEUE_CONNECTION=sync
+    command: ["tail", "-f", "/dev/null"]
+
+volumes:
+  sima-behat-db-data:
+
+networks:
+  sima-behat-network:
+    driver: bridge

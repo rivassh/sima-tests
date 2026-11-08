@@ -8,7 +8,7 @@ use Opis\JsonSchema\Errors\ValidationError;
 use Opis\JsonSchema\Validator;
 
 /**
- * Validates SIMA handshake artifacts against their JSON Schema.
+ * Validates ســـیــمـا handshake artifacts against their JSON Schema.
  *
  * The schemas live in the `sima-nlp-worker` submodule, so the contract is
  * defined once and shared by the server and the workstation worker.

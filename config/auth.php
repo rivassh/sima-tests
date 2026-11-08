@@ -20,6 +20,11 @@ return [
         'passwords' => env('AUTH_PASSWORD_BROKER', 'users'),
     ],
 
+    'mobile_otp' => [
+        'dev_mode' => env('MOBILE_OTP_DEV_MODE', in_array(env('APP_ENV', 'production'), ['local', 'development'], true)),
+        'dev_code' => '123456',
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Authentication Guards

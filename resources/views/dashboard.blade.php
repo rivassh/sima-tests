@@ -3,7 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>داشبورد هوش مصنوعی SIMA</title>
+    <title>داشبورد هوش مصنوعی ســـیــمـا</title>
+    <link rel="icon" type="image/svg+xml" href="/images/brand/mark.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/brand/icon-32.png">
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/brand/touch-icon-180.png">
+    <link rel="manifest" href="/site.webmanifest">
+    <meta name="theme-color" content="#312e81">
     <style>
         :root {
             --bg: #f8fafc;
@@ -42,6 +48,11 @@
             display: flex;
             align-items: center;
             gap: 0.5rem;
+        }
+
+        .logo img {
+            width: 32px;
+            height: 32px;
         }
 
         .nav {
@@ -124,13 +135,11 @@
 
     <div class="header">
         <div class="logo">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-            </svg>
-            SIMA
+            <img src="/images/brand/mark.svg" alt="">
+            <span>ســـیــمـا</span>
         </div>
         <nav class="nav">
+            <a href="/chat/history">سوابق گفتگو</a>
             <a href="/hr/departments">دپارتمان ها</a>
             <a href="/hr/users">کارمندان</a>
             <a href="/api/v1/auth/logout">خروج</a>

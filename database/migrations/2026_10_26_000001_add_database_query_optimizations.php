@@ -43,8 +43,8 @@ return new class extends Migration
 
         // Optimize audit_logs table
         Schema::table('audit_logs', function (Blueprint $table) {
-            // Composite index for auditable_id + auditable_type + created_at (entity history)
-            $table->index(['auditable_id', 'auditable_type', 'created_at'], 'audit_entity_created_index');
+            // Composite index for target_id + target_type + created_at (entity history)
+            $table->index(['target_id', 'target_type', 'created_at'], 'audit_entity_created_index');
 
             // Composite index for user_id + created_at (user activity history)
             $table->index(['user_id', 'created_at'], 'audit_user_created_index');

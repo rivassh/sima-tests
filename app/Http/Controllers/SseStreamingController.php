@@ -23,7 +23,7 @@ class SseStreamingController extends Controller
         $client = app(LLMClientInterface::class);
 
         $messages = [
-            ['role' => 'system', 'content' => 'You are a UI schema generator. Generate JSON widget schemas for the SIMA dashboard.'],
+            ['role' => 'system', 'content' => 'You are a UI schema generator. Generate JSON widget schemas for the ســـیــمـا dashboard.'],
             ['role' => 'user', 'content' => request('prompt', 'Generate a dashboard widget')],
         ];
 

@@ -35,7 +35,6 @@ class SecurityModerator
     protected const PII_PATTERNS = [
         '/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/i',
         '/(\+?98|0)?9\d{9}/i',
-        '/[0-9]{5,10}/',
     ];
 
     /**
@@ -50,7 +49,7 @@ class SecurityModerator
 
     protected function abort(string $error, string $message): never
     {
-        abort(422, ['error' => $error, 'message' => $message]);
+        abort(422, $message);
     }
 
     protected function checkInjection(string $text): void

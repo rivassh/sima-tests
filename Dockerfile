@@ -44,6 +44,9 @@ RUN mkdir -p /usr/src/php/ext/redis && \
 
 WORKDIR /var/www/websites/sima
 
+# Allow long-running requests (LLM chat + JobVision collection can take 60-180s)
+RUN echo 'max_execution_time = 180' >> /usr/local/etc/php.ini
+
 # Copy application files (excluding vendor and git)
 COPY . .
 RUN rm -rf vendor && composer update --optimize-autoloader \

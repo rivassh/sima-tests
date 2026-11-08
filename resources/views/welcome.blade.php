@@ -4,7 +4,13 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
-        <title>{{ config('app.name', 'Laravel') }}</title>
+        <title>{{ config('app.name', 'ســـیــمـا') }}</title>
+        <link rel="icon" type="image/svg+xml" href="/images/brand/mark.svg">
+        <link rel="icon" type="image/png" sizes="32x32" href="/images/brand/icon-32.png">
+        <link rel="icon" href="/favicon.ico" sizes="any">
+        <link rel="apple-touch-icon" sizes="180x180" href="/images/brand/touch-icon-180.png">
+        <link rel="manifest" href="/site.webmanifest">
+        <meta name="theme-color" content="#312e81">
 
         @fonts
 

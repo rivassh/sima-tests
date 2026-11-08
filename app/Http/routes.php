@@ -1,7 +1,7 @@
 <?php
 
 return [
-    // Search endpoints for the Standard SIMA Operations Dashboard
+    // Search endpoints for the Standard ســـیــمـا Operations Dashboard
     '/api/search/candidates' => [\App\Http\Controllers\Search\SearchController::searchCandidates],
     '/api/search/candidates/search-by-type' => [\App\Http\Controllers\Search\SearchController::searchByType],
     '/api/search/candidates/suggestions' => [\App\Http\Controllers\Search\SearchController::suggestions],

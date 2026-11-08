@@ -8,7 +8,7 @@ use Elastic\Elasticsearch\ClientBuilder;
 use Elastic\Elasticsearch\Client;
 
 /**
- * Elasticsearch 8 client wrapper for SIMA search operations.
+ * Elasticsearch 8 client wrapper for ســـیــمـا search operations.
  *
  * Provides a typed wrapper around the official elasticsearch/elasticsearch PHP client,
  * handling connection management, health checks, and client creation with proper
@@ -144,7 +144,7 @@ public function __construct(array $config = [])
     }
 
     /**
-     * Get the index prefix used for all SIMA indices.
+     * Get the index prefix used for all ســـیــمـا indices.
      *
      * @return string Index prefix
      */

@@ -1,4 +1,4 @@
-# SIMA BDD Test Issues - Priority & Dependencies Tracker (Updated)
+# ســـیــمـا BDD Test Issues - Priority & Dependencies Tracker (Updated)
 
 **Generated from black-box testing against `BDD_TEST_SCENARIOS.md`**  
 **Test URL:** `http://localhost:8015/api/v1/talent/screen` (nginx proxy)  

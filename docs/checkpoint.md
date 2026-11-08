@@ -1,7 +1,7 @@
-Topic: Architectural Refactoring & Production Pipeline: SIMA Agentic Recruitment Engine
+Topic: Architectural Refactoring & Production Pipeline: ســـیــمـا Agentic Recruitment Engine
 
 ## §1 Active intent
-> "# ARCHITECTURAL REFACTORING & PRODUCTION PIPELINE: SIMA AGENTIC RECRUITMENT ENGINE"
+> "# ARCHITECTURAL REFACTORING & PRODUCTION PIPELINE: ســـیــمـا AGENTIC RECRUITMENT ENGINE"
 
 ## §2 Next concrete action
 Complete T1 by finishing candidate screen test; verify PHP syntax and dependencies.
@@ -25,7 +25,7 @@ Complete T1 by finishing candidate screen test; verify PHP syntax and dependenci
 - All PHP classes: declare(strict_types=1);, PSR-4 namespaces, Exit Code 0
 
 ## §4 Task tree
-🔵 T1 Architectural Refactoring & Production Pipeline: SIMA Agentic Recruitment Engine
+🔵 T1 Architectural Refactoring & Production Pipeline: ســـیــمـا Agentic Recruitment Engine
 
 ## §5 Current work
 Completed all core implementation:

@@ -5,9 +5,9 @@ services:
         restart: unless-stopped
         environment:
             # Metabase's own application DB stays INTERNAL (SQLite file, named volume).
-            # The SIMA postgres is added later as a *data source* from the Metabase UI.
+            # The ســـیــمـا postgres is added later as a *data source* from the Metabase UI.
             # MB_DB_* must NOT point at the live `sima` DB: Metabase's liquibase
-            # migrations collide with SIMA's own `permissions` table.
+            # migrations collide with ســـیــمـا's own `permissions` table.
             - MB_DB_FILE=/home/metabase/data/metabase.db
             - JAVA_TIMEZONE=Asia/Tehran
         ports:

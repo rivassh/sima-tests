@@ -8,6 +8,8 @@ interface JobVisionTokenRepository
 
     public function setToken(string $token): void;
 
+    public function invalidateToken(string $token): void;
+
     public function getTokenWithExpiry(): array;
 
     public function isTokenExpired(): bool;

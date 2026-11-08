@@ -27,7 +27,7 @@ class IndexManager implements IndexManagerInterface
      * Constructor.
      *
      * @param Client $client Elasticsearch client instance
-     * @param string $indexPrefix Index prefix for all SIMA indices
+     * @param string $indexPrefix Index prefix for all ســـیــمـا indices
      */
     public function __construct(Client $client, string $indexPrefix = 'sima_')
     {

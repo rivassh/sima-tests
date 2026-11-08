@@ -4,6 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>داشبورد HR - کاندیدها</title>
+    <link rel="icon" type="image/svg+xml" href="/images/brand/mark.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/brand/icon-32.png">
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/brand/touch-icon-180.png">
+    <link rel="manifest" href="/site.webmanifest">
+    <meta name="theme-color" content="#312e81">
     <style>
         :root {
             --bg: #f8fafc;
@@ -40,6 +46,8 @@
 
         .header-inner { max-width: 1200px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
         .header h1 { margin: 0; font-size: 20px; font-weight: 600; color: var(--text); }
+        .header h1 { display: flex; align-items: center; gap: 10px; }
+        .header h1 img { width: 36px; height: 36px; }
         .header-nav { display: flex; gap: 8px; }
         .header-nav a { padding: 8px 12px; border-radius: 6px; color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 500; transition: all 0.2s; }
         .header-nav a:hover, .header-nav a.active { background: var(--brand-soft); color: var(--brand); }
@@ -111,7 +119,7 @@
 <body>
     <header class="header" role="banner">
         <div class="header-inner">
-            <h1>📋 مدیریت کاندیدها</h1>
+            <h1><img src="/images/brand/mark.svg" alt=""> <span>ســـیــمـا — مدیریت کاندیدها</span></h1>
             <nav class="header-nav" aria-label="HR Navigation">
                 <a href="/hr/dashboard">داشبورد</a>
                 <a href="/hr/departments">دپارتمان‌ها</a>
@@ -248,12 +256,13 @@
             return {
                 candidates: [],
                 meta: { current_page: 1, last_page: 1, total: 0, per_page: 20 },
-                filters: { search: '', status: '', source: '' },
+                filters: { search: '', candidateId: '', status: '', source: '' },
                 filtersMeta: { statuses: [], sources: [] },
                 loading: false,
                 stats: { total: 0, applied: 0, shortlisted: 0, hired: 0 },
 
                 async init() {
+                    this.filters.candidateId = new URLSearchParams(window.location.search).get('candidate_id') || '';
                     await Promise.all([this.fetchCandidates(), this.fetchFilters(), this.fetchStats()]);
                 },
 
@@ -261,6 +270,7 @@
                     this.loading = true;
                     try {
                         const params = new URLSearchParams();
+                        if (this.filters.candidateId) params.set('candidate_id', this.filters.candidateId);
                         if (this.filters.search) params.set('search', this.filters.search);
                         if (this.filters.status) params.set('status', this.filters.status);
                         if (this.filters.source) params.set('source', this.filters.source);

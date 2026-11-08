@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
  * JobVisionApplicationCrawler
  *
  * Ported from cchat. cchat stored applications verbatim in a `job_applications`
- * table; SIMA stores them as `candidates` rows, so each application payload is
+ * table; ســـیــمـا stores them as `candidates` rows, so each application payload is
  * run through the JobVisionSource parser and persisted as a real candidate
  * profile (skills, experience, education, raw resume text).
  */
@@ -131,7 +131,7 @@ class JobVisionApplicationCrawler
     }
 
     /**
-     * Persist one JobVision application as a SIMA candidate.
+     * Persist one JobVision application as a ســـیــمـا candidate.
      *
      * `GetListOfApplicationsSummary` only returns a summary (status, flags, a
      * trimmed `cvSummary`), so the full CV is fetched per application from

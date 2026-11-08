@@ -1,5 +1,5 @@
 // DesignSystemPlugin - Registers the design system widget components
-// for the SIMA frontend Vue application.
+// for the ســـیــمـا frontend Vue application.
 export default {
     async install(app) {
         const WidgetRegistry = {

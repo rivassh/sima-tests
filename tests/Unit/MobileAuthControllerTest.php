@@ -127,6 +127,59 @@ class MobileAuthControllerTest extends \Tests\TestCase
     }
 
     #[Test]
+    public function development_otp_authenticates_and_creates_user_with_fixed_code()
+    {
+        $this->app['env'] = 'development';
+        config(['auth.mobile_otp.dev_mode' => true]);
+
+        $phoneNumber = '+989123456789';
+        $controller = new MobileAuthController();
+        $sendRequest = Request::create('/api/mobile-auth/send-otp', 'POST', [
+            'phone' => $phoneNumber,
+        ]);
+
+        $sendResponse = $controller->sendOtp($sendRequest);
+        $this->assertEquals(200, $sendResponse->getStatusCode());
+
+        $verifyRequest = Request::create('/api/mobile-auth/verify-otp', 'POST', [
+            'phone' => $phoneNumber,
+            'code' => '123456',
+        ]);
+
+        $verifyResponse = $controller->verifyOtp($verifyRequest);
+        $data = $this->decodeResponse($verifyResponse);
+
+        $this->assertEquals(200, $verifyResponse->getStatusCode());
+        $this->assertEquals($phoneNumber, $data['user']['phone_number']);
+        $this->assertArrayHasKey('token', $data);
+        $this->assertDatabaseHas('users', ['phone_number' => $phoneNumber]);
+    }
+
+    #[Test]
+    public function dev_otp_is_not_accepted_outside_local_environment()
+    {
+        $this->app['env'] = 'production';
+        config(['auth.mobile_otp.dev_mode' => true]);
+        Cache::put('mobile_otp:+989123456789', [
+            'code' => '123456',
+            'expires_at' => now()->addMinutes(5)->timestamp,
+            'dev_mode' => true,
+        ], 300);
+
+        $controller = new MobileAuthController();
+        $request = Request::create('/api/mobile-auth/verify-otp', 'POST', [
+            'phone' => '+989123456789',
+            'code' => '123456',
+        ]);
+
+        $response = $controller->verifyOtp($request);
+        $data = $this->decodeResponse($response);
+
+        $this->assertEquals(401, $response->getStatusCode());
+        $this->assertEquals('expired', $data['error']);
+    }
+
+    #[Test]
     public function sendOtp_rejects_invalid_phone_format()
     {
         $controller = new MobileAuthController();

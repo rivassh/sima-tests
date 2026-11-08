@@ -3,7 +3,7 @@
 namespace App\Database\Models;
 
 /**
- * Candidate model for the SIMA operations dashboard.
+ * Candidate model for the ســـیــمـا operations dashboard.
  *
  * Represents a job seeker/candidate with their profile data,
  * status in the recruitment pipeline, and relationships to

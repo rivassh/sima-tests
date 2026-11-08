@@ -17,15 +17,13 @@ class DatabaseConversationRepository implements ConversationRepositoryInterface
         if ($conversationId !== null && $conversationId !== '' && ctype_digit($conversationId)) {
             $existing = ChatConversation::find((int) $conversationId);
 
-            if ($existing) {
+            if ($existing && (string) $existing->user_id === (string) $userId) {
                 return $existing;
             }
         }
 
-        $sanitizedUserId = ($userId && \Illuminate\Support\Str::isUuid($userId)) ? $userId : null;
-
         return ChatConversation::create([
-            'user_id' => $sanitizedUserId,
+            'user_id' => $userId,
             'title' => null,
         ]);
     }

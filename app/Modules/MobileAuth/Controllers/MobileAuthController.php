@@ -32,13 +32,16 @@ class MobileAuthController extends \App\Http\Controllers\Controller
             ], 400);
         }
 
-        // Generate cryptographically secure 6-digit OTP
-        $otp = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $devMode = $this->isLocalDevOtpEnabled();
+        $otp = $devMode
+            ? config('auth.mobile_otp.dev_code')
+            : str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
 
-        // Store in Redis with TTL (3 minutes)
+        // Store in Redis with TTL (5 minutes)
         cache()->put("mobile_otp:{$phoneNumber}", [
             'code' => $otp,
             'expires_at' => now()->addMinutes(5)->timestamp,
+            'dev_mode' => $devMode,
         ], 300);
 
         // In production: integrate SMS provider here (Twilio, etc.)
@@ -69,6 +72,14 @@ class MobileAuthController extends \App\Http\Controllers\Controller
         $stored = cache()->get("mobile_otp:{$phoneNumber}");
 
         if (! $stored || time() > (int) $stored['expires_at']) {
+            return response()->json([
+                'success' => false,
+                'error' => 'expired',
+                'message' => 'OTP expired. Please request a new one.',
+            ], 401);
+        }
+
+        if (($stored['dev_mode'] ?? false) && ! $this->isLocalDevOtpEnabled()) {
             return response()->json([
                 'success' => false,
                 'error' => 'expired',
@@ -120,5 +131,10 @@ class MobileAuthController extends \App\Http\Controllers\Controller
             ],
             'token' => $token,
         ]);
+    }
+
+    private function isLocalDevOtpEnabled(): bool
+    {
+        return app()->environment('local', 'development') && (bool) config('auth.mobile_otp.dev_mode');
     }
 }

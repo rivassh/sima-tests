@@ -7,7 +7,7 @@ use App\Http\Controllers\Crawler\CrawlerController;
 use App\Http\Controllers\Search\SearchController;
 
 /**
- * SIMA Operations Dashboard Router.
+ * ســـیــمـا Operations Dashboard Router.
  *
  * Handles routing for Phase 5 dashboard endpoints:
  * - Candidate directory and management

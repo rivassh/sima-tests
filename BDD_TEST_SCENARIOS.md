@@ -1,8 +1,8 @@
-# SIMA Project - BDD Test Scenarios
+# ســـیــمـا Project - BDD Test Scenarios
 
 ## Overview
 
-This document defines Behavior-Driven Testing (BDD) scenarios for the SIMA platform, covering frontend user interactions across all modules. Scenarios are organized by user role and feature area.
+This document defines Behavior-Driven Testing (BDD) scenarios for the ســـیــمـا platform, covering frontend user interactions across all modules. Scenarios are organized by user role and feature area.
 
 ## User Roles
 
@@ -203,5 +203,5 @@ Scenario: Auditor retrieves audit logs
 - **Performance benchmarks** for API response times (< 500ms for screening)
 
 ---
-*BDD scenarios prepared for SIMA platform frontend and backend integration*
+*BDD scenarios prepared for ســـیــمـا platform frontend and backend integration*
 *Aligned with @1st.prmt master prompt constraints and production-grade standards*

@@ -15,6 +15,7 @@ class IndexCandidatesRequest extends FormRequest
     {
         return [
             'search' => ['nullable', 'string', 'max:255'],
+            'candidate_id' => ['nullable', 'uuid'],
             'status' => ['nullable', 'string', 'max:64'],
             'source' => ['nullable', 'string', 'max:64'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],

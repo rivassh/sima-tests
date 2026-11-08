@@ -5,6 +5,7 @@ namespace App\Services\Talent\Crawlers;
 use App\Exceptions\JobVisionTokenExpiredException;
 use App\Repositories\CacheJobVisionTokenRepository;
 use App\Repositories\JobVisionTokenRepository;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -48,9 +49,10 @@ class JobVisionClient
     {
         Log::info('------');
         $size = $pageSize ?: $this->pageSize;
+        $token = $this->tokenRepository->getCurrentToken();
 
-        if ($this->tokenRepository->isTokenExpired()) {
-            throw new JobVisionTokenExpiredException();
+        if ($token === null) {
+            throw new JobVisionTokenExpiredException;
         }
 
         $payload = json_encode([
@@ -70,48 +72,17 @@ class JobVisionClient
         ]);
 
         try {
-            $response = Http::baseUrl($this->baseUri)
-                ->asJson()
-                ->withOptions(['verify' => true])
-                ->withToken($this->tokenRepository->getCurrentToken())
-                ->withHeaders([
+            $response = $this->requestJobPosts($token, $pageNumber, $size);
 
-                    //                   'Authorization' => 'Bearer ' . $this->tokenRepository->getCurrentToken(),
-                    'Content-Type' => 'application/json',
-                    'Origin' => 'https://employer.jobvision.ir',
-                    'Referer' => 'https://employer.jobvision.ir/',
-                    'User-Agent' => 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0',
-                    'Accept' => 'application/json, text/plain, */*',
-                    'Accept-Language' => 'en-US,en;q=0.5',
-                    'Accept-Encoding' => 'gzip, deflate, br, zstd',
-                    'Connection' => 'keep-alive',
-                    'Priority' => 'u=0',
-                    'Sec-Fetch-Dest' => 'empty',
-                    'Sec-Fetch-Mode' => 'cors',
-                    'Sec-Fetch-Site' => 'same-site',
-                    'TE' => 'trailers',
-                ])
-                ->timeout(30)
-                ->connectTimeout(10)
-                ->beforeSending(function ($request) {
-                    Log::channel('single')->info('JobVision Outgoing Request:', [
-                        'url' => (string) $request->url(),
-                        'method' => $request->method(),
-                        'headers' => $request->headers(),
-                        'body' => $request->body(),
-                    ]);
-                })
-                ->post($this->endpoint, [
-                    'statusId' => -1,
-                    'keyword' => '',
-                    'pageNumber' => $pageNumber,
-                    'pageSize' => $size,
-                ]);
-            Log::channel('single')->info('JobVision Response:', [
-                'status' => $response->status(),
-                'headers' => $response->headers(),
-                'body' => $response->json() ?? $response->body(),
-            ]);
+            if (in_array($response->status(), [401, 403], true)) {
+                $this->tokenRepository->invalidateToken($token);
+                $replacementToken = $this->tokenRepository->getCurrentToken();
+
+                if ($replacementToken !== null && ! hash_equals($token, $replacementToken)) {
+                    $token = $replacementToken;
+                    $response = $this->requestJobPosts($token, $pageNumber, $size);
+                }
+            }
         } catch (\Exception $e) {
             Log::error('JobVision HTTP request failed', [
                 'source' => $this->sourceKey,
@@ -129,7 +100,7 @@ class JobVisionClient
             ]);
 
             if ($response->status() === 401 || $response->status() === 403) {
-                throw new JobVisionTokenExpiredException();
+                throw new JobVisionTokenExpiredException;
             }
 
             throw new \RuntimeException('JobVision API error: HTTP '.$response->status());
@@ -153,15 +124,46 @@ class JobVisionClient
         return $data;
     }
 
+    private function requestJobPosts(string $token, int $pageNumber, int $pageSize): Response
+    {
+        return Http::baseUrl($this->baseUri)
+            ->asJson()
+            ->withOptions(['verify' => true])
+            ->withToken($token)
+            ->withHeaders([
+                'Content-Type' => 'application/json',
+                'Origin' => 'https://employer.jobvision.ir',
+                'Referer' => 'https://employer.jobvision.ir/',
+                'User-Agent' => 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0',
+                'Accept' => 'application/json, text/plain, */*',
+                'Accept-Language' => 'en-US,en;q=0.5',
+                'Accept-Encoding' => 'gzip, deflate, br, zstd',
+                'Connection' => 'keep-alive',
+                'Priority' => 'u=0',
+                'Sec-Fetch-Dest' => 'empty',
+                'Sec-Fetch-Mode' => 'cors',
+                'Sec-Fetch-Site' => 'same-site',
+                'TE' => 'trailers',
+            ])
+            ->timeout(30)
+            ->connectTimeout(10)
+            ->post($this->endpoint, [
+                'statusId' => -1,
+                'keyword' => '',
+                'pageNumber' => $pageNumber,
+                'pageSize' => $pageSize,
+            ]);
+    }
+
     /**
      * Get filtered application IDs (first step in application crawling)
      */
     public function getFilteredApplicationIds(array $filters = []): array
     {
         Log::info('getFilteredApplicationIds');
-        
+
         if ($this->tokenRepository->isTokenExpired()) {
-            throw new JobVisionTokenExpiredException();
+            throw new JobVisionTokenExpiredException;
         }
 
         $payload = array_merge([
@@ -193,7 +195,7 @@ class JobVisionClient
                 ->timeout(30)
                 ->connectTimeout(10)
                 ->post('/api/v1.0/JobPostApplication/GetFilteredApplicationsIds', $payload);
-            
+
             Log::channel('single')->info('JobVision GetFilteredApplicationsIds Response:', [
                 'status' => $response->status(),
                 'headers' => $response->headers(),
@@ -231,9 +233,9 @@ class JobVisionClient
     public function getListOfApplicationsSummary(array $applicationIds, int $jobPostId): array
     {
         Log::info('getListOfApplicationsSummary');
-        
+
         if ($this->tokenRepository->isTokenExpired()) {
-            throw new JobVisionTokenExpiredException();
+            throw new JobVisionTokenExpiredException;
         }
 
         $payload = [
@@ -264,7 +266,7 @@ class JobVisionClient
                 ->timeout(60)
                 ->connectTimeout(10)
                 ->post('/api/v1.0/JobPostApplication/GetListOfApplicationsSummary', $payload);
-            
+
             Log::channel('single')->info('JobVision GetListOfApplicationsSummary Response:', [
                 'status' => $response->status(),
                 'headers' => $response->headers(),
@@ -302,9 +304,9 @@ class JobVisionClient
     public function getApplicationDetails2(int $applicationId, int $cvLang = 1): array
     {
         Log::info('getApplicationDetails2');
-        
+
         if ($this->tokenRepository->isTokenExpired()) {
-            throw new JobVisionTokenExpiredException();
+            throw new JobVisionTokenExpiredException;
         }
 
         $payload = [
@@ -335,7 +337,7 @@ class JobVisionClient
                 ->timeout(30)
                 ->connectTimeout(10)
                 ->post('/api/v1.0/JobPost/GetApplicationDetails2', $payload);
-            
+
             Log::channel('single')->info('JobVision GetApplicationDetails2 Response:', [
                 'status' => $response->status(),
                 'headers' => $response->headers(),

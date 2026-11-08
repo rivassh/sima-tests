@@ -3,11 +3,11 @@
 namespace App\Services\Normalization;
 
 /**
- * Persian text normalizer for SIMA application.
+ * Persian text normalizer for ســـیــمـا application.
  *
  * Provides utilities for normalizing Persian/Arabic text, digits,
  * mobile numbers, national IDs, and dates. Ensures consistent
- * text processing across all SIMA modules.
+ * text processing across all ســـیــمـا modules.
  *
  * @package App\Services\Normalization
  */

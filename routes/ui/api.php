@@ -154,6 +154,11 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::post('chat/completions', [ChatController::class, 'completions'])
                 ->name('chat.completions');
 
+            // Explicit data collection action; bypasses the LLM completion flow.
+            Route::post('chat/collect', [ChatController::class, 'collectJobVisionData'])
+                ->middleware('throttle:1,5')
+                ->name('chat.collect');
+
             // 2nd evaluation: legacy RAG payload with collection_id + top_k
             Route::post('chat/query', [ChatController::class, 'query'])
                 ->name('chat.query');
@@ -162,11 +167,18 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::get('chat/collections', [ChatController::class, 'collections'])
                 ->name('chat.collections');
 
+            // Progress polling snapshot for an in-flight JobVision collection.
+            // POST /api/v1/chat/collect starts a collection; this endpoint
+            // returns {current, total, remaining} so the chat UI can display
+            // live progress while the user waits for completion.
+            Route::get('chat/collect/status', [ChatController::class, 'getCollectStatus'])
+                ->name('chat.collect.status');
+
             // Conversation history endpoints (require authenticated user for access control)
             Route::get('chat/conversations', [ChatController::class, 'conversations'])
                 ->name('chat.conversations');
             Route::get('chat/conversations/{conversationId}', [ChatController::class, 'conversationMessages'])
-                ->where('conversationId', '[0-9]+')
+                ->where('conversationId', '[0-9]+|[0-9a-fA-F-]{36}')
                 ->name('chat.conversation.messages');
         });
     });

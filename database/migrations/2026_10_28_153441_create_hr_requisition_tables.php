@@ -12,7 +12,7 @@ return new class extends Migration
         Schema::create('hr_requisitions', function (Blueprint $table) {
             $table->string('id')->primary();
             $table->foreignId('department_id')->nullable()->constrained('departments')->onDelete('set null');
-            $table->foreignId('job_post_id')->nullable()->constrained('ats_job_posts')->onDelete('set null');
+            $table->foreignUuid('job_post_id')->nullable()->constrained('ats_job_posts')->onDelete('set null');
             $table->string('title');
             $table->text('description')->nullable();
             $table->string('department_name')->nullable();
@@ -52,7 +52,7 @@ return new class extends Migration
         // HR Requisition Approval Steps table for multi-level approval workflow
         Schema::create('hr_requisition_approval_steps', function (Blueprint $table) {
             $table->string('id')->primary();
-            $table->foreignId('requisition_id')->constrained('hr_requisitions')->onDelete('cascade');
+            $table->string('requisition_id')->index()->constrained('hr_requisitions')->onDelete('cascade');
             $table->integer('level');
             $table->foreignId('approver_id')->nullable()->constrained('users')->onDelete('set null');
             $table->string('approver_role')->nullable();

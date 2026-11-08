@@ -11,8 +11,8 @@ return new class extends Migration
         Schema::create('assessment_schedules', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->uuid('candidate_assessment_id')->index();
-            $table->string('shortlist_id')->index();
-            $table->string('shortlist_item_id')->index();
+            $table->uuid('shortlist_id')->index();
+            $table->uuid('shortlist_item_id')->index();
             $table->uuid('assessment_template_id')->index();
             $table->enum('status', ['scheduled', 'in_progress', 'completed', 'cancelled', 'rejected'])->default('scheduled');
             $table->datetime('scheduled_at')->nullable();

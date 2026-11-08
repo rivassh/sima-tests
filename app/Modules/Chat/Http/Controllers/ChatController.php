@@ -12,12 +12,16 @@ use App\Modules\Chat\Services\ChatQueryService;
 use App\Modules\Chat\Services\CostBudgetGuard;
 use App\Modules\Chat\Services\FaqFallback;
 use App\Modules\Chat\Services\LanguageDetector;
-use App\Modules\Chat\Services\QueueAsync;
 use App\Modules\Chat\Services\SecurityModerator;
 use App\Modules\Chat\Services\StreamTimeout;
 use App\Modules\Chat\Services\StructuredOutputValidator;
+use App\Modules\Chat\Tools\ToolRegistry;
+use App\Services\Talent\Crawlers\JobVisionApplicationCrawler;
+use App\Services\Talent\Crawlers\JobVisionCollectionService;
+use App\Services\Talent\Crawlers\JobVisionProgressTracker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -31,10 +35,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class ChatController extends Controller
 {
     protected ChatQueryService $chatService;
+    protected JobVisionProgressTracker $progressTracker;
 
     public function __construct(ChatQueryService $chatService)
     {
         $this->chatService = $chatService;
+        $this->progressTracker = app(JobVisionProgressTracker::class);
     }
 
     /**
@@ -58,6 +64,10 @@ class ChatController extends Controller
      */
     public function completions(Request $request): StreamedResponse|JsonResponse
     {
+        $request->merge([
+            'messages' => $this->sanitizeMessages($request->input('messages', [])),
+        ]);
+
         $validated = $request->validate([
             'model' => 'required|string|max:64',
             'messages' => 'required|array|max:50',
@@ -122,20 +132,39 @@ class ChatController extends Controller
             // Layer 3: Timeout — wrap the generator with a hard deadline.
             $timeout = app(StreamTimeout::class);
 
-            // Layer 8: Queue/Async — wrap for long-running tool detection.
-            $queueAsync = app(QueueAsync::class);
+            $tools = $validated['tools'] ?? [];
+            if (empty($tools) && config('chat.tools.enabled', true)) {
+                $tools = app(ToolRegistry::class)->definitions();
+            }
 
             try {
-                $streamGenerator = $this->chatService->completeStream(
-                    messages: $validated['messages'],
-                    model: $validated['model'] ?? 'youse',
-                    temperature: $validated['temperature'] ?? 0.7,
-                    maxTokens: $validated['max_tokens'] ?? null,
-                    contextCollection: $validated['context_collection'] ?? null,
-                );
+            set_time_limit(180);
 
-                // Apply decorator chain: StructuredOutputValidator → QueueAsync → StreamTimeout
-                $guardedStream = $timeout->enforce($queueAsync->maybeQueue($streamGenerator));
+
+                if (! empty($tools)) {
+                    $streamGenerator = $this->chatService->completeWithToolsStreaming(
+                        messages: $validated['messages'],
+                        model: $validated['model'] ?? 'youse',
+                        temperature: $validated['temperature'] ?? 0.7,
+                        maxTokens: $validated['max_tokens'] ?? null,
+                        tools: $tools,
+                        maxToolRounds: (int) config('chat.tools.max_rounds', 5),
+                        conversationId: isset($validated['conversation_id']) ? (string) $validated['conversation_id'] : null,
+                        userId: $this->resolveUserId($request),
+                        toolChoice: $validated['tool_choice'] ?? null,
+                        contextCollection: $validated['context_collection'] ?? null,
+                    );
+                } else {
+                    $streamGenerator = $this->chatService->completeStream(
+                        messages: $validated['messages'],
+                        model: $validated['model'] ?? 'youse',
+                        temperature: $validated['temperature'] ?? 0.7,
+                        maxTokens: $validated['max_tokens'] ?? null,
+                        contextCollection: $validated['context_collection'] ?? null,
+                    );
+                }
+
+                $guardedStream = $timeout->enforce($streamGenerator);
 
                 // Layer 10: Structured Output Validator — validate tool calls before yielding.
                 $structuredValidator = app(StructuredOutputValidator::class);
@@ -206,16 +235,21 @@ class ChatController extends Controller
             // Layer 3: Timeout — wrap the generator with a hard deadline.
             $timeout = app(StreamTimeout::class);
 
-            // Layer 8: Queue/Async — wrap for long-running tool detection.
-            $queueAsync = app(QueueAsync::class);
+            $tools = $validated['tools'] ?? [];
+            if (empty($tools) && config('chat.tools.enabled', true)) {
+                $tools = app(ToolRegistry::class)->definitions();
+            }
 
             try {
+            set_time_limit(180);
+
+
                 $streamGenerator = $this->chatService->completeWithToolsStreaming(
                     messages: $validated['messages'],
                     model: $validated['model'] ?? 'youse',
                     temperature: $validated['temperature'] ?? 0.7,
                     maxTokens: $validated['max_tokens'] ?? null,
-                    tools: $validated['tools'] ?? [],
+                    tools: $tools,
                     maxToolRounds: (int) config('chat.tools.max_rounds', 5),
                     conversationId: isset($validated['conversation_id']) ? (string) $validated['conversation_id'] : null,
                     userId: $this->resolveUserId($request),
@@ -223,8 +257,7 @@ class ChatController extends Controller
                     contextCollection: $validated['context_collection'] ?? null,
                 );
 
-                // Apply decorator chain: StructuredOutputValidator → QueueAsync → StreamTimeout
-                $guardedStream = $timeout->enforce($queueAsync->maybeQueue($streamGenerator));
+                $guardedStream = $timeout->enforce($streamGenerator);
 
                 // Layer 10: Structured Output Validator — validate tool calls before yielding.
                 $structuredValidator = app(StructuredOutputValidator::class);
@@ -273,11 +306,88 @@ class ChatController extends Controller
     }
 
     /**
+     * Collect JobVision job posts and their applicants without invoking the LLM.
+     */
+    public function collectJobVisionData(
+        JobVisionCollectionService $collectionService,
+        JobVisionApplicationCrawler $applicationCrawler
+    ): JsonResponse {
+        $lock = Cache::lock('jobvision.chat_collection', 3600);
+
+        if (! $lock->get()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'یک عملیات دریافت اطلاعات در حال اجراست؛ لطفاً پس از پایان دوباره تلاش کنید.',
+            ], 409);
+        }
+
+        try {
+            set_time_limit(180);
+
+            $jobPosts = $collectionService->collect();
+
+            if (! ($jobPosts['success'] ?? false)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $jobPosts['error'] ?? 'دریافت آگهی‌های JobVision ناموفق بود.',
+                    'token_expired' => $jobPosts['token_expired'] ?? false,
+                ], 502);
+            }
+
+            $applications = $applicationCrawler->crawlAllApplications();
+
+            if (! ($applications['success'] ?? false)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'آگهی‌ها دریافت شدند، اما دریافت رزومه‌ها کامل نشد.',
+                    'job_posts' => [
+                        'count' => $jobPosts['item_count'] ?? 0,
+                        'page_count' => $jobPosts['page_count'] ?? 0,
+                    ],
+                    'applications' => [
+                        'stored' => $applications['total_stored'] ?? 0,
+                        'failed' => $applications['total_failed'] ?? 0,
+                    ],
+                ], 502);
+            }
+
+            $failedApplications = (int) ($applications['total_failed'] ?? 0);
+            $complete = (bool) ($jobPosts['is_complete'] ?? false) && $failedApplications === 0;
+
+            return response()->json([
+                'success' => true,
+                'message' => $complete
+                    ? 'دریافت آگهی‌ها و رزومه‌های JobVision با موفقیت انجام شد.'
+                    : 'عملیات دریافت انجام شد، اما بخشی از داده‌ها ممکن است ناقص باشد.',
+                'job_posts' => [
+                    'count' => $jobPosts['item_count'] ?? 0,
+                    'page_count' => $jobPosts['page_count'] ?? 0,
+                ],
+                'applications' => [
+                    'stored' => $applications['total_stored'] ?? 0,
+                    'failed' => $failedApplications,
+                ],
+                'complete' => $complete,
+            ]);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
      * List the authenticated user's chat conversations.
      *
      * @param Request $request
      * @return JsonResponse
      */
+    public function getCollectStatus(): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'data' => $this->progressTracker->snapshot(),
+        ]);
+    }
+
     public function conversations(Request $request): JsonResponse
     {
         $userId = $this->resolveUserId($request);
@@ -291,6 +401,7 @@ class ChatController extends Controller
             'status' => 'success',
             'data' => $conversations->map(fn (ChatConversation $conversation) => [
                 'id' => (int) $conversation->id,
+                'slug_id' => $conversation->slug_id,
                 'title' => $conversation->title,
                 'message_count' => $conversation->messages()->count(),
                 'last_message_at' => $conversation->messages()->max('created_at'),
@@ -305,10 +416,12 @@ class ChatController extends Controller
      * @param Request $request
      * @return JsonResponse
      */
-    public function conversationMessages(Request $request, int $conversationId): JsonResponse
+    public function conversationMessages(Request $request, string $conversationId): JsonResponse
     {
         $userId = $this->resolveUserId($request);
-        $conversation = ChatConversation::find($conversationId);
+        $conversation = ctype_digit($conversationId)
+            ? ChatConversation::find((int) $conversationId)
+            : ChatConversation::where('slug_id', $conversationId)->first();
 
         if ($conversation === null) {
             return response()->json([
@@ -318,7 +431,7 @@ class ChatController extends Controller
         }
 
         // Access control: users can only read their own conversations
-        if ((int) $conversation->user_id !== (int) $userId) {
+        if ($userId === null || (string) $conversation->user_id !== $userId) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Conversation not found',
@@ -386,6 +499,10 @@ class ChatController extends Controller
      */
     public function query(Request $request): JsonResponse
     {
+        $request->merge([
+            'messages' => $this->sanitizeMessages($request->input('messages', [])),
+        ]);
+
         $validated = $request->validate([
             'model' => 'required|string|max:64',
             'messages' => 'required|array|max:50',
@@ -445,6 +562,30 @@ class ChatController extends Controller
     /**
      * Identify the caller when the request is authenticated; guests stay null.
      */
+    protected function sanitizeMessages(array $messages): array
+    {
+        $limit = 4000;
+
+        return array_map(function ($message) use ($limit) {
+            if (! is_array($message)) {
+                return $message;
+            }
+
+            if (! array_key_exists('content', $message)) {
+                return $message;
+            }
+
+            $content = (string) $message['content'];
+            if (mb_strlen($content) <= $limit) {
+                return $message;
+            }
+
+            $message['content'] = mb_substr($content, 0, $limit);
+
+            return $message;
+        }, array_slice($messages, 0, 50));
+    }
+
     protected function resolveUserId(Request $request): ?string
     {
         $user = $request->user('sanctum');

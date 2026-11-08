@@ -7,7 +7,7 @@ return [
     | LLM Configuration
     |--------------------------------------------------------------------------
     |
-    | Configuration for the LLM client used throughout the SIMA application.
+    | Configuration for the LLM client used throughout the ســـیــمـا application.
     | This configuration is loaded from environment variables with sensible
     | defaults. The modular-mimo-adapter service provides the gateway
     | to OpenRouter and other LLM providers.

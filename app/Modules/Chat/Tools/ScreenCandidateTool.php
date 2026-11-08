@@ -44,7 +44,7 @@ class ScreenCandidateTool
                                 'skill' => ['type' => 'string'],
                                 'weight' => ['type' => 'number'],
                                 'priority' => ['type' => 'string', 'enum' => ['required', 'important', 'nice_to_have']],
-                                'category' => ['type' => 'string', 'enum' => ['technical', 'cultural', 'experience']],
+                                'category' => ['type' => 'string', 'enum' => ['technical', 'cultural', 'experience', 'education']],
                                 'min_experience' => ['type' => 'number'],
                             ],
                             'required' => ['skill'],

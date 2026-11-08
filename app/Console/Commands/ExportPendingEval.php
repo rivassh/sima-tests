@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Export pending evaluations to a JSON artifact for offline NLP processing.
  *
- * This is Step A of the SIMA offline artifact handshake:
+ * This is Step A of the ســـیــمـا offline artifact handshake:
  *
  *   Step A (server)      php artisan sima:export-pending-eval --job-id=1 --out=eval_input.json
  *   Step B (workstation) python run_eval.py --input=eval_input.json --output=eval_result.json

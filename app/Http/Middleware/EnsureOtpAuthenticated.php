@@ -12,7 +12,7 @@ use Symfony\Component\HttpFoundation\Response;
  * Forces OTP (mobile-only) authentication on all web routes.
  *
  * Blocks any unauthenticated request to protected pages and
- * redirects to the OTP login screen (/chat.html) for browser
+ * redirects to the OTP login screen (/chat) for browser
  * requests, or returns 401 for API requests.
  */
 class EnsureOtpAuthenticated
@@ -23,11 +23,12 @@ class EnsureOtpAuthenticated
      * @var array<string>
      */
     protected array $exemptRoutes = [
-        '/chat.html',
+        '/chat',
         '/login',
         '/otp',
         '/logout',
         '/health',
+        '/api/health',
         '/api/mobile-auth/send-otp',
         '/api/mobile-auth/verify-otp',
     ];
@@ -46,6 +47,8 @@ class EnsureOtpAuthenticated
         // Check if path matches an exempt route
         $isExempt = false;
         foreach ($this->exemptRoutes as $exempt) {
+            $exempt = ltrim($exempt, '/');
+
             if ($path === $exempt || str_starts_with($path, $exempt)) {
                 $isExempt = true;
                 break;
@@ -67,6 +70,6 @@ class EnsureOtpAuthenticated
         }
 
         // For all other requests: redirect to chat page for OTP login
-        return redirect('/chat.html')->withErrors('ورود از طریق کد تایید الزامی است.');
+        return redirect('/chat')->withErrors('ورود از طریق کد تایید الزامی است.');
     }
 }

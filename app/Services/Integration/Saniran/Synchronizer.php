@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Log;
  * Synchronizes candidate data with the Saniran HRIS system.
  *
  * This adapter handles incremental syncs, bulk imports, and reconciliation
- * between the SIMA platform and the Saniran HRIS system.
+ * between the ســـیــمـا platform and the Saniran HRIS system.
  *
  * @package App\Services\Integration\Saniran
  */
@@ -33,7 +33,7 @@ interface SaniranSyncAdapter
     public function synchronize(array $candidates): array;
 
     /**
-     * Bulk import candidates from Saniran to SIMA.
+     * Bulk import candidates from Saniran to ســـیــمـا.
      *
      * @param array<string, mixed> $saniranData Saniran export data
      * @return array<string, mixed> Import results
@@ -41,7 +41,7 @@ interface SaniranSyncAdapter
     public function bulkImport(array $saniranData): array;
 
     /**
-     * Reconcile discrepancies between SIMA and Saniran.
+     * Reconcile discrepancies between ســـیــمـا and Saniran.
      *
      * @param array<string, mixed> $discrepancies Issues to resolve
      * @return array<string, mixed> Reconciliation results

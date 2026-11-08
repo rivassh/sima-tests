@@ -6,7 +6,7 @@ use App\Http\Controllers\AI\ChatController;
 
 /**
  * AI Service Routes
- * Endpoints for AI-powered features in the SIMA platform.
+ * Endpoints for AI-powered features in the ســـیــمـا platform.
  */
 
 Route::middleware(['api'])->prefix('ai')->group(function () {

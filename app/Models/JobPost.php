@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Job post model backed by the `job_posts` table.
  *
- * Serves as the SIMA counterpart of cchat's `JobPostCurrent` model: it holds
+ * Serves as the ســـیــمـا counterpart of cchat's `JobPostCurrent` model: it holds
  * the latest observed state of a job post for a given source.
  */
 class JobPost extends Model

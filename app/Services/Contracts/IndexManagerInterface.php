@@ -70,7 +70,7 @@ interface IndexManagerInterface
     public function createCandidatesIndex(): array;
 
     /**
-     * Create all SIMA indices (candidates, jobs, organizations, etc.).
+     * Create all ســـیــمـا indices (candidates, jobs, organizations, etc.).
      *
      * @return array<string, array<string, mixed>> Map of index name to creation response
      * @throws \RuntimeException If any index creation fails

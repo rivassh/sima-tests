@@ -3,7 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>دستیار هوش مصنوعی SIMA</title>
+    <title>دستیار هوش مصنوعی ســـیــمـا</title>
+    <link rel="icon" type="image/svg+xml" href="/images/brand/mark.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/brand/icon-32.png">
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/brand/touch-icon-180.png">
+    <link rel="manifest" href="/site.webmanifest">
+    <meta name="theme-color" content="#312e81">
     <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.7/dist/purify.min.js"></script>
     <style>
@@ -59,10 +65,8 @@
         .logo {
             width: 38px; height: 38px;
             border-radius: 12px;
-            background: var(--brand);
-            color: #fff;
-            display: grid; place-items: center;
-            font-weight: 700;
+            display: block;
+            flex: 0 0 38px;
         }
 
         .brand h1 { margin: 0; font-size: 1.05rem; }
@@ -125,8 +129,10 @@
         .msg { display: flex; flex-direction: column; gap: .3rem; max-width: 82%; }
         .msg.user { align-self: flex-start; align-items: flex-start; }
         .msg.assistant { align-self: flex-end; align-items: flex-end; }
+        .msg.progress { align-self: flex-end; align-items: flex-end; }
 
         .msg .role { font-size: .72rem; color: var(--muted); }
+        .msg.progress .role { color: var(--brand); font-weight: 600; }
 
         .bubble {
             border-radius: 16px;
@@ -139,6 +145,23 @@
         .msg.user .bubble { background: var(--user); color: #fff; border-color: var(--user); }
         .msg.assistant .bubble { background: var(--assistant); }
         .msg.error .bubble { background: var(--error-bg); border-color: var(--error-border); color: var(--error-text); }
+        .msg.progress .bubble {
+            display: flex;
+            align-items: center;
+            gap: .65rem;
+            background: var(--brand-soft);
+            border-color: var(--brand);
+            border-inline-start-width: 3px;
+            border-radius: 12px;
+        }
+        .progress-indicator {
+            width: .65rem;
+            height: .65rem;
+            flex: 0 0 .65rem;
+            border-radius: 50%;
+            background: var(--brand);
+            animation: blink 1.2s infinite;
+        }
 
         .msg.assistant .bubble { position: relative; padding-right: 2.5rem; }
 
@@ -171,6 +194,8 @@
             box-shadow: var(--widget-shadow);
             white-space: normal;
         }
+        .msg.assistant .bubble a { color: var(--brand); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+        .msg.assistant .bubble a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 2px; }
 
         .typing { display: inline-flex; gap: .25rem; padding: .2rem 0; }
         .typing span {
@@ -189,6 +214,20 @@
             padding: 1rem 1.5rem;
             margin-top: auto;
         }
+
+        .chat-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
+        .chat-actions button {
+            background: var(--brand-soft);
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            padding: .35rem .75rem;
+            color: var(--brand);
+            font: inherit;
+            font-size: .82rem;
+            cursor: pointer;
+        }
+        .chat-actions button:hover { border-color: var(--brand); }
+        .chat-actions button:disabled { opacity: .55; cursor: not-allowed; }
 
         .composer { display: flex; gap: .75rem; align-items: flex-end; }
 
@@ -278,8 +317,8 @@
     <div id="auth-screen" class="auth-shell hidden">
         <div class="auth-card">
             <div class="auth-header">
-                <div class="logo">S</div>
-                <h1>ورود به دستیار SIMA</h1>
+                <img class="logo" src="/images/brand/mark.svg" alt="">
+                <h1>ورود به دستیار ســـیــمـا</h1>
                 <p>با شماره موبایل وارد شوید</p>
             </div>
 
@@ -290,6 +329,9 @@
                 </div>
                 <button class="btn btn-primary btn-block" id="send-otp-btn">ارسال کد تایید</button>
                 <p class="auth-hint" id="otp-timer"></p>
+                @if (app()->environment('local', 'development') && config('auth.mobile_otp.dev_mode'))
+                    <p class="auth-hint">کد آزمایشی ورود: {{ config('auth.mobile_otp.dev_code') }}</p>
+                @endif
             </div>
 
             <div id="auth-step-otp" class="auth-step hidden">
@@ -299,8 +341,8 @@
                 </div>
                 <button class="btn btn-primary btn-block" id="verify-otp-btn">تایید و ورود</button>
                 <button class="btn btn-text btn-block" id="back-to-phone-btn">بازگشت به شماره موبایل</button>
-                <p class="auth-error text-error" id="auth-error"></p>
             </div>
+            <p class="auth-error text-error" id="auth-error" style="display: none;"></p>
 
             <div class="auth-footer">
                 <span id="auth-status"></span>
@@ -310,9 +352,9 @@
 
     <header>
         <div class="brand">
-            <div class="logo">S</div>
+            <img class="logo" src="/images/brand/mark.svg" alt="">
             <div>
-                <h1>دستیار هوش مصنوعی SIMA</h1>
+                <h1>دستیار هوش مصنوعی ســـیــمـا</h1>
                 <p>پاسخ‌گویی بر پایه داده‌های آگهی‌های شغلی JobVision</p>
             </div>
         </div>
@@ -336,6 +378,9 @@
     </main>
 
     <footer>
+        <div class="chat-actions">
+            <button type="button" data-action="collect-jobvision">دریافت داده و رزومه‌های جدید از JobVision</button>
+        </div>
         <form class="composer" id="composer">
             <textarea id="input" rows="1" placeholder="پیام خود را بنویسید..." autocomplete="off"></textarea>
             <button class="send" id="send" type="submit">ارسال</button>
@@ -345,11 +390,13 @@
 </div>
 
 <script>
-    const ENDPOINT = '/api/v1/chat/query';
-    const COLLECTION = 'jobvision-chat';
-    const TOP_K = 5;
+    const ENDPOINT = '/api/v1/chat/completions';
+    const COLLECTION_ENDPOINT = '/api/v1/chat/collect';
+    const COLLECT_STATUS_ENDPOINT = '/api/v1/chat/collect/status';
     const MODEL = 'youse';
-    const SYSTEM_PROMPT = 'You are a helpful assistant for the JobVision system. Only answer questions related to JobVision job post data and available datasets. If a question is outside the scope of available data, respond that the data is not available in the current version. Answer in the same language the user asked in.';
+    const SESSION_EXPIRED_MESSAGE = @json(__('chat.errors.session_expired', [], 'fa'));
+    const SYSTEM_PROMPT = 'You are ســـیــمـا',
+    let collectPoller = null;  // {timer} | null; running while collection is in-flight. a helpful Persian-first assistant for JobVision. For candidate searches, call the candidates tool and include distinctive Persian and English evidence_terms for every requirement. Review the returned education and experience evidence, then use screen_candidate on the strongest 3-5 profiles when appropriate. Base conclusions only on returned profile evidence; distinguish "not documented" from "does not meet", never invent candidate details, and never expose contact information. Every candidate-search answer must include a concise search-coverage section with the data source, total and searched profile counts, excluded count, source breakdown, and profile-field coverage. State that these are stored-data coverage statistics, not independent validation of resume accuracy. Never reveal chain-of-thought, hidden reasoning, or internal narration; provide only the final user-facing answer. For job-post questions, use the available job-post context. Answer in the same language as the user.';
 
     const OTP_ENDPOINT = '/api/mobile-auth/send-otp';
     const VERIFY_ENDPOINT = '/api/mobile-auth/verify-otp';
@@ -366,6 +413,7 @@
     let history = [];
     let sending = false;
     let authToken = localStorage.getItem(TOKEN_KEY);
+    const responseRenderers = new Map();
 
     // --- Auth helpers ---
     function getAuthHeaders() {
@@ -378,6 +426,31 @@
 
     function setAuthStatus(text) {
         document.getElementById('auth-status').textContent = text || '';
+    }
+
+    function toAsciiDigits(value) {
+        return value
+            .replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
+            .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+    }
+
+    function normalizeIranianPhone(value) {
+        const phone = toAsciiDigits(value).replace(/[\s()-]/g, '');
+
+        if (/^09\d{9}$/.test(phone)) {
+            return '+98' + phone.slice(1);
+        }
+        if (/^9\d{9}$/.test(phone)) {
+            return '+98' + phone;
+        }
+        if (/^98(9\d{9})$/.test(phone)) {
+            return '+' + phone;
+        }
+        if (/^\+98(9\d{9})$/.test(phone)) {
+            return phone;
+        }
+
+        return null;
     }
 
     async function checkAuth() {
@@ -399,21 +472,17 @@
     // --- OTP login flow ---
     document.getElementById('send-otp-btn').addEventListener('click', async () => {
         const phoneInput = document.getElementById('phone-input');
-        const phone = phoneInput.value.trim();
+        const phone = normalizeIranianPhone(phoneInput.value.trim());
+        const err = document.getElementById('auth-error');
+        err.textContent = '';
+        err.style.display = 'none';
         setAuthStatus('');
 
         if (!phone) {
-            return;
-        }
-
-        if (!isPhoneValid(phone)) {
-            const err = document.getElementById('auth-error');
             err.textContent = 'شماره موبایل نامعتبر است.';
             err.style.display = 'block';
             return;
         }
-
-        const normalized = phone.replace(/^0/, '+98');
 
         const btn = document.getElementById('send-otp-btn');
         btn.disabled = true;
@@ -423,7 +492,7 @@
             const res = await fetch(OTP_ENDPOINT, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                body: JSON.stringify({ phone: normalized })
+                body: JSON.stringify({ phone })
             });
             const data = await res.json();
 
@@ -448,12 +517,20 @@
     });
 
     document.getElementById('verify-otp-btn').addEventListener('click', async () => {
-        const phone = document.getElementById('phone-input').value.trim();
-        const code = document.getElementById('otp-input').value.trim();
+        const phone = normalizeIranianPhone(document.getElementById('phone-input').value.trim());
+        const code = toAsciiDigits(document.getElementById('otp-input').value.trim());
+        const err = document.getElementById('auth-error');
+        err.textContent = '';
+        err.style.display = 'none';
         setAuthStatus('');
 
+        if (!phone) {
+            err.textContent = 'شماره موبایل نامعتبر است.';
+            err.style.display = 'block';
+            return;
+        }
+
         if (!code) {
-            const err = document.getElementById('auth-error');
             err.textContent = 'کد تایید وارد کنید.';
             err.style.display = 'block';
             return;
@@ -486,7 +563,7 @@
             setAuthStatus('');
 
             // Welcome message
-            addMessage('assistant', 'سلام! به دستیار هوش مصنوعی SIMA خوش آمدید. چطور می‌توانم کمکتان کنم؟');
+            addMessage('assistant', 'سلام! به دستیار هوش مصنوعی ســـیــمـا خوش آمدید. چطور می‌توانم کمکتان کنم؟');
         } catch (e) {
             const err = document.getElementById('auth-error');
             err.textContent = e.message;
@@ -530,7 +607,7 @@
         messagesEl.scrollTop = messagesEl.scrollHeight;
     }
 
-    function addMessage(role, content) {
+    function addMessage(role, content, format = 'markdown') {
         if (emptyEl) {
             emptyEl.remove();
             emptyEl = null;
@@ -546,7 +623,7 @@
         const bubble = document.createElement('div');
         bubble.className = role === 'assistant' ? 'bubble widget' : 'bubble';
         if (role === 'assistant') {
-            bubble.innerHTML = renderMarkdown(content || '');
+            bubble.innerHTML = renderResponseContent(content || '', format);
         } else {
             bubble.textContent = content;
         }
@@ -610,7 +687,8 @@
     }
 
     // Markdown rendering function (uses marked.js + DOMPurify)
-    function renderMarkdown(text) {
+    function renderMarkdown(content) {
+        const text = typeof content === 'string' ? content : JSON.stringify(content);
         if (!text) return '';
         // Defensive: tolerate marked.js version drift (v4 vs v5+ API surface).
         // Some builds expose `marked()` as a function and others expose `marked.parse()`.
@@ -630,15 +708,53 @@
         }
     }
 
-    function addTypingIndicator() {
+    function registerResponseRenderer(format, renderer) {
+        if (typeof format !== 'string' || !format || typeof renderer !== 'function') {
+            throw new TypeError('Response renderers require a format name and renderer function.');
+        }
+
+        responseRenderers.set(format, renderer);
+    }
+
+    function renderResponseContent(content, format = 'markdown') {
+        const renderer = responseRenderers.get(format) || responseRenderers.get('plain_text');
+        return renderer(content ?? '');
+    }
+
+    registerResponseRenderer('markdown', renderMarkdown);
+    registerResponseRenderer('plain_text', content => {
+        const text = typeof content === 'string' ? content : JSON.stringify(content);
+        return text.replace(/[&<>"']/g, character => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+        }[character]));
+    });
+
+    function addTypingIndicator(message) {
         const wrapper = document.createElement('div');
-        wrapper.className = 'msg assistant';
+        wrapper.className = 'msg progress';
         wrapper.id = 'typing';
 
-        const bubble = document.createElement('div');
-        bubble.className = 'bubble';
-        bubble.innerHTML = '<span class="typing"><span></span><span></span><span></span></span>';
+        const label = document.createElement('div');
+        label.className = 'role';
+        label.textContent = 'وضعیت بررسی';
 
+        const bubble = document.createElement('div');
+        bubble.className = 'bubble progress-card';
+        bubble.setAttribute('role', 'status');
+        bubble.setAttribute('aria-live', 'polite');
+        const indicator = document.createElement('span');
+        indicator.className = 'progress-indicator';
+        indicator.setAttribute('aria-hidden', 'true');
+        const status = document.createElement('span');
+        status.className = 'progress-message';
+        status.textContent = message;
+        bubble.append(indicator, status);
+
+        wrapper.appendChild(label);
         wrapper.appendChild(bubble);
         messagesEl.appendChild(wrapper);
         scrollToEnd();
@@ -646,8 +762,107 @@
         return wrapper;
     }
 
+    function updateProgressIndicator(wrapper, message) {
+        const status = wrapper.querySelector('.progress-message');
+        if (status && message) {
+            status.textContent = message;
+        }
+    }
+
+    async function readChatStream(response, typing) {
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let answer = '';
+        let answerFormat = 'markdown';
+
+        const handleFrame = (frame) => {
+            const lines = frame.split(/\r?\n/);
+            const event = lines.find(line => line.startsWith('event:'))?.slice(6).trim();
+            const dataText = lines
+                .filter(line => line.startsWith('data:'))
+                .map(line => line.slice(5).trimStart())
+                .join('\n');
+
+            if (!event || !dataText) {
+                return;
+            }
+
+            let data;
+            try {
+                data = JSON.parse(dataText);
+            } catch (error) {
+                throw new Error('پاسخ جریانی سرور قابل‌خواندن نیست.');
+            }
+
+            if (event === 'status') {
+                const message = data.step === 'preparing_answer' || data.step === 'thinking'
+                    ? 'در حال آماده‌سازی پاسخ نهایی...'
+                    : data.message;
+                updateProgressIndicator(typing, message);
+            } else if (event === 'tool_execution_start') {
+                const messages = {
+                    candidates: 'در حال جست‌وجوی پروفایل‌های ذخیره‌شده...',
+                    screen_candidate: 'در حال ارزیابی شواهد پروفایل‌ها با معیارهای شغل...',
+                    retrieve_context: 'در حال بازیابی اطلاعات مرتبط...'
+                };
+                updateProgressIndicator(typing, messages[data.tool] || 'در حال اجرای مرحلهٔ بعدی بررسی...');
+            } else if (event === 'tool_execution_end') {
+                if (data.tool === 'candidates' && data.result?.search_stats) {
+                    const stats = data.result.search_stats;
+                    const sources = Object.entries(stats.source_breakdown || {})
+                        .map(([source, count]) => `${source}: ${count}`)
+                        .join('، ');
+                    updateProgressIndicator(
+                        typing,
+                        `${stats.searched_profiles} پروفایل از پایگاه ذخیره‌شده بررسی شد${sources ? ` (${sources})` : ''}؛ ${stats.matched_profiles} مورد نشانهٔ اولیه دارند. در حال بررسی شواهد...`
+                    );
+                } else if (data.tool === 'candidates' && data.result?.matched_count !== undefined) {
+                    updateProgressIndicator(typing, `${data.result.matched_count} مورد دارای نشانهٔ اولیه است؛ در حال بررسی شواهد...`);
+                }
+            } else if (event === 'assistant_message') {
+                answer = data.content || '';
+                answerFormat = data.content_format || 'markdown';
+            } else if (event === 'error') {
+                throw new Error(data.message || 'در پردازش درخواست خطایی رخ داد.');
+            }
+        };
+
+        try {
+            while (true) {
+                const { value, done } = await reader.read();
+                buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+
+                let boundary;
+                while ((boundary = buffer.search(/\r?\n\r?\n/)) !== -1) {
+                    const frame = buffer.slice(0, boundary);
+                    const separator = buffer.slice(boundary).match(/^\r?\n\r?\n/)[0];
+                    buffer = buffer.slice(boundary + separator.length);
+                    handleFrame(frame);
+                }
+
+                if (done) {
+                    break;
+                }
+            }
+
+            if (buffer.trim()) {
+                handleFrame(buffer);
+            }
+        } finally {
+            reader.releaseLock();
+        }
+
+        return { content: answer, format: answerFormat };
+    }
+
     async function sendMessage(text) {
         if (sending || !text.trim()) {
+            return;
+        }
+
+        if (/^(?:get\s+data|start\s+collection|دریافت\s+(?:دیتا|داده(?:ها)?|رزومه(?:ها)?)(?:\s+و\s+رزومه(?:های)?\s+جدید)?(?:\s+از\s+jobvision)?|داده(?:ها)?\s+را\s+دریافت\s+کن)$/i.test(text.trim())) {
+            await collectJobVisionData(text.trim());
             return;
         }
 
@@ -657,7 +872,10 @@
 
         history.push({ role: 'user', content: text });
         addMessage('user', text);
-        const typing = addTypingIndicator();
+        const isCandidateSearch = /کارجو|کاندید|candidate|رزومه|غربال|screen|hpht|مهندس مکانیک/i.test(text);
+        const typing = addTypingIndicator(isCandidateSearch
+            ? 'شرح شغل را به معیارهای ارزیابی تبدیل می‌کنم، پروفایل‌های کارجویان را جست‌وجو می‌کنم و شواهد هر معیار را بررسی می‌کنم...'
+            : 'در حال بررسی اطلاعات مرتبط و آماده‌سازی پاسخ...');
 
         try {
             const response = await fetch(ENDPOINT, {
@@ -666,21 +884,20 @@
                 body: JSON.stringify({
                     model: MODEL,
                     messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...history],
-                    collection_id: COLLECTION,
-                    top_k: TOP_K,
                     temperature: 0.3,
-                    max_tokens: 1000
+                    max_tokens: 1000,
+                    stream: true,
+                    tool_choice: isCandidateSearch ? 'required' : 'auto'
                 })
             });
 
-            const payload = await response.json().catch(() => null);
-
             if (!response.ok) {
+                const payload = await response.json().catch(() => null);
                 if (response.status === 401) {
                     localStorage.removeItem(TOKEN_KEY);
                     authToken = null;
                     checkAuth();
-                    throw new Error('월습니다.');
+                    throw new Error(SESSION_EXPIRED_MESSAGE);
                 }
                 const detail = payload?.messages
                     ? Object.values(payload.messages).flat().join(' ')
@@ -689,18 +906,81 @@
                 throw new Error(detail);
             }
 
-            const answer = payload?.data?.choices?.[0]?.message?.content;
+            const answer = await readChatStream(response, typing);
 
-            if (!answer) {
+            if (!answer.content) {
                 throw new Error('پاسخی از سرور دریافت نشد.');
             }
 
             typing.remove();
-            addMessage('assistant', answer);
-            history.push({ role: 'assistant', content: answer });
+            addMessage('assistant', answer.content, answer.format);
+            history.push({ role: 'assistant', content: answer.content });
         } catch (error) {
             typing.remove();
             addMessage('error', 'خطا در ارتباط با دستیار: ' + error.message);
+        } finally {
+            sending = false;
+            sendEl.disabled = false;
+            inputEl.disabled = false;
+            inputEl.focus();
+        }
+    }
+
+    async function collectJobVisionData(text) {
+        if (sending) {
+            return;
+        }
+
+        sending = true;
+        sendEl.disabled = true;
+        inputEl.disabled = true;
+        addMessage('user', text);
+        const progress = addTypingIndicator('در حال دریافت آگهی‌ها و رزومه‌های JobVision؛ لطفاً تا پایان عملیات منتظر بمانید...');
+        const statusUpdate = setInterval(pollStatus, 1500);
+        function pollStatus() {
+            fetch(COLLECT_STATUS_ENDPOINT, { headers: getAuthHeaders(), method: 'GET' })
+                .then(r => r.json().catch(() => null))
+                .then(result => {
+                    if (!result || !result.data) return;
+                    const d = result.data;
+                    const next = `در حال دریافت آگهی‌ها و رزومه‌های JobVision...${d.current} مورد${d.total > 0 ? ` / ${d.total} صفحه` : ''}${d.remaining > 0 ? ` - ${d.remaining} باقی مانده` : ''}`;
+                    updateProgressIndicator(progress, next);
+                })
+                .catch(() => {});
+        }
+
+        try {
+            const response = await fetch(COLLECTION_ENDPOINT, {
+                method: 'POST',
+                headers: getAuthHeaders(),
+                body: JSON.stringify({})
+            });
+            const result = await response.json().catch(() => null);
+
+            if (!response.ok) {
+                if (response.status === 401) {
+                    localStorage.removeItem(TOKEN_KEY);
+                    authToken = null;
+                    checkAuth();
+                }
+
+                throw new Error(result?.message || result?.error || ('خطای ' + response.status));
+            }
+
+            const answer = [
+                result.message,
+                `آگهی‌ها: ${result.job_posts.count} مورد در ${result.job_posts.page_count} صفحه`,
+                `رزومه‌ها: ${result.applications.stored} مورد ذخیره شد؛ ${result.applications.failed} مورد ناموفق بود.`,
+                result.complete ? '' : 'وضعیت: دریافت کامل نیست؛ نتیجه را بررسی کنید.'
+            ].filter(Boolean).join('\n');
+
+            clearInterval(statusUpdate);
+            progress.remove();
+            addMessage('assistant', answer);
+        } catch (error) {
+            clearInterval(statusUpdate);
+            progress.remove();
+            addMessage('error', 'خطا در دریافت داده‌های JobVision: ' + error.message);
         } finally {
             sending = false;
             sendEl.disabled = false;
@@ -736,7 +1016,14 @@
     });
 
     document.querySelectorAll('.examples button').forEach((button) => {
-        button.addEventListener('click', () => sendMessage(button.textContent.trim()));
+        button.addEventListener('click', () => {
+            const text = button.textContent.trim();
+            sendMessage(text);
+        });
+    });
+
+    document.querySelectorAll('.chat-actions [data-action="collect-jobvision"]').forEach((button) => {
+        button.addEventListener('click', () => collectJobVisionData(button.textContent.trim()));
     });
 </script>
 </body>

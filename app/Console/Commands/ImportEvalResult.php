@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 /**
  * Import evaluation results produced by the sima-nlp-worker.
  *
- * This is Step C of the SIMA offline artifact handshake:
+ * This is Step C of the ســـیــمـا offline artifact handshake:
  *
  *   Step A (server)      php artisan sima:export-pending-eval --job-id=1 --out=eval_input.json
  *   Step B (workstation) python run_eval.py --input=eval_input.json --output=eval_result.json
@@ -27,7 +27,7 @@ class ImportEvalResult extends Command
                             {input : Path to the eval_result.json artifact}
                             {--dry-run : Validate the artifact only, do not persist anything}';
 
-    protected $description = 'Import sima-nlp-worker evaluation results into SIMA';
+    protected $description = 'Import sima-nlp-worker evaluation results into ســـیــمـا';
 
     public function handle(ArtifactSchemaValidator $validator): int
     {

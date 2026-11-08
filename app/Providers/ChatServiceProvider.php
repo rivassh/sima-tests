@@ -102,7 +102,6 @@ class ChatServiceProvider extends ServiceProvider
                 retriever: $app->make(RagRetrieverInterface::class),
                 history: $app->make(ConversationHistoryService::class),
                 toolRegistry: $app->make(ToolRegistry::class),
-                profiles: $app->make(JobProfileRegistry::class),
             );
         });
 

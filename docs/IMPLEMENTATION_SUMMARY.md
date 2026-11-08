@@ -1,4 +1,4 @@
-## SIMA - Core Modules Implementation Summary
+## ســـیــمـا - Core Modules Implementation Summary
 
 ### 1. AI Agentic Orchestration
 **File**: `app/Services/AI/Agents/CandidateScreeningAgent.php`

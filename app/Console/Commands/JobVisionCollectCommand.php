@@ -8,7 +8,7 @@ use Illuminate\Console\Command;
 
 /**
  * Collects job posts (and optionally their applicants) from the JobVision
- * employer API into SIMA's `job_posts` / `candidates` tables.
+ * employer API into ســـیــمـا's `job_posts` / `candidates` tables.
  */
 class JobVisionCollectCommand extends Command
 {
@@ -31,7 +31,7 @@ class JobVisionCollectCommand extends Command
             $this->error('Job post collection failed: '.($result['error'] ?? 'unknown error'));
 
             if ($result['token_expired'] ?? false) {
-                $this->line('Set a fresh token with: php artisan jobvision:set-token {token}');
+                $this->line('Refresh the token securely with: php artisan jobvision:set-token (hidden prompt) or reload JOBVISION_AUTH_TOKEN and run php artisan jobvision:set-token --from-env.');
             }
 
             return self::FAILURE;

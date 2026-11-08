@@ -10,26 +10,38 @@ use Illuminate\Console\Command;
  */
 class JobVisionSetTokenCommand extends Command
 {
-    protected $signature = 'jobvision:set-token {token?}';
+    protected $signature = 'jobvision:set-token {--from-env : Store JOBVISION_AUTH_TOKEN from the loaded environment}';
 
-    protected $description = 'Set the JobVision API bearer token (read from the argument or JOBVISION_AUTH_TOKEN)';
+    protected $description = 'Securely store a JobVision API bearer token in the configured cache';
 
     public function handle(JobVisionTokenRepository $repository): int
     {
-        $token = $this->argument('token') ?: config('services.jobvision.auth_token');
+        $token = $this->option('from-env')
+            ? config('services.jobvision.auth_token')
+            : $this->secret('JobVision employer bearer token');
 
         if (! $token) {
-            $this->error('No token provided. Pass it as an argument or set JOBVISION_AUTH_TOKEN in .env');
+            $this->error($this->option('from-env')
+                ? 'JOBVISION_AUTH_TOKEN is not configured in the loaded environment.'
+                : 'No token was entered.');
 
             return self::FAILURE;
         }
 
-        $repository->setToken($token);
+        try {
+            $repository->setToken($token);
+        } catch (\InvalidArgumentException $exception) {
+            $this->error($exception->getMessage());
+
+            return self::FAILURE;
+        }
+
+        unset($token);
 
         $remaining = $repository->getTokenRemainingTime();
         $this->info($remaining > 0
-            ? "Token stored. Valid for approximately {$remaining} minute(s)."
-            : 'Token stored.');
+            ? "Token stored securely. Expires in approximately {$remaining} minute(s)."
+            : 'Token stored securely. The provider did not expose a readable expiry.');
 
         return self::SUCCESS;
     }

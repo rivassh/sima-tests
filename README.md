@@ -1,58 +1,129 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# ســـیــمـا
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+ســـیــمـا is an AI-powered talent operations platform for recruiting, screening, and HR workflow automation. It combines Laravel-based application services, candidate intelligence, retrieval-augmented chat, and domain-specific evaluation flows in a single product surface.
 
-## About Laravel
+## Overview
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+The project is designed for teams that need to:
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- collect and normalize candidate data from multiple sources
+- screen applicants against job requirements and organizational criteria
+- surface AI-assisted analysis through a conversational interface
+- manage HR and talent workflows with structured APIs and dashboards
+- maintain observability and traceability during local development and debugging
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+This repository is a Laravel 13 application with supporting services for PostgreSQL, Redis, Elasticsearch, and AI model integrations. The codebase is organized around HR and talent modules, chat tooling, search services, and operational adapters.
 
-## Learning Laravel
+## Main capabilities
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+- Talent acquisition and candidate evaluation workflows
+- AI-assisted chat, job-aware retrieval, and response generation
+- Screening pipelines for education, experience, and job-fit criteria
+- HR and assessment management modules
+- Role-based access control and application authorization
+- Search indexing and retrieval over structured datasets
+- Docker-based local runtime for application, database, queue, and supporting services
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Feature maturity varies by module. The supplementary documents below include an implementation inventory and point-in-time audit findings; verify them against the current code before relying on their status claims.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+## Stack
 
-## Agentic Development
+- Laravel 13 / PHP 8.3
+- PostgreSQL 16 + pgvector
+- Redis
+- Elasticsearch
+- Docker Compose
+- Vite + Vue frontend tooling
+- `mimo-adapter` for model-provider access
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Local development
+
+### Prerequisites
+
+- Docker Engine and Docker Compose plugin
+- Git
+- A local `.env` file generated from `.env.example`
+- Access to any required provider credentials or service submodules
+
+### Quick start
+
+From the ســـیــمـا project root:
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+cp .env.example .env
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Fill in the local secrets and environment values in `.env`. Keep `APP_KEY` empty during the initial bootstrap so Laravel can generate it automatically.
+
+Start the stack:
+
+```bash
+docker network create sima-net
+docker compose --profile dev up -d --build
+docker compose exec sima-app php artisan key:generate
+docker compose exec sima-app php artisan migrate
+```
+
+If the Docker network already exists, Docker will report it as already present; you can continue with the Compose command. The development stack includes the Laravel app, nginx, PostgreSQL, Redis, the queue worker, and the AI adapter service.
+
+Open the app at [http://localhost:8015](http://localhost:8015). If `NGINX_PORT` is set, nginx listens on that port instead.
+
+Useful routes:
+
+- `/chat` — conversational assistant UI
+- `/dashboard` — operations dashboard
+- `/up` — Laravel health check
+- `/api/v1/health` — API health endpoint
+- `/api/v1/chat/completions` and `/api/v1/chat/query` — chat APIs
+- `/api/v1/talent/screen`, `/api/v1/talent/shortlist-top`, and `/api/v1/talent/screening/{jobId}` — talent screening APIs
+
+## Laravel Telescope
+
+For local debugging and request tracing, the project includes Laravel Telescope. It can record requests, database queries, jobs, cache activity, and exceptions. Telescope is intended for local development; keep it disabled and access-restricted outside that environment.
+
+The package, configuration, provider, and migration are included in the project. Set the following values in `.env` if you want to control the local dashboard:
+
+```env
+TELESCOPE_ENABLED=true
+TELESCOPE_PATH=telescope
+```
+
+Start the development stack, install Composer dependencies, and apply migrations from the app container:
+
+```bash
+docker compose --profile dev up -d --build
+docker compose exec sima-app composer install
+docker compose exec sima-app php artisan migrate
+```
+
+When the app is running locally, open:
+
+```text
+http://localhost:8015/telescope
+```
+
+## Testing
+
+Run the Laravel test suite from the app container:
+
+```bash
+docker compose exec sima-app php artisan test
+```
+
+The PHPUnit configuration uses an in-memory SQLite database for automated tests so the app can validate behavior without depending on the development PostgreSQL instance. For browser-focused QA steps, use [QUICK_START_QA_TESTS.md](QUICK_START_QA_TESTS.md).
+
+## Project documentation
+
+- [Implementation summary](docs/IMPLEMENTATION_SUMMARY.md) — implementation inventory; not a current verification report
+- [JobVision and LinkedIn capability audit](docs/jobvision_linkedin_bdd_audit.md) — point-in-time findings; revalidate before relying on status claims
+- [JobVision-to-chat data flow](docs/jobvision-chat-data-flow.md) — ingestion, chat retrieval, database inventory, and read-only sync checks
+- [Recruiting process](docs/organization/recruiting-process.md) — Persian-language workflow guidance
+- [Leave and attendance](docs/hr/leave-and-attendance.md) — Persian-language HR policy; confirm current policy with HR
+- [Code review standards](docs/engineering/code-review-standards.md) — Persian-language engineering guidance; verify commands against the current environment before running them
+- [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) — deployment notes and operational guidance
+- [QUICK_START_QA_TESTS.md](QUICK_START_QA_TESTS.md) — browser-based QA checklist and smoke flows
+- [CHANGELOG.md](CHANGELOG.md) — notable project changes
 
 ## Contributing
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Before modifying a module, review the related implementation and tests. Keep local credentials, service keys, and environment values out of git history, and document user-visible or operational changes clearly.

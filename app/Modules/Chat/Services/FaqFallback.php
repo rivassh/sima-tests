@@ -21,7 +21,7 @@ class FaqFallback
      * latest message (case-insensitive substring).
      */
     protected array $entries = [
-        'what is sima' => 'SIMA is an enterprise talent management platform with AI-powered chatbot, resume ingestion, Elasticsearch search, and RBAC.',
+        'what is sima' => 'ســـیــمـا is an enterprise talent management platform with AI-powered chatbot, resume ingestion, Elasticsearch search, and RBAC.',
         'what is the chat endpoint' => 'POST /api/v1/chat/completions — OpenAI-compatible chat completions. Set stream=true for SSE streaming.',
         'how do I search candidates' => 'Use the candidates tool or call GET /api/v1/hr/candidates with search, status, source filters and pagination.',
         'what models are supported' => 'youse and cohere/north-mini-code:free. Other models are blocked by the StreamGuard whitelist.',

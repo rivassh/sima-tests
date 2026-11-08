@@ -6,13 +6,13 @@ services:
     # Laravel runtime env and a line there would replace the active set):
     #
     #   "dev"       = full development stack (app + nginx + test + db +
-    #                 redis + phpmyadmin)
+    #                 redis + mimo-adapter + phpmyadmin)
     #                 -> docker compose --profile dev up -d
     #   "sima-core" = lightweight production stack (app + db + redis only)
     #                 -> docker compose --profile sima-core up -d
     #
-    # All outbound NLP runs out-of-band on the workstation; the core stack
-    # holds no Python/Hazm daemon and stays below 1.5 GB.
+    # The OpenAI-compatible mimo-adapter runs in this stack. Heavy NLP/Hazm
+    # processing remains out-of-band.
     # ----------------------------------------------------------------------
     sima-app:
         image: sima-app:latest
@@ -26,9 +26,9 @@ services:
             - './.env:/var/www/websites/sima/.env'
         restart: unless-stopped
         networks:
-            - sail
+            - sima-net
         environment:
-            - APP_NAME=SIMA
+            - APP_NAME=ســـیــمـا
             - APP_ENV=local
             - APP_DEBUG=true
             - APP_URL=http://localhost
@@ -38,13 +38,17 @@ services:
             - DB_DATABASE=sima
             - DB_USERNAME=sima
             - DB_PASSWORD=secret
-            - CACHE_STORE=database
-            - QUEUE_CONNECTION=database
+            - CACHE_STORE=redis
+            - QUEUE_CONNECTION=redis
             - SESSION_DRIVER=file
+            - LLM_BASE_URL=http://mimo-adapter:8000
         ports:
           - 8089:8000
         depends_on:
-            - sima-db
+            sima-db:
+                condition: service_started
+            mimo-adapter:
+                condition: service_healthy
 
     sima-worker:
         image: sima-app:latest
@@ -55,9 +59,9 @@ services:
             - './:/var/www/websites/sima:cached'
             - './.env:/var/www/websites/sima/.env'
         networks:
-            - sail
+            - sima-net
         environment:
-            - APP_NAME=SIMA
+            - APP_NAME=ســـیــمـا
             - APP_ENV=production
             - APP_DEBUG=false
             - APP_URL=http://localhost
@@ -70,12 +74,48 @@ services:
             - REDIS_HOST=sima-redis
             - REDIS_PASSWORD=null
             - REDIS_PORT=6379
-            - CACHE_STORE=database
-            - QUEUE_CONNECTION=database
+            - CACHE_STORE=redis
+            - QUEUE_CONNECTION=redis
             - SESSION_DRIVER=file
+            - LLM_BASE_URL=http://mimo-adapter:8000
         command: ["php", "artisan", "queue:work", "--sleep=2", "--tries=3", "--max-time=3600"]
         depends_on:
-            - sima-db
+            sima-db:
+                condition: service_started
+            mimo-adapter:
+                condition: service_healthy
+
+    mimo-adapter:
+        profiles: ["dev", "sima-core"]
+        build:
+            context: ./services/modular-mimo-adapter
+            dockerfile: Dockerfile
+        restart: unless-stopped
+        mem_limit: 256m
+        environment:
+            PORT: 8000
+            MODEL_NAME: ${LLM_DEFAULT_MODEL:-youse}
+            UPSTREAM_MODEL: ${DEFAULT_MODEL:-cohere/north-mini-code:free}
+            OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
+            KEYS_FILE: /app/data/api-keys.txt
+            STATE_FILE: /app/state/key-usage.json
+            DAILY_LIMIT: ${LLM_DAILY_LIMIT:-50}
+            COOLDOWN_SECONDS: ${LLM_KEY_COOLDOWN:-3600}
+        volumes:
+            - ./services/modular-mimo-adapter/api-keys.txt:/app/data/api-keys.txt:ro
+            - mimo-adapter-state:/app/state
+        networks:
+            - sima-net
+        healthcheck:
+            test:
+                - CMD
+                - python
+                - -c
+                - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 10s
 
     sima-nginx:
         image: nginx:alpine
@@ -89,7 +129,7 @@ services:
         depends_on:
             - sima-app
         networks:
-            - sail
+            - sima-net
 
     sima-test:
         image: sima-app:latest
@@ -103,9 +143,9 @@ services:
         depends_on:
             - sima-db
         networks:
-            - sail
+            - sima-net
         environment:
-            - APP_NAME=SIMA
+            - APP_NAME=ســـیــمـا
             - APP_ENV=testing
             - APP_DEBUG=true
             - DB_CONNECTION=pgsql
@@ -134,31 +174,32 @@ services:
             - POSTGRES_DB_TESTING=sima_testing
             - PG_WORKMEM=32MB
         networks:
-            - sail
+            - sima-net
 
-              #    sima-redis:
-              #        image: redis:7-alpine
-              #        restart: unless-stopped
-              #        profiles: ["dev", "sima-core"]
-              #        mem_limit: 128m
-              #        networks:
-              #            - sail
+    sima-redis:
+        image: redis:7-alpine
+        restart: unless-stopped
+        profiles: ["dev", "sima-core"]
+        mem_limit: 128m
+        networks:
+            - sima-net
 
-              #    sima-phpmyadmin:
-              #        image: phpmyadmin/phpmyadmin
-              #        restart: unless-stopped
-              #        profiles: ["dev"]
-              #        ports:
-              #            - '8087:80'
-              #        environment:
-              #            - PMA_HOST=sima-db
-              #            - MYSQL_ROOT_PASSWORD=secret
-              #        networks:
-              #            - sail
+    sima-phpmyadmin:
+        image: phpmyadmin/phpmyadmin
+        restart: unless-stopped
+        profiles: ["dev"]
+        ports:
+            - '8087:80'
+        environment:
+            - PMA_HOST=sima-db
+            - MYSQL_ROOT_PASSWORD=secret
+        networks:
+            - sima-net
 
 networks:
-    sail:
+    sima-net:
         external: true
 
 volumes:
     sima-db-data:
+    mimo-adapter-state:

@@ -26,8 +26,6 @@ class ChatQueryService
 
     protected IntentParser $intentParser;
 
-    protected JobProfileRegistry $profiles;
-
     protected PromptBuilder $promptBuilder;
 
     protected RagRetrieverInterface $retriever;
@@ -51,8 +49,7 @@ class ChatQueryService
         PromptBuilder $promptBuilder,
         RagRetrieverInterface $retriever,
         ConversationHistoryService $history,
-        ToolRegistry $toolRegistry,
-        JobProfileRegistry $profiles
+        ToolRegistry $toolRegistry
     ) {
         $this->llmProvider = $llmProvider;
         $this->intentParser = $intentParser;
@@ -60,7 +57,6 @@ class ChatQueryService
         $this->retriever = $retriever;
         $this->history = $history;
         $this->toolRegistry = $toolRegistry;
-        $this->profiles = $profiles;
     }
 
     /**
@@ -89,44 +85,43 @@ class ChatQueryService
         // a question about a candidate reaches the `candidates` corpus instead
         // of always hitting job posts.
         $intent = $this->intentParser->classify($messages);
+
+        $matchedCandidateProfile = $this->resolveCandidateSearchProfile($messages, $intent);
+        if ($matchedCandidateProfile !== null && $this->toolRegistry->has('candidates')) {
+            try {
+                $result = $this->toolRegistry->call('candidates', [
+                    'job_requirements' => $matchedCandidateProfile['requirements'],
+                    'limit' => 5,
+                ]);
+            } catch (\Throwable $e) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Failed to search stored candidate profiles: '.$e->getMessage(),
+                ], 500);
+            }
+
+            $answer = $this->formatCandidateSearchResult($matchedCandidateProfile['profile'], $result);
+            $this->history->persist($messages, $stored, $conversation, $answer, [
+                'intent' => $intent['intent'],
+                'channel' => 'completions',
+                'matched_profile' => $matchedCandidateProfile['profile']['title'],
+                'content_format' => 'markdown',
+                'tool_rounds' => 0,
+            ]);
+
+            return $this->formatResponse([
+                'choices' => [[
+                    'message' => ['content' => $answer],
+                    'finish_reason' => 'stop',
+                ]],
+            ], $model, (int) $conversation->id);
+        }
+
         $contextCollection = $this->intentParser->resolveCollection($messages, $contextCollection);
 
         // Ground the prompt with retrieved knowledge BEFORE the tool loop, so
         // a tool-calling turn still sees the same context a plain turn does.
         $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
-
-        // --- Auto-inject JobProfileRegistry requirements for candidate_search ---
-        // When user asks "find laboratory technician candidate", auto-populate
-        // job_requirements from a pre-seeded profile so the LLM doesn't ask
-        // the user to extract a requirements matrix manually.
-        if ($intent['intent'] ?? null === 'candidate_search') {
-            $lastUserMessage = $this->getLastUserMessage($messages);
-            if ($lastUserMessage) {
-                $matchedProfile = JobProfileRegistry::matchFromMessage($lastUserMessage['content'] ?? '');
-                if ($matchedProfile) {
-                    $reqArray = JobProfileRegistry::getRequirements($matchedProfile['title']);
-                    if (! empty($reqArray)) {
-                        $requirementsText = 'Job requirements for this candidate search:
-';
-                        foreach ($reqArray as $i => $req) {
-                            $priorityMap = ['required' => 'Required', 'important' => 'Important', 'nice_to_have' => 'Nice to have'];
-                            $priority = $priorityMap[$req['priority'] ?? 'required'] ?? 'Required';
-                            $cat = ucfirst($req['category'] ?? 'technical');
-                            $skill = $req['skill'] ?? 'skill';
-                            $exp = $req['min_experience'] !== null ? 'min. '.$req['min_experience'].' yr exp' : 'no exp requirement';
-                            $requirementsText .= '- '.($i + 1).'. '.$skill.' ['.$priority.'] ('.$cat.'): '.$exp."\n";
-                        }
-                        $enhancedMessages[] = [
-                            'role' => 'developer',
-                            'content' => "You are searching for candidates for the role matched to the user's request. Use the following pre-defined job requirements matrix when calling the `candidates` tool. Do NOT ask the user to provide requirements — use these exact arguments:
-".trim($requirementsText).'
-IMPORTANT: The candidates tool expects a `job_requirements` array where each item has `skill`, `weight` (0-1), `priority` (required/important/nice_to_have), `category` (technical/cultural/experience), and `min_experience` (integer or null). Fill these fields from the requirements above. Return candidates sorted by relevance_score. Do not include any text outside the tool call.',
-                        ];
-                    }
-                }
-            }
-        }
-        // -----------------------------------------------------------------
 
         try {
             $response = $this->llmProvider->completeWithTools($enhancedMessages, $tools, $model, $temperature, $maxTokens, $toolChoice);
@@ -191,10 +186,17 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
             }
         }
 
-        $answer = $response['choices'][0]['message']['content'] ?? $response['content'] ?? '';
+        $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
+        if ($answer === '') {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
+            ], 502);
+        }
         $this->history->persist($messages, $stored, $conversation, (string) $answer, [
             'intent' => $intent['intent'] ?? null,
             'channel' => 'completions',
+            'content_format' => 'markdown',
             'tool_rounds' => $round,
         ]);
 
@@ -254,7 +256,13 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
             ], 500);
         }
 
-        $answer = $response['choices'][0]['message']['content'] ?? $response['content'] ?? '';
+        $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
+        if ($answer === '') {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
+            ], 502);
+        }
         $this->history->persist($messages, $stored, $conversation, (string) $answer, [
             'intent' => $intent['intent'] ?? null,
             'channel' => 'completions',
@@ -289,7 +297,13 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
                 ], 500);
             }
 
-            $answer = $response['choices'][0]['message']['content'] ?? $response['content'] ?? '';
+            $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
+            if ($answer === '') {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
+                ], 502);
+            }
             $this->history->persist($messages, $stored, $conversation, (string) $answer, [
                 'intent' => $intent['intent'] ?? null,
                 'channel' => 'query',
@@ -325,7 +339,13 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
             ], 500);
         }
 
-        $answer = $response['choices'][0]['message']['content'] ?? $response['content'] ?? '';
+        $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
+        if ($answer === '') {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
+            ], 502);
+        }
         $this->history->persist($messages, $stored, $conversation, (string) $answer, [
             'intent' => $intent['intent'] ?? null,
             'channel' => 'query',
@@ -458,9 +478,18 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
 
     protected function formatResponse(array $response, string $model, ?int $conversationId = null, array $executedToolCalls = []): JsonResponse
     {
+        $content = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
+        if ($content === '') {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
+            ], 502);
+        }
+
         $message = [
             'role' => 'assistant',
-            'content' => $response['choices'][0]['message']['content'] ?? $response['content'] ?? '',
+            'content' => $content,
+            'content_format' => 'markdown',
         ];
 
         // Surface the tool calls so the client can render what was produced.
@@ -492,6 +521,168 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
         ]);
     }
 
+    protected function sanitizeAssistantContent(string $content): string
+    {
+        $content = preg_replace('/<(think|analysis|internal)>.*?(?:<\/\1>|$)/isu', '', $content) ?? $content;
+        $content = preg_replace('/\*\*think:\s*.*?\*\*/isu', '', $content) ?? $content;
+        $content = trim($content);
+
+        if (preg_match('/^\s*(?:#{1,6}\s*)?(?:\*\*)?(?:internal monologue|monologue|reasoning|analysis|thinking|the user asks|the user|we need to|i need to|let(?:\'|’)s (?:call|think)|step\s+\d+|phase\s+\d+|round\s+\d+|مرحله(?:‌ای)? که انجام می‌دهم|استدلال)(?:\*\*)?(?:\s*[:：.]|\s|$)/iu', $content)) {
+            $finalMarker = '/(?:final answer|the actual answer|final response|answer\s*[:：]|پاسخ نهایی|پاسخ پایانی|نتیجه نهایی)\s*/iu';
+            if (preg_match_all($finalMarker, $content, $matches, PREG_OFFSET_CAPTURE) > 0) {
+                $lastMarker = end($matches[0]);
+                $content = substr($content, $lastMarker[1]);
+            } else {
+                return '';
+            }
+        }
+
+        return trim($content);
+    }
+
+    /**
+     * Resolve a registered role profile only for candidate-search turns.
+     *
+     * @param array<string,mixed> $intent
+     * @return array{profile: array<string,mixed>, requirements: array<int,array<string,mixed>>}|null
+     */
+    protected function resolveCandidateSearchProfile(array $messages, array $intent): ?array
+    {
+        if (($intent['intent'] ?? null) !== 'candidate_search') {
+            return null;
+        }
+
+        $lastUserMessage = $this->getLastUserMessage($messages);
+        if ($lastUserMessage === null) {
+            return null;
+        }
+
+        $profile = JobProfileRegistry::matchFromMessage((string) ($lastUserMessage['content'] ?? ''));
+        if ($profile === false) {
+            return null;
+        }
+
+        $requirements = JobProfileRegistry::getRequirements($profile['title']);
+        if ($requirements === []) {
+            return null;
+        }
+
+        return ['profile' => $profile, 'requirements' => $requirements];
+    }
+
+    /**
+     * Build a deterministic, auditable first-pass report from candidate evidence.
+     *
+     * @param array<string,mixed> $profile
+     * @param array<string,mixed> $result
+     */
+    protected function formatCandidateSearchResult(array $profile, array $result): string
+    {
+        $stats = $result['search_stats'] ?? [];
+        $searched = (int) ($stats['searched_profiles'] ?? 0);
+        $coverage = $stats['profile_field_coverage'] ?? [];
+        $lines = [
+            '## آمار دامنه جست‌وجو',
+            '- منبع داده: پروفایل‌های ذخیره‌شده‌ی کارجویان؛ جریان کاری: '.($profile['title'] ?? 'candidate search'),
+            '- تعداد کل پروفایل‌ها: '.(int) ($stats['total_stored_profiles'] ?? 0),
+            '- تعداد بررسی‌شده: '.$searched,
+            '- تعداد مستثناشده بر اساس وضعیت: '.(int) ($stats['excluded_profiles'] ?? 0),
+            '- تعداد دارای حداقل یک نشانه‌ی واژگانی: '.(int) ($stats['matched_profiles'] ?? $result['matched_count'] ?? 0),
+            '- تعداد نمایش‌داده‌شده در این پاسخ: '.count($result['matches'] ?? []),
+        ];
+
+        $sourceBreakdown = $stats['source_breakdown'] ?? [];
+        $sourceSummary = [];
+        foreach ($sourceBreakdown as $source => $count) {
+            $sourceLabel = $source === 'jobvision' ? 'JobVision' : $source;
+            $sourceSummary[] = $sourceLabel.': '.(int) $count;
+        }
+        $lines[] = '- توزیع منبع: '.($sourceSummary !== [] ? implode('، ', $sourceSummary) : 'ثبت نشده');
+
+        $coverageLabels = [
+            'with_skills' => 'مهارت‌ها',
+            'with_education' => 'تحصیلات',
+            'with_experience' => 'سوابق شغلی',
+            'with_software_skills' => 'مهارت‌های نرم‌افزاری',
+            'with_resume_text' => 'متن رزومه',
+        ];
+        $coverageSummary = [];
+        foreach ($coverageLabels as $key => $label) {
+            $coverageSummary[] = $label.' '.(int) ($coverage[$key] ?? 0).'/'.$searched;
+        }
+        $lines[] = '- پوشش فیلدها: '.implode('؛ ', $coverageSummary);
+        $lines[] = '- آخرین به‌روزرسانی پروفایل‌ها: '.($stats['last_profile_updated_at'] ?? 'نامشخص');
+        $lines[] = '';
+        $lines[] = 'این آمار فقط پوشش داده‌های ذخیره‌شده را نشان می‌دهد و صحت یا کامل‌بودن محتوای رزومه‌ها را مستقلاً تأیید نمی‌کند.';
+        $lines[] = '';
+        $lines[] = '## نتایج بازیابی اولیه (نه تأیید صلاحیت)';
+
+        $matches = $result['matches'] ?? [];
+        if ($matches === []) {
+            $lines[] = 'هیچ نشانه‌ی واژگانی مطابق معیارها در پروفایل‌های بررسی‌شده پیدا نشد؛ این نتیجه به‌تنهایی به معنی نبود کارجوی واجدشرایط نیست.';
+        }
+
+        foreach ($matches as $index => $candidate) {
+            $lines[] = '';
+            $candidateId = (string) ($candidate['id'] ?? '');
+            $candidateName = trim((string) ($candidate['name'] ?? '')) ?: 'نام ثبت نشده';
+            $candidateName = str_replace(['\\', '[', ']'], ['\\\\', '\\[', '\\]'], $candidateName);
+            $candidateLink = $candidateId !== ''
+                ? '['.$candidateName.'](/hr/candidates?candidate_id='.rawurlencode($candidateId).')'
+                : $candidateName;
+            $lines[] = '### نتیجه '.($index + 1).' — '.$candidateLink;
+            $lines[] = '- امتیاز بازیابی واژگانی: '.number_format((float) ($candidate['relevance_score'] ?? 0) * 100, 1).'% (امتیاز صلاحیت شغلی نیست)';
+            if (isset($candidate['experience_years'])) {
+                $lines[] = '- سابقه‌ی کل ثبت‌شده: '.(int) $candidate['experience_years'].' سال؛ این عدد به‌تنهایی سابقه‌ی مرتبط HPHT را ثابت نمی‌کند.';
+            }
+
+            $evidenceHits = array_values(array_filter(
+                $candidate['requirement_hits'] ?? [],
+                fn (array $hit): bool => ! empty($hit['evidence_found'])
+            ));
+            $missingHits = array_values(array_filter(
+                $candidate['requirement_hits'] ?? [],
+                fn (array $hit): bool => empty($hit['evidence_found'])
+            ));
+            $sectionLabels = [
+                'skills' => 'مهارت‌ها',
+                'software_skills' => 'مهارت‌های نرم‌افزاری',
+                'education' => 'تحصیلات',
+                'experience' => 'سوابق شغلی',
+            ];
+
+            if ($evidenceHits !== []) {
+                $lines[] = '- معیارهای دارای نشانه‌ی متنی:';
+                foreach ($evidenceHits as $hit) {
+                    $sections = array_map(
+                        fn (string $section): string => $sectionLabels[$section] ?? $section,
+                        $hit['matched_sections'] ?? []
+                    );
+                    $lines[] = '  - '.($hit['skill'] ?? 'معیار نامشخص').': '.implode('، ', $hit['matched_terms'] ?? [])
+                        .($sections !== [] ? ' (بخش: '.implode('، ', $sections).')' : '');
+                }
+            }
+
+            if ($missingHits !== []) {
+                $lines[] = '- برای این معیارها تطبیق واژگانی پیدا نشد (به معنی رد کارجو نیست): '.implode('؛ ', array_column($missingHits, 'skill'));
+            }
+
+            foreach (['education' => 'تحصیلات ثبت‌شده', 'experience' => 'سوابق شغلی ثبت‌شده'] as $key => $label) {
+                $items = array_slice($candidate[$key] ?? [], 0, 3);
+                if ($items !== []) {
+                    $lines[] = '- '.$label.': '.implode(' | ', $items);
+                }
+            }
+        }
+
+        if (! empty($result['note'])) {
+            $lines[] = '';
+            $lines[] = $result['note'];
+        }
+
+        return implode("\n", $lines);
+    }
+
     protected function getLastUserMessage(array $messages): ?array
     {
         $userMessages = array_filter($messages, fn ($m) => ($m['role'] ?? '') === 'user');
@@ -517,60 +708,33 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
      */
     public function completeWithToolsStreaming(array $messages, string $model, float $temperature, ?int $maxTokens, array $tools, int $maxToolRounds = 5, ?string $conversationId = null, ?string $userId = null, ?string $toolChoice = null, ?string $contextCollection = null): \Generator
     {
-try {
+        $matchedCandidateProfile = null;
+        try {
             $conversation = $this->history->resolveConversation($conversationId, $userId);
             $stored = $this->history->recentMessages((int) $conversation->id);
             $messages = $this->history->merge($messages, $stored);
 
             $intent = $this->intentParser->classify($messages);
             $contextCollection = $this->intentParser->resolveCollection($messages, $contextCollection);
+            $matchedCandidateProfile = $this->resolveCandidateSearchProfile($messages, $intent);
 
-            yield ['event' => 'status', 'data' => ['step' => 'retrieving context', 'message' => 'در حال جستجوی داده‌ها...']];
-
-            if ($intent['intent'] ?? null !== 'candidate_search') {
+            if (($intent['intent'] ?? null) === 'candidate_search') {
+                $enhancedMessages = $messages;
+                yield ['event' => 'status', 'data' => [
+                    'step' => 'preparing_candidate_search',
+                    'message' => 'در حال آماده‌سازی جست‌وجو در پروفایل‌های ذخیره‌شده...',
+                ]];
+            } else {
                 $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
 
                 if ($this->grounding['chunks'] > 0) {
-                    yield ['event' => 'status', 'data' => ['step' => 'context ready', 'chunks' => $this->grounding['chunks'], 'collection' => $this->grounding['collection'], 'message' => $this->grounding['chunks'].' قطعه یافت شد']];
+                    yield ['event' => 'status', 'data' => [
+                        'step' => 'context_ready',
+                        'chunks' => $this->grounding['chunks'],
+                        'collection' => $this->grounding['collection'],
+                        'message' => $this->grounding['chunks'].' قطعه یافت شد',
+                    ]];
                 }
-
-                // --- Auto-inject JobProfileRegistry requirements ---
-                // When user asks "find laboratory technician candidate", auto-populate
-                // job_requirements from a pre-seeded profile so the LLM doesn't ask
-                // the user to provide the requirements matrix manually.
-                $lastUserMessage = $this->getLastUserMessage($messages);
-                if ($lastUserMessage) {
-                    $matchedProfile = JobProfileRegistry::matchFromMessage($lastUserMessage['content'] ?? '');
-                    if ($matchedProfile) {
-                        $reqArray = JobProfileRegistry::getRequirements($matchedProfile['title']);
-                        if (! empty($reqArray)) {
-                            // Build human-readable requirements text
-                            $requirementsText = 'Job requirements for this candidate search:
-';
-                            foreach ($reqArray as $i => $req) {
-                                $priorityMap = ['required' => 'Required', 'important' => 'Important', 'nice_to_have' => 'Nice to have'];
-                                $priority = $priorityMap[$req['priority'] ?? 'required'] ?? 'Required';
-                                $cat = ucfirst($req['category'] ?? 'technical');
-                                $skill = $req['skill'] ?? 'skill';
-                                $exp = $req['min_experience'] !== null ? 'min. '.$req['min_experience'].' yr exp' : 'no exp requirement';
-                                $requirementsText .= '- '.($i + 1).'. '.$skill.' ['.$priority.'] ('.$cat.'): '.$exp."\n";
-                            }
-                            // Inject as a developer/system message so the LLM knows
-                            // exactly what job_requirements to use — it never asks the user.
-                            $enhancedMessages[] = [
-                                'role' => 'developer',
-                                'content' => "You are searching for candidates for the role matched to the user's request. Use the following pre-defined job requirements matrix when calling the `candidates` tool. Do NOT ask the user to provide requirements — use these exact arguments:
-".trim($requirementsText).'
-IMPORTANT: The candidates tool expects a `job_requirements` array where each item has `skill`, `weight` (0-1), `priority` (required/important/nice_to_have), `category` (technical/cultural/experience), and `min_experience` (integer or null). Fill these fields from the requirements above. Return candidates sorted by relevance_score. Do not include any text outside the tool call.',
-                            ];
-
-                            yield ['event' => 'status', 'data' => ['step' => 'analyzing request', 'message' => 'در حال تحلیل درخواست...'.($matchedProfile['title'] ?? '')]];
-                        }
-                    }
-                }
-                // -----------------------------------------------------------------
-            } else {
-                $enhancedMessages = $messages;
             }
         } catch (\Throwable $e) {
             yield ['event' => 'error', 'data' => ['message' => 'Failed to initialize conversation: '.$e->getMessage()]];
@@ -578,7 +742,66 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
             return;
         }
 
-        yield ['event' => 'status', 'data' => ['step' => 'thinking', 'message' => 'در حال تفکر...']];
+        if ($matchedCandidateProfile !== null) {
+            if (! $this->toolRegistry->has('candidates')) {
+                yield ['event' => 'error', 'data' => ['message' => 'جست‌وجوی پروفایل‌های کارجو پیکربندی نشده است.']];
+
+                return;
+            }
+
+            $arguments = [
+                'job_requirements' => $matchedCandidateProfile['requirements'],
+                'limit' => 5,
+            ];
+            $toolCallId = 'candidate-search-'.$conversation->id;
+
+            yield ['event' => 'tool_execution_start', 'data' => [
+                'tool' => 'candidates',
+                'args' => $arguments,
+                'id' => $toolCallId,
+            ]];
+
+            try {
+                $result = $this->toolRegistry->call('candidates', $arguments);
+            } catch (\Throwable $e) {
+                yield ['event' => 'error', 'data' => ['message' => 'جست‌وجوی پروفایل‌های ذخیره‌شده ناموفق بود: '.$e->getMessage()]];
+
+                return;
+            }
+
+            yield ['event' => 'tool_execution_end', 'data' => [
+                'tool' => 'candidates',
+                'result' => $result,
+                'id' => $toolCallId,
+            ]];
+
+            $answer = $this->formatCandidateSearchResult($matchedCandidateProfile['profile'], $result);
+            $this->history->persist($messages, $stored, $conversation, $answer, [
+                'intent' => $intent['intent'] ?? null,
+                'channel' => 'completions',
+                'matched_profile' => $matchedCandidateProfile['profile']['title'],
+                'content_format' => 'markdown',
+                'tool_rounds' => 0,
+            ]);
+
+            yield ['event' => 'status', 'data' => ['step' => 'finalizing', 'message' => 'آمار و شواهد جست‌وجو آماده شد.']];
+            yield ['event' => 'assistant_message', 'data' => [
+                'content' => $answer,
+                'content_format' => 'markdown',
+                'sources' => $this->grounding,
+                'tool_calls' => [[
+                    'id' => $toolCallId,
+                    'type' => 'function',
+                    'function' => ['name' => 'candidates', 'arguments' => json_encode($arguments, JSON_UNESCAPED_UNICODE)],
+                    'result' => $result,
+                ]],
+            ]];
+            yield ['event' => 'done', 'data' => ['message' => '[DONE]']];
+
+            return;
+        }
+
+        yield ['event' => 'status', 'data' => ['step' => 'analyzing_request', 'message' => 'در حال تبدیل درخواست به معیارهای جست‌وجو...']];
 
         try {
             $response = $this->llmProvider->completeWithTools($enhancedMessages, $tools, $model, $temperature, $maxTokens, $toolChoice);
@@ -645,7 +868,7 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
             }
 
             if ($round < $maxToolRounds) {
-                yield ['event' => 'status', 'data' => ['step' => 'thinking', 'message' => 'در حال تفکر...']];
+                yield ['event' => 'status', 'data' => ['step' => 'preparing_answer', 'message' => 'در حال آماده‌سازی پاسخ نهایی...']];
             }
 
             // Follow-up rounds must not force another tool call, otherwise the
@@ -661,7 +884,12 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
 
         yield ['event' => 'status', 'data' => ['step' => 'finalizing', 'message' => 'در حال نوشتن پاسخ...']];
 
-        $answer = $response['choices'][0]['message']['content'] ?? $response['content'] ?? '';
+        $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
+        if ($answer === '') {
+            yield ['event' => 'error', 'data' => ['message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.']];
+
+            return;
+        }
         $this->history->persist($messages, $stored, $conversation, (string) $answer, [
             'intent' => $intent['intent'] ?? null,
             'channel' => 'completions',
@@ -670,6 +898,7 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
 
         yield ['event' => 'assistant_message', 'data' => [
             'content' => $answer,
+            'content_format' => 'markdown',
             'sources' => $this->grounding,
             'tool_calls' => $executedToolCalls,
         ]];
@@ -721,7 +950,7 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
         }
 
         // Progress: thinking/generating
-        yield ['event' => 'status', 'data' => ['step' => 'thinking', 'message' => 'در حال تفکر...']];
+        yield ['event' => 'status', 'data' => ['step' => 'preparing_answer', 'message' => 'در حال آماده‌سازی پاسخ نهایی...']];
 
         try {
             $response = $this->llmProvider->complete($enhancedMessages, $model, $temperature, $maxTokens);
@@ -731,13 +960,19 @@ IMPORTANT: The candidates tool expects a `job_requirements` array where each ite
             return;
         }
 
-        $answer = $response['choices'][0]['message']['content'] ?? $response['content'] ?? '';
+        $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
+        if ($answer === '') {
+            yield ['event' => 'error', 'data' => ['message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.']];
+
+            return;
+        }
         $stored = $this->history->recentMessages((int) $conversation->id);
         $messages = $this->history->merge($messages, $stored);
 
         yield ['event' => 'status', 'data' => ['step' => 'finalizing', 'message' => 'در حال نگارش پاسخ...']];
         yield ['event' => 'assistant_message', 'data' => [
             'content' => $answer,
+            'content_format' => 'markdown',
             'sources' => $this->grounding,
         ]];
         yield ['event' => 'done', 'data' => ['message' => '[DONE]']];

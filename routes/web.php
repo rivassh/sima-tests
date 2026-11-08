@@ -11,6 +11,10 @@ Route::middleware('ensureOtp')->group(function () {
         return view('chat');
     })->name('chat');
 
+    Route::get('/chat/history', function () {
+        return view('chat-history');
+    })->name('chat.history');
+
     /*
      |--------------------------------------------------------------------------
      | HR Dashboard Routes

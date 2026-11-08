@@ -7,7 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 /**
- * Base test case for SIMA.
+ * Base test case for ســـیــمـا.
  *
  * THIS CLASS IS THE LIVE DEFENSE IN AGAINST A LIVE-DB MIGRATION CASCADE. On
  * 2026-10-21 a bare `php artisan test` inside `sima-sima-app-1` fresh-migrated

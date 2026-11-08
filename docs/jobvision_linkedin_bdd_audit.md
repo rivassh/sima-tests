@@ -1,7 +1,7 @@
 # JobVision & LinkedIn Resume Analysis Capability Audit Report
 
 ## Executive Summary
-After a comprehensive read-only audit of the SIMA codebase, the "تحلیل رزومه JobVision و غنی‌سازی LinkedIn" capability is **NOT READY for BDD execution**. While the backend architecture and data persistence layers are implemented, critical components are missing: UI frontend, actual LinkedIn API integration, and running LLM service.
+After a comprehensive read-only audit of the ســـیــمـا codebase, the "تحلیل رزومه JobVision و غنی‌سازی LinkedIn" capability is **NOT READY for BDD execution**. While the backend architecture and data persistence layers are implemented, critical components are missing: UI frontend, actual LinkedIn API integration, and running LLM service.
 
 ## Detailed Findings
 
@@ -196,7 +196,7 @@ JobVision Resume Input
 ## Conclusion
 **BDD Readiness: NOT READY**
 
-The SIMA codebase has a solid architectural foundation for the JobVision/LinkedIn resume analysis capability:
+The ســـیــمـا codebase has a solid architectural foundation for the JobVision/LinkedIn resume analysis capability:
 - ✅ Backend services and data models are implemented
 - ✅ Database persistence layer is complete and tested
 - ✅ API endpoints exist and are secured

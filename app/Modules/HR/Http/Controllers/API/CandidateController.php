@@ -17,16 +17,25 @@ class CandidateController extends Controller
      */
     public function index(IndexCandidatesRequest $request): JsonResponse
     {
+        $candidateId = $request->validated('candidate_id');
         $search = $request->validated('search');
         $status = $request->validated('status');
         $source = $request->validated('source');
         $perPage = (int) $request->validated('per_page', 20);
 
-        $query = Candidate::whereNotIn('status', ['archived', 'rejected']);
+        $query = Candidate::where(function ($query) {
+            $query->whereNull('status')
+                ->orWhereNotIn('status', ['archived', 'rejected']);
+        });
+
+        if ($candidateId !== null) {
+            $query->where('id', $candidateId);
+        }
 
         if ($search !== null && $search !== '') {
             $query->where(function ($q) use ($search) {
-                $q->where('full_name', 'like', "%{$search}%")
+                $q->where('id', $search)
+                  ->orWhere('full_name', 'like', "%{$search}%")
                   ->orWhere('email', 'like', "%{$search}%")
                   ->orWhere('location', 'like', "%{$search}%")
                   ->orWhereRaw('skills::text ILIKE ?', ["%{$search}%"]);

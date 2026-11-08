@@ -1,0 +1,96 @@
+---
+- name: Deploy SIMA to its Docker network
+  hosts: all
+  gather_facts: false
+  vars:
+    sima_project_path: "{{ lookup('ansible.builtin.env', 'SIMA_PROJECT_PATH', default='/opt/ymls/sima') }}"
+    sima_docker_network: "{{ lookup('ansible.builtin.env', 'SIMA_DOCKER_NETWORK', default='sail') }}"
+    sima_source_path: "{{ playbook_dir }}/.."
+  tasks:
+    - name: Validate deployment settings
+      ansible.builtin.assert:
+        that:
+          - sima_project_path.startswith('/')
+          - sima_docker_network | length > 0
+        fail_msg: "SIMA_PROJECT_PATH must be absolute and SIMA_DOCKER_NETWORK must not be empty."
+
+    - name: Verify Docker Compose is available
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - version
+      changed_when: false
+
+    - name: Create the project directory
+      ansible.builtin.file:
+        path: "{{ sima_project_path }}"
+        state: directory
+        owner: "{{ ansible_user }}"
+        mode: "0755"
+      become: true
+
+    - name: Preserve the server-side application environment
+      ansible.builtin.stat:
+        path: "{{ sima_project_path }}/.env"
+      register: sima_runtime_env
+
+    - name: Require a configured application environment
+      ansible.builtin.assert:
+        that:
+          - sima_runtime_env.stat.exists
+          - sima_runtime_env.stat.isreg
+        fail_msg: "Create and configure {{ sima_project_path }}/.env on the server before deploying."
+
+    - name: Preserve the server-side mimo API key file
+      ansible.builtin.stat:
+        path: "{{ sima_project_path }}/services/modular-mimo-adapter/api-keys.txt"
+      register: sima_mimo_keys
+
+    - name: Require the server-side mimo API key file
+      ansible.builtin.assert:
+        that:
+          - sima_mimo_keys.stat.exists
+          - sima_mimo_keys.stat.isreg
+        fail_msg: "Create {{ sima_project_path }}/services/modular-mimo-adapter/api-keys.txt on the server."
+
+    - name: Verify the external Docker network exists
+      ansible.builtin.command:
+        argv:
+          - docker
+          - network
+          - inspect
+          - "{{ sima_docker_network }}"
+      changed_when: false
+
+    - name: Synchronize project files without copying secrets
+      ansible.posix.synchronize:
+        src: "{{ sima_source_path }}/"
+        dest: "{{ sima_project_path }}/"
+        archive: true
+        rsync_opts:
+          - "--exclude=.git/"
+          - "--exclude=.env*"
+          - "--exclude=vendor/"
+          - "--exclude=node_modules/"
+          - "--exclude=storage/logs/"
+          - "--exclude=storage/framework/cache/"
+          - "--exclude=services/modular-mimo-adapter/api-keys.txt"
+
+    - name: Build and start the SIMA core stack
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - -f
+          - docker-compose.yml
+          - -f
+          - deploy/docker-compose.deploy.yml
+          - --profile
+          - sima-core
+          - up
+          - -d
+          - --build
+        chdir: "{{ sima_project_path }}"
+      environment:
+        SIMA_DOCKER_NETWORK: "{{ sima_docker_network }}"

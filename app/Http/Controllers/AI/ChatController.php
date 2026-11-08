@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 use Throwable;
 
 /**
- * Legacy AI chat endpoints (backward-compatible surface for the SIMA chatbot).
+ * Legacy AI chat endpoints (backward-compatible surface for the ســـیــمـا chatbot).
  *
  * The canonical, tested API lives in the Chat module at
  * /api/v1/chat/completions and /api/v1/chat/query. These controllers mirror

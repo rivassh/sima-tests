@@ -5,8 +5,8 @@ namespace App\Services\Chat\Parsers;
 /**
  * JobVisionResponseNormalizer
  *
- * Ported from cchat and extended for SIMA's `job_posts` schema: the cchat
- * version only mapped the fields its own snapshot table needed, while SIMA's
+ * Ported from cchat and extended for ســـیــمـا's `job_posts` schema: the cchat
+ * version only mapped the fields its own snapshot table needed, while ســـیــمـا's
  * table also carries company, description, skills, experience and employment
  * type — all of which the RAG layer reads.
  *
