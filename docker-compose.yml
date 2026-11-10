@@ -24,6 +24,8 @@ services:
         volumes:
             - './:/var/www/websites/sima:cached'
             - './.env:/var/www/websites/sima/.env'
+            - 'sima-storage-framework:/var/www/websites/sima/storage/framework'
+            - 'sima-storage-logs:/var/www/websites/sima/storage/logs'
         restart: unless-stopped
         networks:
             - sima-net
@@ -58,6 +60,8 @@ services:
         volumes:
             - './:/var/www/websites/sima:cached'
             - './.env:/var/www/websites/sima/.env'
+            - 'sima-storage-framework:/var/www/websites/sima/storage/framework'
+            - 'sima-storage-logs:/var/www/websites/sima/storage/logs'
         networks:
             - sima-net
         environment:
@@ -140,6 +144,8 @@ services:
         volumes:
             - './:/var/www/websites/sima:cached'
             - './.env:/var/www/websites/sima/.env'
+            - 'sima-storage-framework:/var/www/websites/sima/storage/framework'
+            - 'sima-storage-logs:/var/www/websites/sima/storage/logs'
         depends_on:
             - sima-db
         networks:
@@ -203,3 +209,5 @@ networks:
 volumes:
     sima-db-data:
     mimo-adapter-state:
+    sima-storage-framework:
+    sima-storage-logs:
