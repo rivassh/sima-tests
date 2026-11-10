@@ -511,6 +511,7 @@
             // Show OTP input step
             document.getElementById('auth-step-phone').classList.add('hidden');
             document.getElementById('auth-step-otp').classList.remove('hidden');
+            document.getElementById('otp-input').focus();
 
             // Start countdown timer
             startOtpTimer();
