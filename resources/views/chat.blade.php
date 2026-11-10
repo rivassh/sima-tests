@@ -40,17 +40,20 @@
             font-family: system-ui, -apple-system, "Segoe UI", Tahoma, "Iranian Sans", sans-serif;
             font-size: 15px;
             line-height: 1.7;
+            height: 100vh;
+            overflow: hidden;
         }
 
         .shell {
             max-width: 860px;
             margin: 0 auto;
-            min-height: 100vh;
+            height: 100vh;
             display: flex;
             flex-direction: column;
         }
 
         header {
+            flex-shrink: 0;
             display: flex;
             align-items: center;
             justify-content: space-between;
