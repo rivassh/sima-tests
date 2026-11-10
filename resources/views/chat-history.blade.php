@@ -115,10 +115,7 @@
             <h1>سوابق گفتگو</h1>
             <p class="subtitle">گفتگوهای قبلی حساب شما</p>
         </div>
-        <nav class="header-actions" aria-label="ناوبری">
-            <a class="button" href="/">داشبورد</a>
-            <a class="button" href="/chat">گفتگوی جدید</a>
-        </nav>
+        @include('partials.top-menu')
     </header>
 
     <main class="layout">

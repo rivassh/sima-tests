@@ -361,9 +361,8 @@
             </div>
         </div>
         <div class="header-actions">
-            <a class="btn" href="/">داشبورد</a>
             <button class="btn" id="clear" type="button">گفتگوی جدید</button>
-            <button class="btn btn-outline" id="logout-btn">خروج</button>
+            @include('partials.top-menu')
         </div>
     </header>
 
