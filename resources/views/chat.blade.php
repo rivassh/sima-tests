@@ -263,16 +263,18 @@
         .hint { margin: .5rem 0 0; font-size: .75rem; color: var(--muted); }
 
         .auth-shell {
-            max-width: 860px;
-            margin: 0 auto;
-            min-height: 100vh;
+            position: fixed;
+            inset: 0;
+            z-index: 1000;
             display: flex;
-            flex-direction: column;
-            flex: 1;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            background: rgba(15, 23, 42, 0.45);
+            backdrop-filter: blur(2px);
         }
 
         .auth-card {
-            margin: auto;
             max-width: 420px;
             width: 100%;
             background: var(--widget-bg);
