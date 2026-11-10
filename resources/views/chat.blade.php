@@ -327,7 +327,7 @@
             <div id="auth-step-phone" class="auth-step active">
                 <div class="form-group">
                     <label>شماره موبایل</label>
-                    <input type="text" id="phone-input" placeholder="+989123456789" maxlength="15">
+                    <input type="text" id="phone-input" placeholder="09123456789" maxlength="15">
                 </div>
                 <button class="btn btn-primary btn-block" id="send-otp-btn">ارسال کد تایید</button>
                 <p class="auth-hint" id="otp-timer"></p>
