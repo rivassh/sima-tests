@@ -14,6 +14,8 @@
     </div>
 </div>
 
+<button type="button" class="sima-version-badge" id="simaVersionBadge" title="نمایش جزئیات نسخه">v…</button>
+
 <div class="sima-overlay" id="simaVersionOverlay" role="dialog" aria-modal="true" aria-label="نسخه و تغییرات">
     <div class="sima-modal">
         <div class="sima-modal-h">
@@ -50,6 +52,8 @@
 .sima-history li:last-child { border-bottom:0; }
 .sima-history .hash { font-family:ui-monospace,monospace; color:#4f46e5; }
 .sima-history .date { color:#64748b; font-size:.8rem; }
+.sima-version-badge { position:fixed; left:.75rem; bottom:.75rem; z-index:250; border:1px solid #e2e8f0; background:rgba(255,255,255,.92); color:#64748b; font:12px/1.4 ui-monospace,monospace; padding:.3rem .55rem; border-radius:999px; cursor:pointer; box-shadow:0 2px 8px rgba(15,23,42,.08); backdrop-filter:blur(4px); direction:ltr; }
+.sima-version-badge:hover { color:#4f46e5; border-color:#c7d2fe; background:#fff; }
 </style>
 <script>
 (function(){
@@ -72,6 +76,7 @@
       const d = j?.data || {};
       const ver = d.version || '';
       const label = document.getElementById('simaVerLabel'); if (label) label.textContent = ver ? ('نسخه: '+ver) : '';
+      const badge = document.getElementById('simaVersionBadge'); if (badge && ver) badge.textContent = ver;
       const info = document.getElementById('simaVersionInfo'); if (info) info.textContent = ver ? ('نسخه فعلی: '+ver + (d.commit ? ' ('+d.commit+')' : '')) : 'اطلاعات نسخه در دسترس نیست.';
       const ul = document.getElementById('simaVersionHistory');
       if (ul) {
@@ -87,8 +92,9 @@
     } catch(e){ const info=document.getElementById('simaVersionInfo'); if(info) info.textContent='خطا در دریافت اطلاعات نسخه.'; }
   }
   const openBtn = document.getElementById('simaOpenVersion'); if (openBtn) openBtn.addEventListener('click', openVersion);
+  const badgeBtn = document.getElementById('simaVersionBadge'); if (badgeBtn) badgeBtn.addEventListener('click', openVersion);
   const closeBtn = document.getElementById('simaCloseVersion'); if (closeBtn) closeBtn.addEventListener('click', function(){ overlay.classList.remove('open'); });
   overlay.addEventListener('click', function(e){ if (e.target === overlay) overlay.classList.remove('open'); });
-  (async function(){ try{ const token=localStorage.getItem(TOKEN_KEY); const r=await fetch('/api/v1/app/version',{headers:{'Accept':'application/json',...(token?{'Authorization':'Bearer '+token}:{})}}); const j=await r.json().catch(()=>null); const v=j?.data?.version; const label=document.getElementById('simaVerLabel'); if(v&&label) label.textContent='نسخه: '+v; }catch(e){} })();
+  (async function(){ try{ const token=localStorage.getItem(TOKEN_KEY); const r=await fetch('/api/v1/app/version',{headers:{'Accept':'application/json',...(token?{'Authorization':'Bearer '+token}:{})}}); const j=await r.json().catch(()=>null); const v=j?.data?.version; const label=document.getElementById('simaVerLabel'); if(v&&label) label.textContent='نسخه: '+v; const badge=document.getElementById('simaVersionBadge'); if(v&&badge) badge.textContent=v; }catch(e){} })();
 })();
 </script>
