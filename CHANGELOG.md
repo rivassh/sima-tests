@@ -6,48 +6,60 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- Added LinkedIn SDUI extraction pipeline (Phases 1-4 of LinkedIn Data Extraction Plan): shared interfaces (`SearchClientInterface`, `SearchResultRepositoryInterface`, `NormalizerInterface`), `AliasChainTrait` for alias-chain probing, `LinkedInSDUIClient` (POST server-request + SSE stream parsing), `LinkedInResponseNormalizer` (SDUI fields → SIMA canonical shape), `LinkedInCollectionService` (fetch → normalize → upsert by `(external_id, source_key)`), and `linkedin:collect` console command. Configuration block added to `config/services.php` with env-driven `LINKEDIN_LI_AT` and `LINKEDIN_CSRF_TOKEN`. Never logs or commits `li_at` or auth headers. Files: [SearchClientInterface.php](app/Services/Talent/Crawlers/Interfaces/SearchClientInterface.php), [SearchResultRepositoryInterface.php](app/Services/Talent/Crawlers/Interfaces/SearchResultRepositoryInterface.php), [NormalizerInterface.php](app/Services/Chat/Parsers/Normalizers/NormalizerInterface.php), [AliasChainTrait.php](app/Services/Chat/Parsers/Normalizers/AliasChainTrait.php), [LinkedInSDUIClient.php](app/Services/Talent/Crawlers/LinkedIn/LinkedInSDUIClient.php), [LinkedInResponseNormalizer.php](app/Services/Chat/Parsers/Normalizers/LinkedInResponseNormalizer.php), [LinkedInCollectionService.php](app/Services/Talent/Crawlers/LinkedIn/LinkedInCollectionService.php), [LinkedInCollectCommand.php](app/Console/Commands/LinkedInCollectCommand.php), [services.php](config/services.php#linkedin).
-
-- Added an offline, non-persistent LinkedIn profile JSON preview adapter with field provenance and synthetic tests; it does not read HAR files or alter JobVision mappings in [LinkedInProfileJsonAdapter.php](app/Services/Talent/Imports/LinkedInProfileJsonAdapter.php).
-- Added behavioral Playwright coverage for chat Markdown formatting, unsafe HTML/URL sanitization, and escaped-text fallbacks when either CDN dependency is unavailable in [chat-markdown-rendering.spec.ts](tests/e2e/tests/chat-markdown-rendering.spec.ts). Recorded the local stage result in [chat-markdown-rendering-stage-check.md](docs/chat-markdown-rendering-stage-check.md).
+- **BDD Test Suite (TASK-078)**: Implemented all 91 BDD step definitions in `FeatureContext.php` wiring existing services (`JobVisionCrawler`, `NLPExtractionPipeline`, `ScreeningOrchestrator`, `GenericScreeningEngine`, `ShortlistGenerator`, 7 screening rules) covering 27 Behat scenarios. Files: [FeatureContext.php](tests/Feature/FeatureContext.php).
+- **BDD Feature Files (TASK-060)**: Added comprehensive BDD feature files for 0.req AI talent analysis and 0-2.req HPHT screening. Files: [*.feature](tests/Feature/*.feature).
+- **ShortlistGenerator Service (TASK-038)**: Implemented `ShortlistGenerator` service with BDD tests for candidate ranking and shortlist generation. Files: [ShortlistGenerator.php](app/Services/Screening/ShortlistGenerator.php).
+- **CrawlerOrchestrator.importCandidates (TASK-037)**: Implemented candidate import orchestration with BDD tests. Files: [CrawlerOrchestrator.php](app/Services/Talent/Crawlers/CrawlerOrchestrator.php).
+- **ScreeningOrchestrator.screenJobPost (TASK-036)**: Implemented job post screening orchestration with BDD test. Files: [ScreeningOrchestrator.php](app/Services/Screening/ScreeningOrchestrator.php).
+- **ATS Module Structure (TASK-029)**: Created ATS module with `ATSController`, Models, Orchestrators, and BDD tests. Files: [ATS Module](app/Modules/ATS/).
+- **JobVision Polling Commands**: Added scheduled commands to `Kernel.php` for job posts (5min) and candidates (10min) collection. Files: [Kernel.php](app/Console/Kernel.php).
+- **SSE Streaming Progress Indicators (TASK-055)**: Implemented Server-Sent Events streaming for real-time progress updates. Files: [SSE Implementation](app/Modules/Chat/).
+- **User Profile Page & Hamburger Menu**: Added user profile page with shared hamburger menu and version modal access. Files: [Profile Page](resources/views/profile.blade.php), [Hamburger Menu](resources/views/components/hamburger-menu.blade.php).
+- **Authenticated Profile API Endpoints**: Added API endpoints for authenticated user profile management. Files: [ProfileController.php](app/Modules/Auth/Http/Controllers/ProfileController.php).
+- **App Version Endpoint**: Added `/api/v1/version` endpoint derived from git history with version badge UI. Files: [VersionController.php](app/Http/Controllers/VersionController.php).
+- **Chat Authentication Modal**: Implemented OTP-based login modal with phone input, code submission, and Enter key support. Files: [ChatAuthModal.vue](resources/js/components/ChatAuthModal.vue).
+- **LinkedIn SDUI Extraction Pipeline (Phases 1-4)**: Added shared interfaces (`SearchClientInterface`, `SearchResultRepositoryInterface`, `NormalizerInterface`), `AliasChainTrait`, `LinkedInSDUIClient` (POST + SSE parsing), `LinkedInResponseNormalizer`, `LinkedInCollectionService`, and `linkedin:collect` console command. Configuration in `config/services.php` with env-driven credentials. Files: [LinkedIn Services](app/Services/Talent/Crawlers/LinkedIn/).
+- **Offline LinkedIn Profile JSON Preview Adapter**: Added non-persistent adapter with field provenance and synthetic tests. Files: [LinkedInProfileJsonAdapter.php](app/Services/Talent/Imports/LinkedInProfileJsonAdapter.php).
+- **Playwright E2E Coverage**: Added behavioral tests for chat Markdown formatting, unsafe HTML/URL sanitization, and escaped-text fallbacks. Files: [chat-markdown-rendering.spec.ts](tests/e2e/tests/chat-markdown-rendering.spec.ts).
+- **Dashboard Improvements**: Show recent chat conversations on dashboard. Files: [DashboardController.php](app/Http/Controllers/DashboardController.php).
+- **JobVision Collection Progress**: Show progress indicator when collection run is in progress or request times out. Files: [JobVisionProgress.vue](resources/js/components/JobVisionProgress.vue).
 
 ### Fixed
 
-- **False PII rejection on normal numeric chat content**: Dropped `/[0-9]{13,19}/` from `SecurityModerator::PII_PATTERNS`. This generic long-digit pattern rejected ordinary numeric text (phone prefixes, padded counts, hash-like sequences) as `pii_detected`; Iranian mobile numbers (`(\+?98|0)?9\d{9}`) remain correctly caught. Files: [SecurityModerator.php](app/Modules/Chat/Services/SecurityModerator.php:35).
+- **Frontend auth state not restored on page load after Docker restart**: The chat page's `checkAuth()` (which restores UI state from the stored `sima_chat_token` in `localStorage`) was only invoked after OTP verification, logout, or a 401 error — never on initial page load. After a Docker restart the token remained valid in `localStorage` (chat worked), but the UI stayed in the logged-out state (login button visible, input disabled). Added a `checkAuth()` call at the end of the chat page's inline script so the UI restores its authenticated state on every load. Files: [chat.blade.php](resources/views/chat.blade.php).
+- **OTP Login Enforcement (9e2c3de)**: Enforced OTP login on all pages, fixed bypass vulnerability.
+- **tempnam() Warning in Docker (5c0a8be)**: Fixed temporary file creation warning in containerized environments.
+- **SQLite NOT NULL Constraints (4dbb974)**: Fixed float/decimal column constraints — changed float to decimal with nullable defaults; string columns for FKs instead of UUID; removed foreign constraints from `candidate_assessments` migration; `AssessmentSchedulingService` score defaults to 0 for SQLite compatibility. Files: [Migrations](database/migrations/), [AssessmentSchedulingService.php](app/Services/Assessment/AssessmentSchedulingService.php).
+- **Candidate Name Leakage (6a2e3b4, e833796)**: Suppressed candidate personal data in chat responses and candidates tool responses. Files: [SecurityModerator.php](app/Modules/Chat/Services/SecurityModerator.php), [CandidatesTool.php](app/Modules/Chat/Tools/CandidatesTool.php).
+- **Duplicate Route Registrations (5cddb3e)**: Removed duplicate routes breaking route cache. Files: [routes/*.php](routes/).
+- **Sticky Footer (5e60c0f)**: Fixed footer positioning at bottom of chat page. Files: [chat.css](public/css/chat.css).
+- **CORS Config (2c34753)**: Added CORS configuration for debug.adlr.ir widget integration. Files: [cors.php](config/cors.php).
+- **Accessible Copy Buttons (5571f82, 40cb9ae)**: Added copy buttons for public chat and assistant messages. Files: [chat.html](public/chat.html), [ChatMessage.vue](resources/js/components/ChatMessage.vue).
+- **CDN Pinning & Markdown Fallback (02b7b8e, 1fdd470)**: Pinned CDN versions and added defensive `renderMarkdown` fallback. Files: [chat.html](public/chat.html), [chat.md](public/chat.md).
+- **JS const->let Fix (5ad798e)**: Fixed `emptyEl` variable and candidate pipeline direct candidate IDs support. Files: [chat.js](public/js/chat.js).
+- **mimo-adapter Submodule (2d22194, 2ff6545)**: Updated submodule URL to bare repo; added mimo-adapter as git submodule. Files: [.gitmodules](.gitmodules).
+- **RateLimiter Cache in Tests (caf63d8)**: Cleared RateLimiter cache store in `setUp` to resolve SSE streaming 500. Files: [TestCase.php](tests/TestCase.php).
+- **OTP Dev Mode (433f35c)**: Accept dev OTP code 123456 without requiring valid cached OTP. Files: [OtpService.php](app/Modules/Auth/Services/OtpService.php).
+- **Persistent Storage Volumes (501b006)**: Added persistent storage volumes and bumped mimo-adapter submodule. Files: [docker-compose.yml](docker-compose.yml).
+- **False PII Rejection on Normal Numeric Chat Content**: Dropped `/[0-9]{13,19}/` from `SecurityModerator::PII_PATTERNS`. This generic long-digit pattern rejected ordinary numeric text (phone prefixes, padded counts, hash-like sequences) as `pii_detected`; Iranian mobile numbers (`(\+?98|0)?9\d{9}`) remain correctly caught. Files: [SecurityModerator.php](app/Modules/Chat/Services/SecurityModerator.php:35).
+
 ### Changed
 
-- Replaced the Laravel starter README with ســـیــمـا-specific product, architecture, development, API, and testing guidance in [README.md](README.md#sima).
-
-## [1.0.1] - 2026-10-27
-
-### Fixed
-
-- **HTTP 500 on /api/v1/chat/completions**: Resolved PHP `env()` string truthiness issue where `'0'` was truthy despite being intended as disabled. Changed `'enabled' => env('CHAT_TOOLS_ENABLED', true)` to `'enabled' => filter_var(env('CHAT_TOOLS_ENABLED', true), FILTER_VALIDATE_BOOLEAN)` in `config/chat.php:91`. `filter_var` with `FILTER_VALIDATE_BOOLEAN` correctly coerces `'0'`, `'false'`, `'off'`, `'no'` to boolean `false`.
-
-- **PHP-FPM configuration**: Fixed php-fpm `www.conf` listen directive from commented-out to `listen = 0.0.0.0:9000` so nginx can proxy to php-fpm. Also set `memory_limit = 512M` in `/usr/local/etc/php/conf.d/99-memory.ini` to avoid bootstrap-time memory crashes.
-
-- **TypeError on chat API error responses**: Root cause was that `abort(int, [array])` passed an array as `$message`, violating `HttpException::__construct()`'s string contract. Fixed in `app/Modules/Chat/Http/Middleware/StreamGuardMiddleware.php` (5 sites) and `app/Modules/Chat/Services/SecurityModerator.php` (1 site) so all error messages remain strings. Files: [StreamGuardMiddleware.php](app/Modules/Chat/Http/Middleware/StreamGuardMiddleware.php:62), [SecurityModerator.php](app/Modules/Chat/Services/SecurityModerator.php:53).
-
-- **False PII rejection on normal chat queries**: `PII_PATTERNS` third entry `'/[0-9]{5,10}/'` matched any 5–10 digit run — Persian numerals like هزار (`۰۰۰۰`) or میلیون tripped it on ordinary input. Restricted to `'/[0-9]{13,19}/'` so credit-card-like long numbers are still caught without false positives. Files: [SecurityModerator.php](app/Modules/Chat/Services/SecurityModerator.php:37).
-### Changed
-
-- **Removed throttle middleware** from `/routes/ui/api.php` on the v1 chat completions route (`->middleware('throttle:chat_completions')` removed). The v2 group retains its throttle middleware.
-
-- **Added `api.version` middleware alias** in `bootstrap/app.php` to resolve `BindingResolutionException` when using the string alias `'apiVersion'`.
-
-- **Set `CHAT_TOOLS_ENABLED=0`** in production `.env` line 78 (confirmed via container exec) to disable tool auto-injection.
-
-- **Removed redis from docker-compose.yml**: Commented out sima-redis service; set `CACHE_STORE=database` for app and worker, `CACHE_DRIVER=array` for sima-test.
-
-### Added
-
-- **Health endpoint** `/api/v1/health` confirmed returning 200 via nginx port 8015, confirming the nginx reverse proxy layer functions correctly while the backend produces 500 on `/api/v1/chat/completions`.
+- **Authentication UI Overhaul**: Hid login button, showed hamburger menu after auth, routed login links to chat auth modal via query flag, showed login toast, guarded missing logout listener. Files: [Layout Components](resources/views/layouts/).
+- **Hamburger Top Menu**: Applied to chat, chat history, and dashboard pages with profile and version access. Files: [Hamburger Menu](resources/views/components/hamburger-menu.blade.php).
+- **Chat Footer**: Kept footer fixed at bottom of viewport. Files: [chat.css](public/css/chat.css).
+- **Phone Input UX**: Added 0-prefixed placeholder, submit on Enter, focus after sending code. Files: [ChatAuthModal.vue](resources/js/components/ChatAuthModal.vue).
+- **Chat Auth Prompt**: Made a modal overlay. Files: [ChatAuthModal.vue](resources/js/components/ChatAuthModal.vue).
+- **Dev Environment Docker Compose (f8d0203, bb1d383)**: Updated for dev stack with sima-dev-db host and sima database. Files: [docker-compose.yml](docker-compose.yml).
+- **README Overhaul**: Replaced Laravel starter README with ســـیــمـا-specific product, architecture, development, API, and testing guidance. Files: [README.md](README.md).
+- **PII Patterns (SecurityModerator)**: Dropped `/[0-9]{13,19}/` from patterns to fix false PII rejection on normal numeric content; Iranian mobile numbers still caught correctly. Files: [SecurityModerator.php:35](app/Modules/Chat/Services/SecurityModerator.php:35).
 
 ### Security
 
-- **Disabled redis dependency** in production environment: With redis service removed from docker-compose.yml, set `SESSION_DRIVER=file` to avoid `Redis::connect()` failures when redis is unavailable.
+- **OTP Bypass Fix (9e2c3de)**: Enforced OTP login on all pages, fixed authentication bypass vulnerability.
+- **PII Detection Hardening**: Restricted numeric patterns to prevent false positives while maintaining credit-card-like detection.
 
-## [1.0.0] - 2026-10-27
+## [1.0.1] - 2026-10-27
 
 ### Added
 

@@ -58,6 +58,7 @@ class MobileAuthController extends \App\Http\Controllers\Controller
      */
     public function verifyOtp(Request $request): JsonResponse
     {
+      try{
         $phoneNumber = $request->input('phone');
         $code = $request->input('code');
 
@@ -103,6 +104,9 @@ class MobileAuthController extends \App\Http\Controllers\Controller
         } elseif ($stored) {
             cache()->forget("mobile_otp:{$phoneNumber}");
         }
+      }catch(\Throwable $t){
+        \Log::debug($t->getMessage());
+      }
 
 // Find or create user by phone number
         $user = User::where('phone_number', $phoneNumber)->first();

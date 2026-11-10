@@ -1202,6 +1202,9 @@
     document.querySelectorAll('.chat-actions [data-action="collect-jobvision"]').forEach((button) => {
         button.addEventListener('click', () => collectJobVisionData(button.textContent.trim()));
     });
+
+    // Restore UI state based on stored token on page load.
+    checkAuth();
 </script>
 </body>
 </html>
