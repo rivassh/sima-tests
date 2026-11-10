@@ -514,14 +514,14 @@
             sendEl.disabled = false;
             inputEl.disabled = false;
             inputEl.placeholder = 'پیام خود را بنویسید...';
-            if (clearBtn) { clearBtn.textContent = 'گفتگوی جدید'; clearBtn.dataset.mode = 'new'; }
+            if (clearBtn) clearBtn.classList.add('hidden');
             if (menuWrap) menuWrap.classList.remove('hidden');
         } else {
             sendEl.disabled = true;
             inputEl.disabled = true;
             inputEl.placeholder = 'ابتدا وارد حساب کاربری شوید...';
             setAuthStatus('');
-            if (clearBtn) { clearBtn.textContent = 'ورود'; clearBtn.dataset.mode = 'login'; }
+            if (clearBtn) { clearBtn.textContent = 'ورود'; clearBtn.dataset.mode = 'login'; clearBtn.classList.remove('hidden'); }
             if (menuWrap) menuWrap.classList.add('hidden');
         }
     }
