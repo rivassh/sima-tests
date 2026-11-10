@@ -471,6 +471,13 @@
     }
 
     // --- OTP login flow ---
+    document.getElementById('phone-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            document.getElementById('send-otp-btn').click();
+        }
+    });
+
     document.getElementById('send-otp-btn').addEventListener('click', async () => {
         const phoneInput = document.getElementById('phone-input');
         const phone = normalizeIranianPhone(phoneInput.value.trim());
