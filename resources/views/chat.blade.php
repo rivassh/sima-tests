@@ -611,11 +611,13 @@
         }, 1000);
     }
 
-    logoutBtn.addEventListener('click', () => {
-        localStorage.removeItem(TOKEN_KEY);
-        authToken = null;
-        checkAuth();
-    });
+    if (logoutBtn) {
+        logoutBtn.addEventListener('click', () => {
+            localStorage.removeItem(TOKEN_KEY);
+            authToken = null;
+            checkAuth();
+        });
+    }
 
     // --- Messaging ---
     function scrollToEnd() {
