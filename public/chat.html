@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>چت SIMA - دستیار هوش مصنوعی</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.7/dist/purify.min.js"></script>
+    <script type="text/javascript">
+    (function(c,l,a,r,i,t,y){
+        c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+        t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+        y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+    })(window, document, "clarity", "script", "z11bd23vsf");
+</script>
+<style>
+* { box-sizing: border-box; }
+body {
+    font-family: Vazirmatn, Tahoma, Segoe UI, sans-serif;
+    margin: 0; background: #f8fafc; color: #0f172a;
+    display: flex; flex-direction: column; height: 100vh;
+}
+header {
+    background: #1e293b; color: #fff; padding: 1rem 1.5rem;
+    display: flex; align-items: center; gap: 0.75rem;
+}
+header h1 { margin: 0; font-size: 1.125rem; font-weight: 700; }
+main {
+    flex: 1; min-height: 0; display: flex; flex-direction: column;
+}
+#chat {
+    flex: 1; min-height: 0; overflow-y: auto; padding: 1rem;
+    display: flex; flex-direction: column; gap: 0.75rem;
+}
+.typing { align-self: flex-start; font-size: 0.85rem; color: #64748b; font-style: italic; padding: 0.5rem 1rem; display: none; }
+form {
+    padding: 1rem; border-top: 1px solid #e2e8f0; background: #fff;
+    display: flex; gap: 0.5rem; align-items: center;
+}
+input {
+    flex: 1; padding: 0.75rem 1rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 1rem; font-family: inherit;
+    background: #fff;
+}
+button {
+    padding: 0.75rem 1.25rem; background: #2563eb; color: #fff; border: none; border-radius: 8px;
+    font-weight: 600; cursor: pointer; font-family: inherit; font-size: 1rem;
+}
+button:hover { background: #1d4ed8; }
+button:disabled { opacity: 0.6; cursor: not-allowed; }
+.err { color: #dc2626; font-size: 0.85rem; margin-bottom: 0.5rem; text-align: center; flex-shrink: 0; }
+    .msg { line-height: 1.75; }
+    .msg p { margin: 0 0 0.5rem; }
+    .msg p:last-child { margin-bottom: 0; }
+    .msg ul, .msg ol { margin: 0.25rem 0 0.5rem; padding-right: 1.25rem; }
+    .msg li { margin: 0.15rem 0; }
+    .msg h1, .msg h2, .msg h3 { margin: 0 0 0.4rem; font-size: 1rem; }
+    .msg code { background: #e2e8f0; padding: 0.1rem 0.35rem; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; }
+    .msg pre { background: #0f172a; color: #e2e8f0; padding: 0.75rem; border-radius: 8px; overflow-x: auto; font-size: 0.85rem; margin: 0.5rem 0; direction: ltr; text-align: left; }
+    .msg pre code { background: transparent; color: inherit; padding: 0; }
+    .msg blockquote { margin: 0.5rem 0; padding-right: 0.75rem; border-right: 3px solid #cbd5e1; color: #475569; }
+    .msg a { color: #2563eb; }
+    .msg hr { border: 0; border-top: 1px solid #e2e8f0; margin: 0.6rem 0; }
+    footer { font-size: 0.8rem; color: #64748b; padding: 0.5rem 1rem; text-align: center; border-top: 1px solid #e2e8f0; }
+    .widget {
+        background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;
+        padding: 1rem; margin: 0.5rem 0; box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    .widget h3 { margin: 0 0 0.5rem; font-size: 1rem; }
+    .widget .tool-name { color: #2563eb; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; }
+    .widget .tool-result { color: #64748b; font-size: 0.8rem; margin-top: 0.5rem; }
+    .tool-call { background: #fef3c7; border: 1px solid #fde68a; border-radius: 8px; padding: 0.5rem 0.75rem; margin: 0.5rem 0; font-size: 0.8rem; }
+    .tool-call .tool-name { color: #b45309; font-weight: 600; }
+    .tool-call .tool-args { color: #92400e; font-size: 0.75rem; }
+    .tool-result { background: #dcfce7; border: 1px solid #bbf7d0; border-radius: 8px; padding: 0.5rem 0.75rem; margin: 0.5rem 0; font-size: 0.8rem; }
+    .tool-result .tool-name { color: #166534; font-weight: 600; }
+</style>
+</head>
+<body>
+<header><h1>&#x1F916; چت SIMA - دستیار هوش مصنوعی</h1></header>
+<main>
+  <div id="chat">
+    <div class="typing" id="typing">در حال پاسخ‌گویی ...</div>
+    <div class="err" id="error"></div>
+  </div>
+</main>
+<form id="form">
+<select id="topic" title="بخش مقصدی که پاسخ از آن داده شود">
+    <option value="">نوع پاسخ</option>
+</select>
+<input id="input" type="text" placeholder="پیام خود را نوى ..." autocomplete="off" maxlength="4000" />
+<button type="submit">ارسال</button>
+</form>
+<footer>SIMA &#183; SIMA Platform</footer>
+<script>
+const input = document.getElementById('input');
+const form = document.getElementById('form');
+const topicSelect = document.getElementById('topic');
+const chatDiv = document.getElementById('chat');
+let conversationId = null;
+let messages = [];
+
+function ucfirst(str) {
+    return String(str).charAt(0).toUpperCase() + str.slice(1);
+}
+
+// Markdown rendering function
+function renderMarkdown(text) {
+    if (!text) return '';
+    // Defensive: tolerate marked.js version drift (v4 vs v5+ API surface).
+    // Some builds expose `marked()` as a function; others expose `marked.parse()`.
+    const markedLib = window.marked || {};
+    const parseFn = typeof markedLib.parse === 'function'
+        ? markedLib.parse
+        : (typeof markedLib === 'function' ? markedLib : null);
+    if (typeof parseFn !== 'function') {
+        return String(text || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    try {
+        return DOMPurify.sanitize(parseFn.call(markedLib, String(text)));
+    } catch (e) {
+        return String(text || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+}
+
+// Widget: render assistant message as card with markdown content
+function renderAssistantMessage(content, sources) {
+    const html = renderMarkdown(content || '');
+    const div = document.createElement('div');
+    div.className = 'widget';
+    div.innerHTML = html;
+
+    // Add copy button
+    const copyBtn = document.createElement('button');
+    copyBtn.style.position = 'absolute';
+    copyBtn.style.top = '.4rem';
+    copyBtn.style.left = '.4rem';
+    copyBtn.style.background = '#fff';
+    copyBtn.style.border = '1px solid #e2e8f0';
+    copyBtn.style.borderRadius = '8px';
+    copyBtn.style.width = '28px';
+    copyBtn.style.height = '28px';
+    copyBtn.style.cursor = 'pointer';
+    copyBtn.style.display = 'flex';
+    copyBtn.style.alignItems = 'center';
+    copyBtn.style.justifyContent = 'center';
+    copyBtn.style.opacity = '0';
+    copyBtn.style.transition = 'opacity .2s';
+    copyBtn.title = 'Copy to clipboard';
+    copyBtn.setAttribute('aria-label', 'Copy assistant response to clipboard');
+
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    rect.setAttribute('x', '9');
+    rect.setAttribute('y', '9');
+    rect.setAttribute('width', '13');
+    rect.setAttribute('height', '13');
+    rect.setAttribute('rx', '2');
+    rect.setAttribute('ry', '2');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1');
+    svg.appendChild(rect);
+    svg.appendChild(path);
+    copyBtn.appendChild(svg);
+
+    // Positioning - we'll set it via CSS/inline after append
+    div.style.position = 'relative';
+    div.style.paddingRight = '2.5rem';
+    div.appendChild(copyBtn);
+
+    copyBtn.addEventListener('click', () => {
+        const fallback = () => {
+            const ta = document.createElement('textarea');
+            ta.value = content;
+            ta.style.position = 'absolute';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch (e) {}
+            document.body.removeChild(ta);
+        };
+
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(content).then(() => {
+                copyBtn.setAttribute('title', 'Copied!');
+                copyBtn.setAttribute('aria-label', 'Copied!');
+            }).catch(() => {
+                fallback();
+                copyBtn.setAttribute('title', 'Copied!');
+                copyBtn.setAttribute('aria-label', 'Copied!');
+            });
+        } else {
+            fallback();
+            copyBtn.setAttribute('title', 'Copied!');
+            copyBtn.setAttribute('aria-label', 'Copied!');
+        }
+
+        // Reset title after 2s
+        setTimeout(() => {
+            copyBtn.setAttribute('title', 'Copy to clipboard');
+            copyBtn.setAttribute('aria-label', 'Copy assistant response to clipboard');
+        }, 2000);
+    });
+
+    return div;
+}
+
+// Widget: render tool call widget
+function renderToolCall(toolName, args) {
+    const argsHtml = typeof args === 'object'
+        ? JSON.stringify(args).replace(/"/g, '"')
+        : String(args);
+    const div = document.createElement('div');
+    div.className = 'tool-call';
+    div.innerHTML = `<span class="tool-name">${toolName}</span>: <code class="tool-args">${argsHtml}</code>`;
+    return div;
+}
+
+// Widget: render tool result widget
+function renderToolResult(toolName, result) {
+    if (typeof result === 'object' && result !== null && result.component) {
+        const component = result.component;
+        const title = result.title || '';
+        const data = result.data || [];
+
+        switch (component) {
+            case 'chat_card':
+                const cardFields = result.fields || ['name', 'skills', 'experience', 'relevance_score'];
+                const cardHtml = cardFields.map(f => `<p><strong>${ucfirst(f)}:</strong> ${Array.isArray(data) && data[f] ? data[f] : ''}</p>`).join('');
+                const div = document.createElement('div');
+                div.className = 'widget';
+                div.innerHTML = `<h3>${title || 'Matching Candidate'}</h3>${cardHtml}`;
+                return div;
+
+            case 'chat_table':
+                const columns = result.columns || ['name', 'skills', 'experience_years', 'education', 'relevance_score'];
+                const tableHtml = [
+                    '<table style="width:100%; border-collapse:collapse;">',
+                    columns.map(c => `<th style="padding:0.5rem; border:1px solid #e2e8f0; text-align:left;">${ucfirst(c)}</th>`).join(''),
+                    '</tr>',
+                    ...data.map(row => {
+                        const cells = columns.map(c => `<td style="padding:0.5rem; border:1px solid #e2e8f0; text-align:left;">${Array.isArray(row) && row[c] ? row[c] : ''}</td>`);
+                        return `<tr>${cells.join('')}</tr>`;
+                    }).join(''),
+                    '</table>'
+                ].join('');
+                const div2 = document.createElement('div');
+                div2.className = 'widget';
+                div2.innerHTML = `<h3>${title || 'Candidate Results'}</h3>${tableHtml}`;
+                return div2;
+
+            case 'chat_form':
+                const formFields = result.fields || ['job_requirements', 'screening_notes'];
+                const formHtml = formFields.map(f => `<div style="margin:0.5rem 0;"><label style="display:block;margin-bottom:0.25rem;">${ucfirst(f)}</label><textarea style="width:100%;padding:0.5rem;border:1px solid #cbd5e1;border-radius:4px;" rows="3"></textarea></div>`).join('');
+                const div3 = document.createElement('div');
+                div3.className = 'widget';
+                div3.innerHTML = `<h3>${title || 'Screening Form'}</h3>${formHtml}<button style="margin-top:0.5rem;padding:0.5rem 1rem;background:#2563eb;color:white;border:none;border-radius:4px;">Submit</button>`;
+                return div3;
+
+            default:
+                // Fall back to existing generic rendering
+                let resultHtml = JSON.stringify(result).replace(/"/g, '"').slice(0, 500);
+                const div4 = document.createElement('div');
+                div4.className = 'tool-result';
+                div4.innerHTML = `<span class="tool-name">${toolName}</span>: ${resultHtml}`;
+                return div4;
+        }
+    }
+
+    let resultHtml = '';
+    if (typeof result === 'object' && result !== null) {
+        resultHtml = JSON.stringify(result).replace(/"/g, '"').slice(0, 500);
+    } else {
+        resultHtml = String(result || '').slice(0, 500);
+    }
+    const div = document.createElement('div');
+    div.className = 'tool-result';
+    div.innerHTML = `<span class="tool-name">${toolName}</span>: ${resultHtml}`;
+    return div;
+}
+
+async function getTopicOptions() {
+    try {
+        const r = await fetch('/api/v1/chat/collections');
+        const j = await r.json();
+        if (!r.ok || !j?.data?.length) {
+            topicSelect.innerHTML = '';
+            return;
+        }
+        const selected = j.data.find(c => c.is_default);
+        let opts = '<option value="">نوع پاسخ</option>';
+        for (const c of j.data) {
+            opts += `<option value="${c.id}">${c.label}</option>`;
+        }
+        topicSelect.innerHTML = opts;
+        topicSelect.value = (selected?.id) ?? '';
+    } catch (e) {
+        console.error('topic load failed', e);
+    }
+}
+
+async function send() {
+    const body = {
+        model: 'youse',
+        temperature: 0.1,
+        messages: [
+            ...messages,
+            { role: 'user', content: input.value }
+        ],
+        ...(topicSelect.value ? { context_collection: topicSelect.value } : {}),
+        tools: [
+            { type: 'function', function: { name: 'candidates', description: 'Search candidates from the database by skills, experience, education, and keywords. Returns real UUIDs, names, skills, experience and a relevance score.', parameters: { type: 'object', properties: { job_requirements: { type: 'array', description: 'List of required skills, technologies, or criteria' }, top_k: { type: 'integer', description: 'Number of candidates to return', default: 5 } }, required: ['job_requirements'] } } },
+            { type: 'function', function: { name: 'screen_candidate', description: 'Score a candidate against job requirements using AI-powered screening. Returns technical_score, cultural_score, overall_score, and reasoning.', parameters: { type: 'object', properties: { candidate_id: { type: 'string', description: 'UUID of the candidate' }, job_requirements: { type: 'array', description: 'List of required skills, technologies, or criteria' } }, required: ['candidate_id', 'job_requirements'] } } }
+        ],
+        stream: true
+    };
+    const r = await fetch('/api/v1/chat/completions?stream=true', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+    });
+
+    appendUserMessage(input.value);
+    showTyping(true);
+
+    if (!r.ok) {
+        showTyping(false);
+        const j = await r.json();
+        const errDiv = document.createElement('div');
+        errDiv.className = 'msg user';
+        errDiv.textContent = 'خطا: ' + (j.message || 'Unknown error');
+        chatDiv.appendChild(errDiv);
+        return;
+    }
+
+    const contentType = r.headers.get('content-type') || '';
+    if (contentType.includes('text/event-stream')) {
+        await handleSSEStream(r);
+    } else {
+        showTyping(false);
+        const j = await r.json();
+        conversationId = j.data?.conversation_id ?? null;
+        if (j?.data?.choices?.[0]?.message?.content?.trim()) {
+            chatDiv.appendChild(renderAssistantMessage(j.data.choices[0].message.content, j.data.sources));
+            messages.push({ role: 'assistant', content: j.data.choices[0].message.content, sources: j.data.sources });
+        }
+    }
+
+    chatDiv.scrollTop = chatDiv.scrollHeight;
+    input.value = '';
+    topicSelect.value = '';
+}
+
+function loadChat() {
+    chatDiv.innerHTML = '';
+    for (const msg of messages) {
+        const div = document.createElement('div');
+        if (msg.role === 'user') {
+            div.className = 'msg user';
+            div.textContent = msg.content;
+        } else {
+            div.className = 'widget';
+            div.innerHTML = renderMarkdown(msg.content || '');
+        }
+        chatDiv.appendChild(div);
+    }
+    chatDiv.scrollTop = chatDiv.scrollHeight;
+}
+
+// Append user message before send()
+function appendUserMessage(text) {
+    const div = document.createElement('div');
+    div.className = 'msg user';
+    div.textContent = text;
+    chatDiv.appendChild(div);
+    chatDiv.scrollTop = chatDiv.scrollHeight;
+}
+
+// Show/hide typing indicator
+function showTyping(visible) {
+    const typing = document.getElementById('typing');
+    typing.style.display = visible ? 'block' : 'none';
+}
+
+// Handle SSE streaming response with real-time tool execution events
+async function handleSSEStream(response) {
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let currentEvent = null;
+    let assistantMessage = null;
+
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const lines = buffer.split('\n');
+        buffer = lines.pop(); // keep incomplete line in buffer
+
+        for (const line of lines) {
+            if (line.startsWith('event: ')) {
+                currentEvent = line.slice(7).trim();
+            } else if (line.startsWith('data: ')) {
+                const dataStr = line.slice(6).trim();
+                if (!dataStr) continue;
+                try {
+                    const data = JSON.parse(dataStr);
+                    handleSSEEvent(currentEvent, data);
+                } catch (e) {
+                    console.error('SSE parse error:', e);
+                }
+                currentEvent = null;
+            }
+        }
+    }
+
+    showTyping(false);
+}
+
+function handleSSEEvent(event, data) {
+    switch (event) {
+        case 'tool_execution_start':
+            chatDiv.appendChild(renderToolCall(data.tool, data.args));
+            break;
+        case 'tool_execution_end':
+            chatDiv.appendChild(renderToolResult(data.tool, data.result));
+            break;
+        case 'assistant_message':
+            if (data.content?.trim()) {
+                chatDiv.appendChild(renderAssistantMessage(data.content, data.sources));
+                messages.push({ role: 'assistant', content: data.content, sources: data.sources });
+            }
+            break;
+        case 'error':
+            showTyping(false);
+            const errDiv = document.createElement('div');
+            errDiv.className = 'msg error';
+            errDiv.textContent = 'Error: ' + (data.message || 'Unknown error');
+            chatDiv.appendChild(errDiv);
+            break;
+        case 'status':
+            showTyping(false);
+            const statusDiv = document.createElement('div');
+            statusDiv.className = 'typing';
+            const steps = {
+                'retrieving context': 'در حال جستجوی داده‌ها...',
+                'context ready': data.chunks + ' قطعه یافت شد',
+                'analyzing request': 'در حال تحلیل درخواست' + (data.message ? ': ' + data.message : ''),
+                'thinking': 'در حال تفکر...',
+                'finalizing': 'در حال نوشتن پاسخ...',
+                'executing tool': 'در حال اجرای ' + (data.tool ? data.tool : '') + '...',
+            };
+            statusDiv.textContent = steps[data.step] || data.message || 'در حال پردازش...';
+            // Replace existing typing indicator or insert new status bubble
+            const existing = document.getElementById('status-' + data.step);
+            if (existing) {
+                existing.replaceWith(statusDiv);
+            } else {
+                statusDiv.id = 'status-' + data.step;
+                chatDiv.insertBefore(statusDiv, chatDiv.firstChild);
+            }
+            break;
+    }
+    chatDiv.scrollTop = chatDiv.scrollHeight;
+}
+
+form.addEventListener('submit', e => {
+    e.preventDefault();
+    send();
+});
+
+getTopicOptions();
+</script>
+</body>
+</html>

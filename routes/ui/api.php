@@ -156,8 +156,14 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
 
             // Explicit data collection action; bypasses the LLM completion flow.
             Route::post('chat/collect', [ChatController::class, 'collectJobVisionData'])
-                ->middleware('throttle:1,5')
                 ->name('chat.collect');
+
+            // Progress polling snapshot for an in-flight JobVision collection.
+            // POST /api/v1/chat/collect starts a collection; this endpoint
+            // returns {current, total, remaining} so the chat UI can display
+            // live progress while the user waits for completion.
+            Route::get('chat/collect/status', [ChatController::class, 'getCollectStatus'])
+                ->name('chat.collect.status');
 
             // 2nd evaluation: legacy RAG payload with collection_id + top_k
             Route::post('chat/query', [ChatController::class, 'query'])
@@ -167,6 +173,12 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::get('chat/collections', [ChatController::class, 'collections'])
                 ->name('chat.collections');
 
+            // Progress polling snapshot for an in-flight JobVision collection.
+            // POST /api/v1/chat/collect starts a collection; this endpoint
+            // returns {current, total, remaining} so the chat UI can display
+            // live progress while the user waits for completion.
+            Route::get('chat/collect/status', [ChatController::class, 'getCollectStatus'])
+                ->name('chat.collect.status');
             // Conversation history endpoints (require authenticated user for access control)
             Route::get('chat/conversations', [ChatController::class, 'conversations'])
                 ->name('chat.conversations');
@@ -278,5 +290,4 @@ Route::middleware(['api', 'apiVersion'])->prefix('v2')->group(function () {
 
     Route::get('chat/collections', [ChatController::class, 'collections'])
         ->name('v2.chat.collections')
-        ->middleware('throttle:chat_query');
-});
+        ->middleware('throttle:chat_query');});

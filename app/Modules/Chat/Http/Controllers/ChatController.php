@@ -18,6 +18,7 @@ use App\Modules\Chat\Services\StructuredOutputValidator;
 use App\Modules\Chat\Tools\ToolRegistry;
 use App\Services\Talent\Crawlers\JobVisionApplicationCrawler;
 use App\Services\Talent\Crawlers\JobVisionCollectionService;
+use App\Services\Talent\Crawlers\JobVisionProgressTracker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -34,10 +35,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class ChatController extends Controller
 {
     protected ChatQueryService $chatService;
+    protected JobVisionProgressTracker $progressTracker;
 
     public function __construct(ChatQueryService $chatService)
     {
         $this->chatService = $chatService;
+        $this->progressTracker = app(JobVisionProgressTracker::class);
     }
 
     /**
@@ -135,6 +138,7 @@ class ChatController extends Controller
             }
 
             try {
+                set_time_limit(180);
                 if (! empty($tools)) {
                     $streamGenerator = $this->chatService->completeWithToolsStreaming(
                         messages: $validated['messages'],
@@ -235,6 +239,7 @@ class ChatController extends Controller
             }
 
             try {
+                set_time_limit(180);
                 $streamGenerator = $this->chatService->completeWithToolsStreaming(
                     messages: $validated['messages'],
                     model: $validated['model'] ?? 'youse',
@@ -313,6 +318,8 @@ class ChatController extends Controller
         }
 
         try {
+            set_time_limit(180);
+
             $jobPosts = $collectionService->collect();
 
             if (! ($jobPosts['success'] ?? false)) {
@@ -369,6 +376,14 @@ class ChatController extends Controller
      * @param Request $request
      * @return JsonResponse
      */
+    public function getCollectStatus(): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'data' => $this->progressTracker->snapshot(),
+        ]);
+    }
+
     public function conversations(Request $request): JsonResponse
     {
         $userId = $this->resolveUserId($request);

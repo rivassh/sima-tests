@@ -50,7 +50,7 @@ class SecurityModerator
 
     protected function abort(string $error, string $message): never
     {
-        abort(422, ['error' => $error, 'message' => $message]);
+        abort(422, $message);
     }
 
     protected function checkInjection(string $text): void

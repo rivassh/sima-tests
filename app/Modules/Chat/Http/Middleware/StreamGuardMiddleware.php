@@ -59,20 +59,17 @@ class StreamGuardMiddleware
         $model = $request->input('model', 'youse');
 
         if (!in_array($model, self::ALLOWED_MODELS, true)) {
-            abort(422, [
-                'error' => 'model_not_allowed',
-                'message' => "Model '{$model}' is not permitted. Allowed: " . implode(', ', self::ALLOWED_MODELS),
-            ], 422);
+            abort(422, "Model '{$model}' is not permitted. Allowed: " . implode(', ', self::ALLOWED_MODELS));
         }
 
         $messages = $request->input('messages', []);
         if (count($messages) > 50) {
-            abort(422, ['error' => 'too_many_messages', 'message' => 'Maximum 50 messages per request.']);
+            abort(422, 'Maximum 50 messages per request.');
         }
 
         $tools = $request->input('tools', []);
         if (count($tools) > 10) {
-            abort(422, ['error' => 'too_many_tools', 'message' => 'Maximum 10 tools per request.']);
+            abort(422, 'Maximum 10 tools per request.');
         }
     }
 
@@ -93,10 +90,7 @@ class StreamGuardMiddleware
         );
 
         if (!$active) {
-            abort(429, [
-                'error' => 'too_many_concurrent_streams',
-                'message' => 'Too many concurrent streaming requests. Please wait and retry.',
-            ], 429);
+            abort(429, 'Too many concurrent streaming requests. Please wait and retry.');
         }
 
         // Per-minute request limit.
@@ -108,10 +102,7 @@ class StreamGuardMiddleware
         );
 
         if (!$allowed) {
-            abort(429, [
-                'error' => 'rate_limit_exceeded',
-                'message' => 'Too many requests per minute. Please slow down.',
-            ], 429);
+            abort(429, 'Too many requests per minute. Please slow down.');
         }
     }
 

@@ -392,6 +392,7 @@
 <script>
     const ENDPOINT = '/api/v1/chat/completions';
     const COLLECTION_ENDPOINT = '/api/v1/chat/collect';
+    const COLLECT_STATUS_ENDPOINT = '/api/v1/chat/collect/status';
     const MODEL = 'youse';
     const SESSION_EXPIRED_MESSAGE = @json(__('chat.errors.session_expired', [], 'fa'));
     const SYSTEM_PROMPT = 'You are ســـیــمـا, a helpful Persian-first assistant for JobVision. For candidate searches, call the candidates tool and include distinctive Persian and English evidence_terms for every requirement. Review the returned education and experience evidence, then use screen_candidate on the strongest 3-5 profiles when appropriate. Base conclusions only on returned profile evidence; distinguish "not documented" from "does not meet", never invent candidate details, and never expose contact information. Every candidate-search answer must include a concise search-coverage section with the data source, total and searched profile counts, excluded count, source breakdown, and profile-field coverage. State that these are stored-data coverage statistics, not independent validation of resume accuracy. Never reveal chain-of-thought, hidden reasoning, or internal narration; provide only the final user-facing answer. For job-post questions, use the available job-post context. Answer in the same language as the user.';
@@ -934,6 +935,18 @@
         inputEl.disabled = true;
         addMessage('user', text);
         const progress = addTypingIndicator('در حال دریافت آگهی‌ها و رزومه‌های JobVision؛ لطفاً تا پایان عملیات منتظر بمانید...');
+        const statusUpdate = setInterval(pollStatus, 1500);
+        function pollStatus() {
+            fetch(COLLECT_STATUS_ENDPOINT, { headers: getAuthHeaders(), method: 'GET' })
+                .then(r => r.json().catch(() => null))
+                .then(result => {
+                    if (!result || !result.data) return;
+                    const d = result.data;
+                    const next = `در حال دریافت آگهی‌ها و رزومه‌های JobVision...${d.current} مورد${d.total > 0 ? ` / ${d.total} صفحه` : ''}${d.remaining > 0 ? ` - ${d.remaining} باقی مانده` : ''}`;
+                    updateProgressIndicator(progress, next);
+                })
+                .catch(() => {});
+        }
 
         try {
             const response = await fetch(COLLECTION_ENDPOINT, {
@@ -960,9 +973,11 @@
                 result.complete ? '' : 'وضعیت: دریافت کامل نیست؛ نتیجه را بررسی کنید.'
             ].filter(Boolean).join('\n');
 
+            clearInterval(statusUpdate);
             progress.remove();
             addMessage('assistant', answer);
         } catch (error) {
+            clearInterval(statusUpdate);
             progress.remove();
             addMessage('error', 'خطا در دریافت داده‌های JobVision: ' + error.message);
         } finally {

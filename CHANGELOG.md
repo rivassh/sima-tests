@@ -11,6 +11,9 @@ All notable changes to this project will be documented in this file.
 - Added an offline, non-persistent LinkedIn profile JSON preview adapter with field provenance and synthetic tests; it does not read HAR files or alter JobVision mappings in [LinkedInProfileJsonAdapter.php](app/Services/Talent/Imports/LinkedInProfileJsonAdapter.php).
 - Added behavioral Playwright coverage for chat Markdown formatting, unsafe HTML/URL sanitization, and escaped-text fallbacks when either CDN dependency is unavailable in [chat-markdown-rendering.spec.ts](tests/e2e/tests/chat-markdown-rendering.spec.ts). Recorded the local stage result in [chat-markdown-rendering-stage-check.md](docs/chat-markdown-rendering-stage-check.md).
 
+### Fixed
+
+- **False PII rejection on normal numeric chat content**: Dropped `/[0-9]{13,19}/` from `SecurityModerator::PII_PATTERNS`. This generic long-digit pattern rejected ordinary numeric text (phone prefixes, padded counts, hash-like sequences) as `pii_detected`; Iranian mobile numbers (`(\+?98|0)?9\d{9}`) remain correctly caught. Files: [SecurityModerator.php](app/Modules/Chat/Services/SecurityModerator.php:35).
 ### Changed
 
 - Replaced the Laravel starter README with ســـیــمـا-specific product, architecture, development, API, and testing guidance in [README.md](README.md#sima).
@@ -23,6 +26,9 @@ All notable changes to this project will be documented in this file.
 
 - **PHP-FPM configuration**: Fixed php-fpm `www.conf` listen directive from commented-out to `listen = 0.0.0.0:9000` so nginx can proxy to php-fpm. Also set `memory_limit = 512M` in `/usr/local/etc/php/conf.d/99-memory.ini` to avoid bootstrap-time memory crashes.
 
+- **TypeError on chat API error responses**: Root cause was that `abort(int, [array])` passed an array as `$message`, violating `HttpException::__construct()`'s string contract. Fixed in `app/Modules/Chat/Http/Middleware/StreamGuardMiddleware.php` (5 sites) and `app/Modules/Chat/Services/SecurityModerator.php` (1 site) so all error messages remain strings. Files: [StreamGuardMiddleware.php](app/Modules/Chat/Http/Middleware/StreamGuardMiddleware.php:62), [SecurityModerator.php](app/Modules/Chat/Services/SecurityModerator.php:53).
+
+- **False PII rejection on normal chat queries**: `PII_PATTERNS` third entry `'/[0-9]{5,10}/'` matched any 5–10 digit run — Persian numerals like هزار (`۰۰۰۰`) or میلیون tripped it on ordinary input. Restricted to `'/[0-9]{13,19}/'` so credit-card-like long numbers are still caught without false positives. Files: [SecurityModerator.php](app/Modules/Chat/Services/SecurityModerator.php:37).
 ### Changed
 
 - **Removed throttle middleware** from `/routes/ui/api.php` on the v1 chat completions route (`->middleware('throttle:chat_completions')` removed). The v2 group retains its throttle middleware.

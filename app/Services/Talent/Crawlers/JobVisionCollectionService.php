@@ -24,7 +24,8 @@ class JobVisionCollectionService
     public function __construct(
         private JobVisionClient $client,
         private JobVisionResponseNormalizer $normalizer,
-        private CanonicalHash $canonicalHash
+        private CanonicalHash $canonicalHash,
+        public readonly JobVisionProgressTracker $progressTracker = new JobVisionProgressTracker()
     ) {}
 
     /**
@@ -41,6 +42,9 @@ class JobVisionCollectionService
         $pageCount = 0;
         $isComplete = false;
 
+        // Snapshot initial state: nothing processed yet; total unknown.
+        $this->progressTracker->update(0, 0);
+
         try {
             while (true) {
                 $response = $this->client->getJobPosts($pageNumber, $pageSize);
@@ -51,7 +55,8 @@ class JobVisionCollectionService
 
                 $items = $response['data']['listOfJobPostSummaries'] ?? [];
                 $pageCount++;
-                $totalItems += count($items);
+                $itemsThisPageCount = count($items);
+                $totalItems += $itemsThisPageCount;
 
                 if (empty($items)) {
                     $isComplete = true;
@@ -61,25 +66,36 @@ class JobVisionCollectionService
                 $this->processPage($items);
 
                 if (isset($response['totalCount']) && is_numeric($response['totalCount'])) {
-                    $totalPages = (int) ceil($response['totalCount'] / $pageSize);
+                    $totalPages = (int) ceil((float) $response['totalCount'] / $pageSize);
                 }
 
                 if (isset($response['tabsCount']) && is_numeric($response['tabsCount'])) {
                     $totalPages = min($totalPages ?? PHP_INT_MAX, (int) $response['tabsCount']);
                 }
 
+                // Persist progress after each page so the chat UI can poll.
+                $remainingPages = ($totalPages !== null && $pageNumber <= $totalPages)
+                    ? max(0, $totalPages - $pageNumber)
+                    : 0;
+                $this->progressTracker->update($totalItems, $remainingPages * $pageSize);
+
                 if ($totalPages !== null && $pageNumber >= $totalPages) {
                     $isComplete = true;
                     break;
                 }
 
-                if (count($items) < $pageSize) {
+if ($itemsThisPageCount < $pageSize) {
                     $isComplete = true;
                     break;
                 }
 
                 $pageNumber++;
             }
+
+            // Finalize: mark collection complete. The snapshot becomes
+            // complete once all pages are done; stale reads carry forward an
+            // in-flight marker until the key is cleared by the caller.
+            $this->progressTracker->clear();
 
             return [
                 'success' => true,

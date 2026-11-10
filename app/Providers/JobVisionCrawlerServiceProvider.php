@@ -8,6 +8,7 @@ use App\Services\Talent\Crawlers\JobVisionApiClient;
 use App\Services\Talent\Crawlers\JobVisionApplicationCrawler;
 use App\Services\Talent\Crawlers\JobVisionClient;
 use App\Services\Talent\Crawlers\JobVisionCollectionService;
+use App\Services\Talent\Crawlers\JobVisionProgressTracker;
 use App\Services\Talent\Sources\JobVisionSource;
 use Illuminate\Support\ServiceProvider;
 
@@ -24,6 +25,7 @@ class JobVisionCrawlerServiceProvider extends ServiceProvider
         $this->app->singleton(JobVisionApiClient::class);
         $this->app->singleton(JobVisionClient::class);
         $this->app->singleton(JobVisionCollectionService::class);
+        $this->app->singleton(JobVisionProgressTracker::class);
         $this->app->singleton(JobVisionApplicationCrawler::class);
         $this->app->singleton(JobVisionSource::class);
     }

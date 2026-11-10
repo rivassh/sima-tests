@@ -1,4 +1,4 @@
-# ســـیــمـا Project Conventions
+# SIMA Project Conventions
 
 Rules discovered via `infer-conventions` skill. Each rule is path-scoped to where the pattern actually lives. Re-run the skill after significant refactoring to refresh.
 
