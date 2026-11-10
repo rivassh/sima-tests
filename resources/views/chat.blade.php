@@ -478,6 +478,13 @@
         }
     });
 
+    document.getElementById('otp-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            document.getElementById('verify-otp-btn').click();
+        }
+    });
+
     document.getElementById('send-otp-btn').addEventListener('click', async () => {
         const phoneInput = document.getElementById('phone-input');
         const phone = normalizeIranianPhone(phoneInput.value.trim());
