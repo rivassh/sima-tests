@@ -149,6 +149,7 @@
             <span>ســـیــمـا</span>
         </div>
         <nav class="nav">
+            <a href="/">داشبورد</a>
             <a href="/chat/history">سوابق گفتگو</a>
             <a href="/hr/departments">دپارتمان ها</a>
             <a href="/hr/users">کارمندان</a>
