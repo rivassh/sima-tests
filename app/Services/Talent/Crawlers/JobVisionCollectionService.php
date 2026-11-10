@@ -43,6 +43,7 @@ class JobVisionCollectionService
         $isComplete = false;
 
         // Snapshot initial state: nothing processed yet; total unknown.
+        $this->progressTracker->start();
         $this->progressTracker->update(0, 0);
 
         try {
@@ -91,11 +92,6 @@ if ($itemsThisPageCount < $pageSize) {
 
                 $pageNumber++;
             }
-
-            // Finalize: mark collection complete. The snapshot becomes
-            // complete once all pages are done; stale reads carry forward an
-            // in-flight marker until the key is cleared by the caller.
-            $this->progressTracker->clear();
 
             return [
                 'success' => true,

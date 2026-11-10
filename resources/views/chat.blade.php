@@ -944,53 +944,139 @@
         sendEl.disabled = true;
         inputEl.disabled = true;
         addMessage('user', text);
+
         const progress = addTypingIndicator('در حال دریافت آگهی‌ها و رزومه‌های JobVision؛ لطفاً تا پایان عملیات منتظر بمانید...');
-        const statusUpdate = setInterval(pollStatus, 1500);
-        function pollStatus() {
-            fetch(COLLECT_STATUS_ENDPOINT, { headers: getAuthHeaders(), method: 'GET' })
-                .then(r => r.json().catch(() => null))
-                .then(result => {
-                    if (!result || !result.data) return;
-                    const d = result.data;
-                    const next = `در حال دریافت آگهی‌ها و رزومه‌های JobVision...${d.current} مورد${d.total > 0 ? ` / ${d.total} صفحه` : ''}${d.remaining > 0 ? ` - ${d.remaining} باقی مانده` : ''}`;
-                    updateProgressIndicator(progress, next);
-                })
-                .catch(() => {});
-        }
+
+        const formatAnswer = (result) => [
+            result.message,
+            result.job_posts ? `آگهی‌ها: ${result.job_posts.count} مورد در ${result.job_posts.page_count} صفحه` : '',
+            result.applications ? `رزومه‌ها: ${result.applications.stored} مورد ذخیره شد؛ ${result.applications.failed} مورد ناموفق بود.` : '',
+            (result.complete === false) ? 'وضعیت: دریافت کامل نیست؛ نتیجه را بررسی کنید.' : ''
+        ].filter(Boolean).join('\n');
+
+        const updateProgress = (d) => {
+            if (!d) return;
+            let msg = 'در حال دریافت آگهی‌ها و رزومه‌های JobVision';
+            if (d.current || d.total || d.remaining) {
+                msg += `... ${d.current || 0} مورد`;
+                if (d.total > 0) msg += ` / ${d.total}`;
+                if (d.remaining > 0) msg += ` - ${d.remaining} باقی‌مانده`;
+            } else if (d.running) {
+                msg += '...';
+            }
+            updateProgressIndicator(progress, msg);
+        };
+
+        let finishedSnapshot = null;
+        let pollId = null;
+
+        const fetchStatus = async () => {
+            try {
+                const r = await fetch(COLLECT_STATUS_ENDPOINT, { headers: getAuthHeaders(), method: 'GET' });
+                if (!r.ok) return null;
+                const j = await r.json().catch(() => null);
+                return j?.data || null;
+            } catch {
+                return null;
+            }
+        };
+
+        const isTerminal = (d) => d && (d.last_result || d.last_error || (d.finished_at && !d.running));
+
+        const waitForTerminal = (initial) => new Promise((resolve) => {
+            let latest = initial || null;
+            const check = (d) => {
+                if (d) {
+                    latest = d;
+                    updateProgress(d);
+                    if (isTerminal(d)) {
+                        if (pollId) clearInterval(pollId);
+                        resolve(d);
+                        return true;
+                    }
+                }
+                return false;
+            };
+            if (check(latest)) return;
+            pollId = setInterval(async () => {
+                const d = await fetchStatus();
+                check(d);
+            }, 1500);
+        });
+
+        // Start polling immediately for live progress updates.
+        pollId = setInterval(async () => {
+            const d = await fetchStatus();
+            if (d) {
+                updateProgress(d);
+                if (isTerminal(d) && !finishedSnapshot) {
+                    finishedSnapshot = d;
+                }
+            }
+        }, 1500);
 
         try {
-            const response = await fetch(COLLECTION_ENDPOINT, {
-                method: 'POST',
-                headers: getAuthHeaders(),
-                body: JSON.stringify({})
-            });
-            const result = await response.json().catch(() => null);
+            let response;
+            let result = null;
+            let attach = false;
 
-            if (!response.ok) {
+            try {
+                response = await fetch(COLLECTION_ENDPOINT, {
+                    method: 'POST',
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify({})
+                });
+                result = await response.json().catch(() => null);
+            } catch (e) {
+                // Network/timeout (e.g. 504 gateway timeout surfaced as fetch error): attach to running job.
+                attach = true;
+            }
+
+            if (!attach && response) {
                 if (response.status === 401) {
                     localStorage.removeItem(TOKEN_KEY);
                     authToken = null;
                     checkAuth();
+                    throw new Error(SESSION_EXPIRED_MESSAGE);
                 }
 
-                throw new Error(result?.message || result?.error || ('خطای ' + response.status));
+                if (response.ok) {
+                    if (pollId) clearInterval(pollId);
+                    progress.remove();
+                    addMessage('assistant', formatAnswer(result || {}));
+                    return;
+                }
+
+                if (response.status === 409) {
+                    attach = true;
+                    if (result?.data) updateProgress(result.data);
+                } else if (response.status === 504 || response.status >= 500) {
+                    attach = true;
+                } else {
+                    throw new Error(result?.message || result?.error || ('خطای ' + response.status));
+                }
             }
 
-            const answer = [
-                result.message,
-                `آگهی‌ها: ${result.job_posts.count} مورد در ${result.job_posts.page_count} صفحه`,
-                `رزومه‌ها: ${result.applications.stored} مورد ذخیره شد؛ ${result.applications.failed} مورد ناموفق بود.`,
-                result.complete ? '' : 'وضعیت: دریافت کامل نیست؛ نتیجه را بررسی کنید.'
-            ].filter(Boolean).join('\n');
-
-            clearInterval(statusUpdate);
-            progress.remove();
-            addMessage('assistant', answer);
+            if (attach) {
+                const snap = await waitForTerminal(result?.data || finishedSnapshot || await fetchStatus());
+                if (pollId) clearInterval(pollId);
+                progress.remove();
+                if (snap?.last_result) {
+                    addMessage('assistant', formatAnswer(snap.last_result));
+                } else if (snap?.last_error) {
+                    const err = snap.last_error;
+                    addMessage('error', 'خطا در دریافت داده‌های JobVision: ' + (err.message || 'عملیات ناموفق بود.'));
+                } else {
+                    addMessage('assistant', 'عملیات دریافت داده‌های JobVision به پایان رسید. برای مشاهده نتیجه دوباره بررسی کنید.');
+                }
+                return;
+            }
         } catch (error) {
-            clearInterval(statusUpdate);
+            if (pollId) clearInterval(pollId);
             progress.remove();
             addMessage('error', 'خطا در دریافت داده‌های JobVision: ' + error.message);
         } finally {
+            if (pollId) clearInterval(pollId);
             sending = false;
             sendEl.disabled = false;
             inputEl.disabled = false;
