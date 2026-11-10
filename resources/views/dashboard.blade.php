@@ -256,7 +256,7 @@
             const list = document.getElementById('conversationsList');
             const token = localStorage.getItem('sima_chat_token');
             if (!token) {
-                list.innerHTML = '<div class="empty-state">برای مشاهده گفتگوها ابتدا وارد دستیار شوید.</div>';
+                list.innerHTML = '<div class="empty-state">برای مشاهده گفتگوها ابتدا <a href="/chat?auth=1" style="color:var(--brand)">وارد دستیار</a> شوید.</div>';
                 return;
             }
             try {

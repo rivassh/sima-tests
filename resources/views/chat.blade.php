@@ -673,6 +673,12 @@
         });
     }
 
+    // Auto-open login modal when linked with ?auth=1
+    if (new URLSearchParams(window.location.search).get('auth') === '1' && !localStorage.getItem(TOKEN_KEY)) {
+        openAuthModal();
+        history.replaceState(null, '', window.location.pathname);
+    }
+
     // --- Messaging ---
     function scrollToEnd() {
         messagesEl.scrollTop = messagesEl.scrollHeight;
