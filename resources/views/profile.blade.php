@@ -186,9 +186,11 @@
                 document.getElementById('versionInfo').textContent = d.version ? ('نسخه فعلی: ' + d.version + (d.commit ? ' ('+d.commit+')' : '')) : 'اطلاعات نسخه در دسترس نیست.';
                 const ul = document.getElementById('versionHistory');
                 ul.innerHTML = '';
+                const isFa = (document.documentElement.lang||'').startsWith('fa') || document.documentElement.dir === 'rtl';
                 (d.history || []).forEach(h => {
                     const li = document.createElement('li');
-                    li.innerHTML = '<span class="hash">' + (h.hash||'') + '</span> <span class="date">' + (h.date||'') + '</span><div>' + (h.subject||'').replace(/</g,'&lt;') + '</div>';
+                    const subject = (isFa && h.subject_fa) ? h.subject_fa : (h.subject||'');
+                    li.innerHTML = '<span class="hash">' + (h.hash||'') + '</span> <span class="date">' + (h.date||'') + '</span><div>' + String(subject).replace(/</g,'&lt;') + '</div>';
                     ul.appendChild(li);
                 });
                 if (!ul.children.length) ul.innerHTML = '<li>سابقه‌ای یافت نشد.</li>';
