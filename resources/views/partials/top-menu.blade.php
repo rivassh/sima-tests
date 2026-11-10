@@ -65,15 +65,30 @@
   let versionLoaded = false;
   menuBtn.addEventListener('click', function(){ const o = menu.classList.toggle('open'); menuBtn.setAttribute('aria-expanded', o); });
   document.addEventListener('click', function(e){ if (!e.target.closest('.sima-menu-wrap')) { menu.classList.remove('open'); menuBtn.setAttribute('aria-expanded','false'); } });
+  async function fetchVersionData(){
+    const token = localStorage.getItem(TOKEN_KEY);
+    // Try authenticated API first (live git when available), then static generated file.
+    const sources = ['/api/v1/app/version', '/version.json'];
+    for (const url of sources) {
+      try {
+        const headers = { 'Accept':'application/json' };
+        if (url.indexOf('/api/') === 0 && token) headers['Authorization'] = 'Bearer '+token;
+        const r = await fetch(url, { headers });
+        if (!r.ok) continue;
+        const j = await r.json().catch(()=>null);
+        const d = (j && j.data) ? j.data : j;
+        if (d && d.version) return d;
+      } catch(e){}
+    }
+    return null;
+  }
+
   async function openVersion(){
     menu.classList.remove('open');
     overlay.classList.add('open');
     if (versionLoaded) return;
-    const token = localStorage.getItem(TOKEN_KEY);
     try {
-      const r = await fetch('/api/v1/app/version', { headers: { 'Accept':'application/json', ...(token ? {'Authorization':'Bearer '+token} : {}) } });
-      const j = await r.json().catch(()=>null);
-      const d = j?.data || {};
+      const d = await fetchVersionData() || {};
       const ver = d.version || '';
       const label = document.getElementById('simaVerLabel'); if (label) label.textContent = ver ? ('نسخه: '+ver) : '';
       const badge = document.getElementById('simaVersionBadge'); if (badge && ver) badge.textContent = ver;
@@ -88,13 +103,13 @@
         });
         if (!ul.children.length) ul.innerHTML = '<li>سابقه‌ای یافت نشد.</li>';
       }
-      versionLoaded = true;
+      if (ver) versionLoaded = true;
     } catch(e){ const info=document.getElementById('simaVersionInfo'); if(info) info.textContent='خطا در دریافت اطلاعات نسخه.'; }
   }
   const openBtn = document.getElementById('simaOpenVersion'); if (openBtn) openBtn.addEventListener('click', openVersion);
   const badgeBtn = document.getElementById('simaVersionBadge'); if (badgeBtn) badgeBtn.addEventListener('click', openVersion);
   const closeBtn = document.getElementById('simaCloseVersion'); if (closeBtn) closeBtn.addEventListener('click', function(){ overlay.classList.remove('open'); });
   overlay.addEventListener('click', function(e){ if (e.target === overlay) overlay.classList.remove('open'); });
-  (async function(){ try{ const token=localStorage.getItem(TOKEN_KEY); const r=await fetch('/api/v1/app/version',{headers:{'Accept':'application/json',...(token?{'Authorization':'Bearer '+token}:{})}}); const j=await r.json().catch(()=>null); const v=j?.data?.version; const label=document.getElementById('simaVerLabel'); if(v&&label) label.textContent='نسخه: '+v; const badge=document.getElementById('simaVersionBadge'); if(v&&badge) badge.textContent=v; }catch(e){} })();
+  (async function(){ try{ const d=await fetchVersionData(); const v=d&&d.version; const label=document.getElementById('simaVerLabel'); if(v&&label) label.textContent='نسخه: '+v; const badge=document.getElementById('simaVersionBadge'); if(v&&badge) badge.textContent=v; }catch(e){} })();
 })();
 </script>

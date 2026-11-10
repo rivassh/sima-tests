@@ -16,26 +16,82 @@ class AppVersion
             return sprintf('1.1.0-dev.%d+%s', $git['count'], $git['short']);
         }
 
+        $file = self::fromFile();
+        if ($file !== null && ! empty($file['version'])) {
+            return (string) $file['version'];
+        }
+
         return is_string($configured) && $configured !== '' ? $configured : '1.1.0-dev';
     }
 
     public static function history(int $limit = 20): array
     {
         $git = self::git($limit);
+        if ($git !== null) {
+            return $git['history'] ?? [];
+        }
 
-        return $git['history'] ?? [];
+        $file = self::fromFile();
+        $history = is_array($file['history'] ?? null) ? $file['history'] : [];
+
+        return array_slice($history, 0, max(1, min($limit, 50)));
     }
 
     public static function info(int $limit = 20): array
     {
         $git = self::git($limit);
+        if ($git !== null) {
+            return [
+                'version' => sprintf('1.1.0-dev.%d+%s', $git['count'], $git['short']),
+                'commit' => $git['short'] ?? null,
+                'count' => $git['count'] ?? null,
+                'history' => $git['history'] ?? [],
+            ];
+        }
+
+        $file = self::fromFile();
+        if ($file !== null) {
+            $history = is_array($file['history'] ?? null) ? $file['history'] : [];
+
+            return [
+                'version' => $file['version'] ?? self::current(),
+                'commit' => $file['commit'] ?? null,
+                'count' => $file['count'] ?? null,
+                'history' => array_slice($history, 0, max(1, min($limit, 50))),
+            ];
+        }
 
         return [
             'version' => self::current(),
-            'commit' => $git['short'] ?? null,
-            'count' => $git['count'] ?? null,
-            'history' => $git['history'] ?? [],
+            'commit' => null,
+            'count' => null,
+            'history' => [],
         ];
+    }
+
+    private static function fromFile(): ?array
+    {
+        $paths = [
+            base_path('version.json'),
+            public_path('version.json'),
+            storage_path('app/version.json'),
+        ];
+
+        foreach ($paths as $path) {
+            if (! is_string($path) || ! is_file($path)) {
+                continue;
+            }
+            $raw = @file_get_contents($path);
+            if (! is_string($raw) || $raw === '') {
+                continue;
+            }
+            $data = json_decode($raw, true);
+            if (is_array($data) && ! empty($data['version'])) {
+                return $data;
+            }
+        }
+
+        return null;
     }
 
     private static function git(int $historyLimit = 0): ?array

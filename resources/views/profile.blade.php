@@ -161,14 +161,27 @@
         // version modal
         const overlay = document.getElementById('versionOverlay');
         let versionLoaded = false;
+        async function fetchVersionData() {
+            const sources = ['/api/v1/app/version', '/version.json'];
+            for (const url of sources) {
+                try {
+                    const h = { 'Accept': 'application/json' };
+                    if (url.indexOf('/api/') === 0 && token) h['Authorization'] = 'Bearer ' + token;
+                    const r = await fetch(url, { headers: h });
+                    if (!r.ok) continue;
+                    const j = await r.json().catch(() => null);
+                    const d = (j && j.data) ? j.data : j;
+                    if (d && d.version) return d;
+                } catch (e) {}
+            }
+            return null;
+        }
         async function openVersion() {
             menu.classList.remove('open');
             overlay.classList.add('open');
             if (versionLoaded) return;
             try {
-                const r = await fetch('/api/v1/app/version', { headers: { 'Accept': 'application/json', ...(token ? {'Authorization':'Bearer '+token} : {}) } });
-                const j = await r.json().catch(() => null);
-                const d = j?.data || {};
+                const d = await fetchVersionData() || {};
                 document.getElementById('verLabel').textContent = d.version ? ('نسخه: ' + d.version) : '';
                 document.getElementById('versionInfo').textContent = d.version ? ('نسخه فعلی: ' + d.version + (d.commit ? ' ('+d.commit+')' : '')) : 'اطلاعات نسخه در دسترس نیست.';
                 const ul = document.getElementById('versionHistory');
@@ -179,7 +192,7 @@
                     ul.appendChild(li);
                 });
                 if (!ul.children.length) ul.innerHTML = '<li>سابقه‌ای یافت نشد.</li>';
-                versionLoaded = true;
+                if (d.version) versionLoaded = true;
             } catch (e) {
                 document.getElementById('versionInfo').textContent = 'خطا در دریافت اطلاعات نسخه.';
             }
@@ -189,7 +202,7 @@
         overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.classList.remove('open'); });
 
         // preload version label quietly
-        (async () => { try { const r = await fetch('/api/v1/app/version', { headers: { 'Accept': 'application/json', ...(token ? {'Authorization':'Bearer '+token} : {}) } }); const j = await r.json().catch(()=>null); const v = j?.data?.version; if (v) document.getElementById('verLabel').textContent = 'نسخه: ' + v; } catch(e){} })();
+        (async () => { try { const d = await fetchVersionData(); const v = d && d.version; if (v) document.getElementById('verLabel').textContent = 'نسخه: ' + v; } catch(e){} })();
 
         loadProfile();
     </script>
