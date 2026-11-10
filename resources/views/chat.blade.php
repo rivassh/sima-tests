@@ -212,10 +212,10 @@
         @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
 
         footer {
+            flex-shrink: 0;
             border-top: 1px solid var(--border);
             background: var(--surface);
             padding: 1rem 1.5rem;
-            margin-top: auto;
         }
 
         .chat-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
@@ -314,11 +314,34 @@
         .btn-outline { background: transparent; }
         .auth-footer { margin-top: 1.5rem; font-size: .75rem; color: var(--muted); }
 
+        .toast {
+            position: fixed;
+            top: 1rem;
+            left: 1rem;
+            z-index: 1200;
+            display: flex;
+            align-items: center;
+            gap: .5rem;
+            padding: .75rem 1rem;
+            background: #ecfdf5;
+            color: #166534;
+            border: 1px solid #bbf7d0;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(15,23,42,.12);
+            font-size: .9rem;
+            opacity: 0;
+            transform: translateY(-8px);
+            pointer-events: none;
+            transition: opacity .2s, transform .2s;
+        }
+        .toast.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+
         .hidden { display: none !important; }
     </style>
 </head>
 <body>
 <div class="shell">
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <div id="auth-screen" class="auth-shell hidden">
         <div class="auth-card">
             <div class="auth-header">
@@ -364,8 +387,8 @@
             </div>
         </div>
         <div class="header-actions">
-            <button class="btn" id="clear" type="button">گفتگوی جدید</button>
-            @include('partials.top-menu')
+            <button class="btn" id="clear" type="button">ورود</button>
+            <span id="topMenuWrap" class="hidden">@include('partials.top-menu')</span>
         </div>
     </header>
 
@@ -417,6 +440,31 @@
     let sending = false;
     let authToken = localStorage.getItem(TOKEN_KEY);
     const responseRenderers = new Map();
+    let toastTimer = null;
+
+    function showToast(message) {
+        const toast = document.getElementById('toast');
+        if (!toast) return;
+        toast.textContent = message;
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 3500);
+    }
+
+    function openAuthModal() {
+        authScreen.classList.remove('hidden');
+        sendEl.disabled = true;
+        inputEl.disabled = true;
+        inputEl.placeholder = 'ابتدا وارد حساب کاربری شوید...';
+        setAuthStatus('');
+        const phoneVisible = !document.getElementById('auth-step-phone').classList.contains('hidden');
+        const focusEl = phoneVisible ? document.getElementById('phone-input') : document.getElementById('otp-input');
+        if (focusEl) focusEl.focus();
+    }
+
+    function closeAuthModal() {
+        authScreen.classList.add('hidden');
+    }
 
     // --- Auth helpers ---
     function getAuthHeaders() {
@@ -458,17 +506,23 @@
 
     async function checkAuth() {
         authToken = localStorage.getItem(TOKEN_KEY);
+        const clearBtn = document.getElementById('clear');
+        const menuWrap = document.getElementById('topMenuWrap');
         if (authToken) {
-            authScreen.classList.add('hidden');
+            closeAuthModal();
             setAuthStatus('');
             sendEl.disabled = false;
             inputEl.disabled = false;
+            inputEl.placeholder = 'پیام خود را بنویسید...';
+            if (clearBtn) { clearBtn.textContent = 'گفتگوی جدید'; clearBtn.dataset.mode = 'new'; }
+            if (menuWrap) menuWrap.classList.remove('hidden');
         } else {
-            authScreen.classList.remove('hidden');
             sendEl.disabled = true;
             inputEl.disabled = true;
             inputEl.placeholder = 'ابتدا وارد حساب کاربری شوید...';
             setAuthStatus('');
+            if (clearBtn) { clearBtn.textContent = 'ورود'; clearBtn.dataset.mode = 'login'; }
+            if (menuWrap) menuWrap.classList.add('hidden');
         }
     }
 
@@ -573,12 +627,9 @@
             authToken = data.token;
             localStorage.setItem(TOKEN_KEY, authToken);
 
-            // Hide auth screen
-            authScreen.classList.add('hidden');
-            sendEl.disabled = false;
-            inputEl.disabled = false;
-            inputEl.placeholder = 'پیام خود را بنویسید...';
-            setAuthStatus('');
+            // Hide auth screen and update UI
+            await checkAuth();
+            showToast('ورود با موفقیت انجام شد.');
 
             // Welcome message
             addMessage('assistant', 'سلام! به دستیار هوش مصنوعی ســـیــمـا خوش آمدید. چطور می‌توانم کمکتان کنم؟');
@@ -1116,8 +1167,22 @@
     });
 
     document.getElementById('clear').addEventListener('click', () => {
+        const btn = document.getElementById('clear');
+        if (!authToken || (btn && btn.dataset.mode === 'login')) {
+            openAuthModal();
+            return;
+        }
         history = [];
         messagesEl.querySelectorAll('.msg').forEach((node) => node.remove());
+        if (emptyEl) emptyEl.remove();
+        messagesEl.innerHTML = '<div class="empty" id="empty"><h2>چطور می‌توانم کمک کنم؟</h2><p>پرسش خود را درباره آگهی‌های شغلی، مهارت‌های موردنیاز یا وضعیت استخدام بنویسید.</p><div class="examples"><button type="button">چه شغل‌های فعالی داریم؟</button><button type="button">برای برنامه‌نویس لاراول چه مهارت‌هایی لازم است؟</button><button type="button">کدام شهرها بیشترین آگهی شغلی دارند؟</button></div></div>';
+        emptyEl = document.getElementById('empty');
+        messagesEl.querySelectorAll('.examples button').forEach((button) => {
+            button.addEventListener('click', () => {
+                const text = button.textContent.trim();
+                sendMessage(text);
+            });
+        });
         inputEl.focus();
     });
 
