@@ -148,13 +148,7 @@
             <img src="/images/brand/mark.svg" alt="">
             <span>ســـیــمـا</span>
         </div>
-        <nav class="nav">
-            <a href="/">داشبورد</a>
-            <a href="/chat/history">سوابق گفتگو</a>
-            <a href="/hr/departments">دپارتمان ها</a>
-            <a href="/hr/users">کارمندان</a>
-            <a href="/api/v1/auth/logout">خروج</a>
-        </nav>
+        @include('partials.top-menu')
     </div>
 
     <div class="main">
