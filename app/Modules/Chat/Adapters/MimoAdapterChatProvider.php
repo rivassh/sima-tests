@@ -40,17 +40,10 @@ class MimoAdapterChatProvider implements ChatProviderInterface
                 $payload['max_tokens'] = $maxTokens;
             }
 
-            $response = Http::timeout((int) config('llm.timeout', 120))
-                ->connectTimeout(10)
-                ->withHeaders([
-                    'Authorization' => "Bearer {$this->apiKey}",
-                    'Content-Type' => 'application/json',
-                ])->post("{$this->baseUrl}/chat/completions", $payload);
+            $response = $this->postChatCompletions($payload);
 
             if ($response->failed()) {
-                throw new Exception(
-                    "Chat request failed: {$response->status()} - " . ($response->json()['message'] ?? $response->body())
-                );
+                throw new Exception($this->formatHttpError($response));
             }
 
             return $response->json();
@@ -76,17 +69,10 @@ class MimoAdapterChatProvider implements ChatProviderInterface
             $payload['tool_choice'] = $toolChoice;
         }
 
-        $response = Http::timeout((int) config('llm.timeout', 120))
-            ->connectTimeout(10)
-            ->withHeaders([
-                'Authorization' => "Bearer {$this->apiKey}",
-                'Content-Type' => 'application/json',
-            ])->post("{$this->baseUrl}/chat/completions", $payload);
+        $response = $this->postChatCompletions($payload);
 
         if ($response->failed()) {
-            throw new Exception(
-                "Chat request failed: {$response->status()} - " . ($response->json()['message'] ?? $response->body())
-            );
+            throw new Exception($this->formatHttpError($response));
         }
 
         $data = $response->json();
@@ -105,4 +91,52 @@ class MimoAdapterChatProvider implements ChatProviderInterface
 
         return $data;
     }
+
+    protected function postChatCompletions(array $payload)
+    {
+        $timeout = max(30, (int) config('llm.timeout', 120));
+        $connectTimeout = max(5, (int) config('llm.connect_timeout', 10));
+
+        $request = Http::timeout($timeout)
+            ->connectTimeout($connectTimeout)
+            ->withHeaders([
+                'Authorization' => "Bearer {$this->apiKey}",
+                'Content-Type' => 'application/json',
+            ]);
+
+        $retries = max(0, (int) config('llm.max_retries', 0));
+        if ($retries > 0) {
+            $request = $request->retry($retries, 500, function ($exception, $request) {
+                $response = method_exists($exception, 'response') ? $exception->response : null;
+                $status = $response ? $response->status() : null;
+                return $status === null || $status >= 500 || $status === 429;
+            }, throw: false);
+        }
+
+        try {
+            return $request->post("{$this->baseUrl}/chat/completions", $payload);
+        } catch (\Throwable $e) {
+            throw new Exception('Chat upstream request failed: ' . $e->getMessage(), 0, $e);
+        }
+    }
+
+    protected function formatHttpError($response): string
+    {
+        $status = $response->status();
+        $body = '';
+        try {
+            $json = $response->json();
+            if (is_array($json)) {
+                $body = (string) ($json['message'] ?? $json['error']['message'] ?? $json['error'] ?? '');
+            }
+        } catch (\Throwable $e) {
+            $body = '';
+        }
+        if ($body === '') {
+            $body = mb_substr((string) $response->body(), 0, 300);
+        }
+
+        return trim("Chat request failed: {$status} - {$body}");
+    }
+
 }

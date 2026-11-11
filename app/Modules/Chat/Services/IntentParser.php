@@ -25,15 +25,57 @@ class IntentParser
     protected array $intentCollections = [
         'candidate_search' => 'candidates',
         'active_jobs' => 'jobvision-chat',
+        'job_count' => 'jobvision-chat',
+        'job_latest' => 'jobvision-chat',
+        'job_history' => 'jobvision-chat',
+        'job_changes' => 'jobvision-chat',
+        'job_application_count' => 'jobvision-chat',
+        'job_description' => 'jobvision-chat',
+        'job_title_search' => 'jobvision-chat',
     ];
 
     protected array $patterns = [
+        'job_description' => [
+            '/(?:توضیح(?:ات)?|شرح|جزئیات|متن)\s+(?:شغل|آگهی|موقعیت)/u',
+            '/(?:job|position|vacancy)\s+(?:description|details)/iu',
+            '/(?:description|details)\s+(?:of|for)\s+(?:job|position|vacancy)/iu',
+            '/(?:درباره|راجع به)\s+(?:شغل|آگهی)\b/u',
+            '/(?:چه\s+کاری\s+انجام|مسئولیت(?:‌ها)?|وظایف)\b/u',
+        ],
+        'job_application_count' => [
+            '/(?:تعداد|چند)\s+(?:متقاضی|درخواست|رزومه|اپلیکیشن)/u',
+            '/(?:application|applicant)s?\s+(?:count|number|how\s+many)/iu',
+            '/(?:how\s+many)\s+(?:applications?|applicants?)/iu',
+        ],
+        'job_changes' => [
+            '/(?:تغییر(?:ات)?|چه\s+تغییری|تغییر\s+کرده)/u',
+            '/\b(?:change(?:s|d)?|diff(?:erence)?s?)\b/iu',
+        ],
+        'job_history' => [
+            '/(?:تاریخچه|سوابق|history|log)\b/iu',
+        ],
+        'job_latest' => [
+            '/(?:آخرین|جدیدترین|newest|latest|recent)\s+(?:وضعیت|شغل|آگهی|job|position|post)?/u',
+            '/(?:وضعیت|state)\s+(?:آخرین|جدیدترین|latest|current)/u',
+        ],
+        'job_count' => [
+            '/(?:چند|چقدر|تعداد)\s+(?:شغل|آگهی|موقعیت|job|position|post)/u',
+            '/(?:how\s+many)\s+(?:job|position|post|vacanc)/iu',
+            '/(?:count|total|number)\s+(?:of\s+)?(?:job|position|post|vacanc)/iu',
+            '/(?:آمار|شمارش)\s+(?:شغل|آگهی)/u',
+        ],
+        'job_title_search' => [
+            '/(?:جست.?وجو|search|find|look\s*up)\s+(?:شغل|عنوان|آگهی|job|title|position)/u',
+            '/(?:شغل|آگهی|موقعیت)\s+(?:با\s+عنوان|به\s+نام|titled)/u',
+            '/(?:title|عنوان)\s*[:=]/iu',
+        ],
         'active_jobs' => [
             '/موقعیت[های]?\s+(?:شغل|job|فعال|open|active|empty|available)/u',
-            '/(?:شغل|job|position|post)s?\s+(?:فعال|open|active|empty|available)/u',
-            '/(?:چه|what)\s+(?:شغل|job)s?\s+(?:دارد|have|are)/u',
-            '/لیست\s+(?:شغل|job)s?/u',
-            '/(?:جاری|موجود|مفعّل)\s+(?:شغل|job)/u',
+            '/(?:شغل|job|position|post|vacanc)s?\s+(?:فعال|open|active|empty|available)/u',
+            '/(?:چه|what|which)\s+(?:شغل|job|position)s?\s+(?:داریم|هست|دارد|have|are)/u',
+            '/لیست\s+(?:شغل|job|آگهی)s?/u',
+            '/(?:جاری|موجود|مفعّل)\s+(?:شغل|job|آگهی)/u',
+            '/(?:شغل(?:‌| )?های|آگهی(?:‌| )?های)\s+(?:فعال|باز|جاری)/u',
         ],
         'candidate_search' => [
             '/نام\s+(?:کاندید|kandidat|candidate)/iu',

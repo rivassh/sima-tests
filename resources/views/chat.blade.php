@@ -876,8 +876,56 @@
             ? 'شرح شغل را به معیارهای ارزیابی تبدیل می‌کنم، پروفایل‌های کارجویان را جست‌وجو می‌کنم و شواهد هر معیار را بررسی می‌کنم...'
             : 'در حال بررسی اطلاعات مرتبط و آماده‌سازی پاسخ...');
 
+        function isRetryableNetworkError(error) {
+            if (!error) return false;
+            if (error.name === 'AbortError') return true;
+            const msg = String(error.message || error || '').toLowerCase();
+            return msg.includes('networkerror')
+                || msg.includes('failed to fetch')
+                || msg.includes('network request failed')
+                || msg.includes('load failed')
+                || msg.includes('fetch');
+        }
+
+        async function fetchWithRetry(url, options, attempts = 2, timeoutMs = 180000) {
+            let lastError;
+            for (let attempt = 1; attempt <= attempts; attempt++) {
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), timeoutMs);
+                try {
+                    const response = await fetch(url, { ...options, signal: controller.signal });
+                    clearTimeout(timer);
+                    if (attempt < attempts && [502, 503, 504].includes(response.status)) {
+                        await new Promise(resolve => setTimeout(resolve, 600 * attempt));
+                        continue;
+                    }
+                    return response;
+                } catch (error) {
+                    clearTimeout(timer);
+                    lastError = error;
+                    if (attempt >= attempts || !isRetryableNetworkError(error)) {
+                        throw error;
+                    }
+                    await new Promise(resolve => setTimeout(resolve, 600 * attempt));
+                }
+            }
+            throw lastError;
+        }
+
+        function describeFetchError(error) {
+            if (!error) return 'خطای نامشخص در ارتباط با سرور.';
+            if (error.name === 'AbortError') {
+                return 'زمان پاسخ‌گویی سرور به پایان رسید. لطفاً دوباره تلاش کنید.';
+            }
+            const msg = String(error.message || error || '');
+            if (isRetryableNetworkError(error)) {
+                return 'ارتباط با سرور برقرار نشد. اتصال اینترنت، وضعیت سرویس چت یا پراکسی/زمان‌بندی سرور را بررسی کنید و دوباره تلاش کنید.';
+            }
+            return msg;
+        }
+
         try {
-            const response = await fetch(ENDPOINT, {
+            const response = await fetchWithRetry(ENDPOINT, {
                 method: 'POST',
                 headers: getAuthHeaders(),
                 body: JSON.stringify({
@@ -888,7 +936,7 @@
                     stream: true,
                     tool_choice: isCandidateSearch ? 'required' : 'auto'
                 })
-            });
+            }, 2, 180000);
 
             if (!response.ok) {
                 const payload = await response.json().catch(() => null);
@@ -900,7 +948,7 @@
                 }
                 const detail = payload?.messages
                     ? Object.values(payload.messages).flat().join(' ')
-                    : (payload?.message || payload?.error || ('خطای ' + response.status));
+                    : (payload?.message || payload?.error || payload?.data?.message || ('خطای ' + response.status));
 
                 throw new Error(detail);
             }
@@ -916,7 +964,7 @@
             history.push({ role: 'assistant', content: answer.content });
         } catch (error) {
             typing.remove();
-            addMessage('error', 'خطا در ارتباط با دستیار: ' + error.message);
+            addMessage('error', 'خطا در ارتباط با دستیار: ' + describeFetchError(error));
         } finally {
             sending = false;
             sendEl.disabled = false;
@@ -949,11 +997,11 @@
         }
 
         try {
-            const response = await fetch(COLLECTION_ENDPOINT, {
+            const response = await fetchWithRetry(COLLECTION_ENDPOINT, {
                 method: 'POST',
                 headers: getAuthHeaders(),
                 body: JSON.stringify({})
-            });
+            }, 1, 180000);
             const result = await response.json().catch(() => null);
 
             if (!response.ok) {
@@ -979,7 +1027,7 @@
         } catch (error) {
             clearInterval(statusUpdate);
             progress.remove();
-            addMessage('error', 'خطا در دریافت داده‌های JobVision: ' + error.message);
+            addMessage('error', 'خطا در دریافت داده‌های JobVision: ' + (typeof describeFetchError === 'function' ? describeFetchError(error) : error.message));
         } finally {
             sending = false;
             sendEl.disabled = false;
