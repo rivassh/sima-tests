@@ -174,6 +174,7 @@ return [
         App\Providers\SearchServiceProvider::class,
         App\Providers\ATS\ATSServiceProvider::class,
         App\Providers\Assessment\AssessmentServiceProvider::class,
+        App\Providers\ScreeningV3ServiceProvider::class,
     ],
 
 ];

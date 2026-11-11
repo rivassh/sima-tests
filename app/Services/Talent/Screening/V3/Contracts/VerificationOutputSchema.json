@@ -1,0 +1,91 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "DeterministicMultiSourceVerificationOutput",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "entity_id",
+    "trust_score",
+    "status",
+    "audit_summary",
+    "verified_facts",
+    "conflicts_detected",
+    "curated_knowledge_snippet"
+  ],
+  "properties": {
+    "entity_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "trust_score": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "status": {
+      "type": "string",
+      "enum": ["APPROVED", "REJECTED", "NEEDS_MANUAL_AUDIT"]
+    },
+    "audit_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total_claims_found",
+        "verified_claims_count",
+        "conflicts_count",
+        "dominant_source"
+      ],
+      "properties": {
+        "total_claims_found": { "type": "integer", "minimum": 0 },
+        "verified_claims_count": { "type": "integer", "minimum": 0 },
+        "conflicts_count": { "type": "integer", "minimum": 0 },
+        "dominant_source": { "type": "string" }
+      }
+    },
+    "verified_facts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "attribute",
+          "value",
+          "authority_weight",
+          "supporting_sources"
+        ],
+        "properties": {
+          "attribute": { "type": "string", "minLength": 1 },
+          "value": { "type": "string" },
+          "authority_weight": { "type": "number", "minimum": 0.1, "maximum": 1.0 },
+          "supporting_sources": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 1
+          }
+        }
+      }
+    },
+    "conflicts_detected": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "attribute",
+          "rejected_value",
+          "accepted_value",
+          "rationale"
+        ],
+        "properties": {
+          "attribute": { "type": "string", "minLength": 1 },
+          "rejected_value": { "type": "string" },
+          "accepted_value": { "type": "string" },
+          "rationale": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "curated_knowledge_snippet": {
+      "type": "string"
+    }
+  }
+}
