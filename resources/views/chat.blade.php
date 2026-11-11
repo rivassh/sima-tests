@@ -40,17 +40,20 @@
             font-family: system-ui, -apple-system, "Segoe UI", Tahoma, "Iranian Sans", sans-serif;
             font-size: 15px;
             line-height: 1.7;
+            height: 100vh;
+            overflow: hidden;
         }
 
         .shell {
             max-width: 860px;
             margin: 0 auto;
-            min-height: 100vh;
+            height: 100vh;
             display: flex;
             flex-direction: column;
         }
 
         header {
+            flex-shrink: 0;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -209,10 +212,10 @@
         @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
 
         footer {
+            flex-shrink: 0;
             border-top: 1px solid var(--border);
             background: var(--surface);
             padding: 1rem 1.5rem;
-            margin-top: auto;
         }
 
         .chat-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
@@ -263,16 +266,18 @@
         .hint { margin: .5rem 0 0; font-size: .75rem; color: var(--muted); }
 
         .auth-shell {
-            max-width: 860px;
-            margin: 0 auto;
-            min-height: 100vh;
+            position: fixed;
+            inset: 0;
+            z-index: 1000;
             display: flex;
-            flex-direction: column;
-            flex: 1;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            background: rgba(15, 23, 42, 0.45);
+            backdrop-filter: blur(2px);
         }
 
         .auth-card {
-            margin: auto;
             max-width: 420px;
             width: 100%;
             background: var(--widget-bg);
@@ -309,11 +314,34 @@
         .btn-outline { background: transparent; }
         .auth-footer { margin-top: 1.5rem; font-size: .75rem; color: var(--muted); }
 
+        .toast {
+            position: fixed;
+            top: 1rem;
+            left: 1rem;
+            z-index: 1200;
+            display: flex;
+            align-items: center;
+            gap: .5rem;
+            padding: .75rem 1rem;
+            background: #ecfdf5;
+            color: #166534;
+            border: 1px solid #bbf7d0;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(15,23,42,.12);
+            font-size: .9rem;
+            opacity: 0;
+            transform: translateY(-8px);
+            pointer-events: none;
+            transition: opacity .2s, transform .2s;
+        }
+        .toast.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+
         .hidden { display: none !important; }
     </style>
 </head>
 <body>
 <div class="shell">
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <div id="auth-screen" class="auth-shell hidden">
         <div class="auth-card">
             <div class="auth-header">
@@ -325,7 +353,7 @@
             <div id="auth-step-phone" class="auth-step active">
                 <div class="form-group">
                     <label>شماره موبایل</label>
-                    <input type="text" id="phone-input" placeholder="+989123456789" maxlength="15">
+                    <input type="text" id="phone-input" placeholder="09123456789" maxlength="15">
                 </div>
                 <button class="btn btn-primary btn-block" id="send-otp-btn">ارسال کد تایید</button>
                 <p class="auth-hint" id="otp-timer"></p>
@@ -359,9 +387,8 @@
             </div>
         </div>
         <div class="header-actions">
-            <a class="btn" href="/">داشبورد</a>
-            <button class="btn" id="clear" type="button">گفتگوی جدید</button>
-            <button class="btn btn-outline" id="logout-btn">خروج</button>
+            <button class="btn" id="clear" type="button">ورود</button>
+            <span id="topMenuWrap" class="hidden">@include('partials.top-menu')</span>
         </div>
     </header>
 
@@ -413,6 +440,31 @@
     let sending = false;
     let authToken = localStorage.getItem(TOKEN_KEY);
     const responseRenderers = new Map();
+    let toastTimer = null;
+
+    function showToast(message) {
+        const toast = document.getElementById('toast');
+        if (!toast) return;
+        toast.textContent = message;
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 3500);
+    }
+
+    function openAuthModal() {
+        authScreen.classList.remove('hidden');
+        sendEl.disabled = true;
+        inputEl.disabled = true;
+        inputEl.placeholder = 'ابتدا وارد حساب کاربری شوید...';
+        setAuthStatus('');
+        const phoneVisible = !document.getElementById('auth-step-phone').classList.contains('hidden');
+        const focusEl = phoneVisible ? document.getElementById('phone-input') : document.getElementById('otp-input');
+        if (focusEl) focusEl.focus();
+    }
+
+    function closeAuthModal() {
+        authScreen.classList.add('hidden');
+    }
 
     // --- Auth helpers ---
     function getAuthHeaders() {
@@ -454,21 +506,41 @@
 
     async function checkAuth() {
         authToken = localStorage.getItem(TOKEN_KEY);
+        const clearBtn = document.getElementById('clear');
+        const menuWrap = document.getElementById('topMenuWrap');
         if (authToken) {
-            authScreen.classList.add('hidden');
+            closeAuthModal();
             setAuthStatus('');
             sendEl.disabled = false;
             inputEl.disabled = false;
+            inputEl.placeholder = 'پیام خود را بنویسید...';
+            if (clearBtn) clearBtn.classList.add('hidden');
+            if (menuWrap) menuWrap.classList.remove('hidden');
         } else {
-            authScreen.classList.remove('hidden');
             sendEl.disabled = true;
             inputEl.disabled = true;
             inputEl.placeholder = 'ابتدا وارد حساب کاربری شوید...';
             setAuthStatus('');
+            if (clearBtn) { clearBtn.textContent = 'ورود'; clearBtn.dataset.mode = 'login'; clearBtn.classList.remove('hidden'); }
+            if (menuWrap) menuWrap.classList.add('hidden');
         }
     }
 
     // --- OTP login flow ---
+    document.getElementById('phone-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            document.getElementById('send-otp-btn').click();
+        }
+    });
+
+    document.getElementById('otp-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            document.getElementById('verify-otp-btn').click();
+        }
+    });
+
     document.getElementById('send-otp-btn').addEventListener('click', async () => {
         const phoneInput = document.getElementById('phone-input');
         const phone = normalizeIranianPhone(phoneInput.value.trim());
@@ -502,6 +574,7 @@
             // Show OTP input step
             document.getElementById('auth-step-phone').classList.add('hidden');
             document.getElementById('auth-step-otp').classList.remove('hidden');
+            document.getElementById('otp-input').focus();
 
             // Start countdown timer
             startOtpTimer();
@@ -554,12 +627,9 @@
             authToken = data.token;
             localStorage.setItem(TOKEN_KEY, authToken);
 
-            // Hide auth screen
-            authScreen.classList.add('hidden');
-            sendEl.disabled = false;
-            inputEl.disabled = false;
-            inputEl.placeholder = 'پیام خود را بنویسید...';
-            setAuthStatus('');
+            // Hide auth screen and update UI
+            await checkAuth();
+            showToast('ورود با موفقیت انجام شد.');
 
             // Welcome message
             addMessage('assistant', 'سلام! به دستیار هوش مصنوعی ســـیــمـا خوش آمدید. چطور می‌توانم کمکتان کنم؟');
@@ -595,11 +665,19 @@
         }, 1000);
     }
 
-    logoutBtn.addEventListener('click', () => {
-        localStorage.removeItem(TOKEN_KEY);
-        authToken = null;
-        checkAuth();
-    });
+    if (logoutBtn) {
+        logoutBtn.addEventListener('click', () => {
+            localStorage.removeItem(TOKEN_KEY);
+            authToken = null;
+            checkAuth();
+        });
+    }
+
+    // Auto-open login modal when linked with ?auth=1
+    if (new URLSearchParams(window.location.search).get('auth') === '1' && !localStorage.getItem(TOKEN_KEY)) {
+        openAuthModal();
+        history.replaceState(null, '', window.location.pathname);
+    }
 
     // --- Messaging ---
     function scrollToEnd() {
@@ -934,53 +1012,139 @@
         sendEl.disabled = true;
         inputEl.disabled = true;
         addMessage('user', text);
+
         const progress = addTypingIndicator('در حال دریافت آگهی‌ها و رزومه‌های JobVision؛ لطفاً تا پایان عملیات منتظر بمانید...');
-        const statusUpdate = setInterval(pollStatus, 1500);
-        function pollStatus() {
-            fetch(COLLECT_STATUS_ENDPOINT, { headers: getAuthHeaders(), method: 'GET' })
-                .then(r => r.json().catch(() => null))
-                .then(result => {
-                    if (!result || !result.data) return;
-                    const d = result.data;
-                    const next = `در حال دریافت آگهی‌ها و رزومه‌های JobVision...${d.current} مورد${d.total > 0 ? ` / ${d.total} صفحه` : ''}${d.remaining > 0 ? ` - ${d.remaining} باقی مانده` : ''}`;
-                    updateProgressIndicator(progress, next);
-                })
-                .catch(() => {});
-        }
+
+        const formatAnswer = (result) => [
+            result.message,
+            result.job_posts ? `آگهی‌ها: ${result.job_posts.count} مورد در ${result.job_posts.page_count} صفحه` : '',
+            result.applications ? `رزومه‌ها: ${result.applications.stored} مورد ذخیره شد؛ ${result.applications.failed} مورد ناموفق بود.` : '',
+            (result.complete === false) ? 'وضعیت: دریافت کامل نیست؛ نتیجه را بررسی کنید.' : ''
+        ].filter(Boolean).join('\n');
+
+        const updateProgress = (d) => {
+            if (!d) return;
+            let msg = 'در حال دریافت آگهی‌ها و رزومه‌های JobVision';
+            if (d.current || d.total || d.remaining) {
+                msg += `... ${d.current || 0} مورد`;
+                if (d.total > 0) msg += ` / ${d.total}`;
+                if (d.remaining > 0) msg += ` - ${d.remaining} باقی‌مانده`;
+            } else if (d.running) {
+                msg += '...';
+            }
+            updateProgressIndicator(progress, msg);
+        };
+
+        let finishedSnapshot = null;
+        let pollId = null;
+
+        const fetchStatus = async () => {
+            try {
+                const r = await fetch(COLLECT_STATUS_ENDPOINT, { headers: getAuthHeaders(), method: 'GET' });
+                if (!r.ok) return null;
+                const j = await r.json().catch(() => null);
+                return j?.data || null;
+            } catch {
+                return null;
+            }
+        };
+
+        const isTerminal = (d) => d && (d.last_result || d.last_error || (d.finished_at && !d.running));
+
+        const waitForTerminal = (initial) => new Promise((resolve) => {
+            let latest = initial || null;
+            const check = (d) => {
+                if (d) {
+                    latest = d;
+                    updateProgress(d);
+                    if (isTerminal(d)) {
+                        if (pollId) clearInterval(pollId);
+                        resolve(d);
+                        return true;
+                    }
+                }
+                return false;
+            };
+            if (check(latest)) return;
+            pollId = setInterval(async () => {
+                const d = await fetchStatus();
+                check(d);
+            }, 1500);
+        });
+
+        // Start polling immediately for live progress updates.
+        pollId = setInterval(async () => {
+            const d = await fetchStatus();
+            if (d) {
+                updateProgress(d);
+                if (isTerminal(d) && !finishedSnapshot) {
+                    finishedSnapshot = d;
+                }
+            }
+        }, 1500);
 
         try {
-            const response = await fetch(COLLECTION_ENDPOINT, {
-                method: 'POST',
-                headers: getAuthHeaders(),
-                body: JSON.stringify({})
-            });
-            const result = await response.json().catch(() => null);
+            let response;
+            let result = null;
+            let attach = false;
 
-            if (!response.ok) {
+            try {
+                response = await fetch(COLLECTION_ENDPOINT, {
+                    method: 'POST',
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify({})
+                });
+                result = await response.json().catch(() => null);
+            } catch (e) {
+                // Network/timeout (e.g. 504 gateway timeout surfaced as fetch error): attach to running job.
+                attach = true;
+            }
+
+            if (!attach && response) {
                 if (response.status === 401) {
                     localStorage.removeItem(TOKEN_KEY);
                     authToken = null;
                     checkAuth();
+                    throw new Error(SESSION_EXPIRED_MESSAGE);
                 }
 
-                throw new Error(result?.message || result?.error || ('خطای ' + response.status));
+                if (response.ok) {
+                    if (pollId) clearInterval(pollId);
+                    progress.remove();
+                    addMessage('assistant', formatAnswer(result || {}));
+                    return;
+                }
+
+                if (response.status === 409) {
+                    attach = true;
+                    if (result?.data) updateProgress(result.data);
+                } else if (response.status === 504 || response.status >= 500) {
+                    attach = true;
+                } else {
+                    throw new Error(result?.message || result?.error || ('خطای ' + response.status));
+                }
             }
 
-            const answer = [
-                result.message,
-                `آگهی‌ها: ${result.job_posts.count} مورد در ${result.job_posts.page_count} صفحه`,
-                `رزومه‌ها: ${result.applications.stored} مورد ذخیره شد؛ ${result.applications.failed} مورد ناموفق بود.`,
-                result.complete ? '' : 'وضعیت: دریافت کامل نیست؛ نتیجه را بررسی کنید.'
-            ].filter(Boolean).join('\n');
-
-            clearInterval(statusUpdate);
-            progress.remove();
-            addMessage('assistant', answer);
+            if (attach) {
+                const snap = await waitForTerminal(result?.data || finishedSnapshot || await fetchStatus());
+                if (pollId) clearInterval(pollId);
+                progress.remove();
+                if (snap?.last_result) {
+                    addMessage('assistant', formatAnswer(snap.last_result));
+                } else if (snap?.last_error) {
+                    const err = snap.last_error;
+                    addMessage('error', 'خطا در دریافت داده‌های JobVision: ' + (err.message || 'عملیات ناموفق بود.'));
+                } else {
+                    addMessage('assistant', 'عملیات دریافت داده‌های JobVision به پایان رسید. برای مشاهده نتیجه دوباره بررسی کنید.');
+                }
+                return;
+            }
         } catch (error) {
-            clearInterval(statusUpdate);
+            if (pollId) clearInterval(pollId);
             progress.remove();
             addMessage('error', 'خطا در دریافت داده‌های JobVision: ' + error.message);
         } finally {
+            if (pollId) clearInterval(pollId);
             sending = false;
             sendEl.disabled = false;
             inputEl.disabled = false;
@@ -1009,8 +1173,22 @@
     });
 
     document.getElementById('clear').addEventListener('click', () => {
+        const btn = document.getElementById('clear');
+        if (!authToken || (btn && btn.dataset.mode === 'login')) {
+            openAuthModal();
+            return;
+        }
         history = [];
         messagesEl.querySelectorAll('.msg').forEach((node) => node.remove());
+        if (emptyEl) emptyEl.remove();
+        messagesEl.innerHTML = '<div class="empty" id="empty"><h2>چطور می‌توانم کمک کنم؟</h2><p>پرسش خود را درباره آگهی‌های شغلی، مهارت‌های موردنیاز یا وضعیت استخدام بنویسید.</p><div class="examples"><button type="button">چه شغل‌های فعالی داریم؟</button><button type="button">برای برنامه‌نویس لاراول چه مهارت‌هایی لازم است؟</button><button type="button">کدام شهرها بیشترین آگهی شغلی دارند؟</button></div></div>';
+        emptyEl = document.getElementById('empty');
+        messagesEl.querySelectorAll('.examples button').forEach((button) => {
+            button.addEventListener('click', () => {
+                const text = button.textContent.trim();
+                sendMessage(text);
+            });
+        });
         inputEl.focus();
     });
 

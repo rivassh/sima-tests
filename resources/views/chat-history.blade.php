@@ -115,10 +115,7 @@
             <h1>سوابق گفتگو</h1>
             <p class="subtitle">گفتگوهای قبلی حساب شما</p>
         </div>
-        <nav class="header-actions" aria-label="ناوبری">
-            <a class="button" href="/">داشبورد</a>
-            <a class="button" href="/chat">گفتگوی جدید</a>
-        </nav>
+        @include('partials.top-menu')
     </header>
 
     <main class="layout">
@@ -160,7 +157,7 @@
         if (includeLoginLink) {
             const link = document.createElement('a');
             link.className = 'button';
-            link.href = '/chat';
+            link.href = '/chat?auth=1';
             link.textContent = 'ورود به دستیار';
             state.append(document.createElement('br'), link);
         }

@@ -124,11 +124,21 @@
             gap: 0.5rem;
         }
 
-        .empty-state {
-            color: var(--muted);
-            padding: 2rem;
-            text-align: center;
+        .conversation-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: .75rem;
+            padding: .65rem .75rem;
+            border: 1px solid var(--border);
+            border-radius: .5rem;
+            margin-bottom: .5rem;
+            text-decoration: none;
+            color: inherit;
         }
+        .conversation-item:hover { border-color: #c7d2fe; background: var(--brand-soft); }
+        .conversation-item .title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .conversation-item .meta { color: var(--muted); font-size: .8rem; white-space: nowrap; }
     </style>
 </head>
 <body>
@@ -138,12 +148,7 @@
             <img src="/images/brand/mark.svg" alt="">
             <span>ســـیــمـا</span>
         </div>
-        <nav class="nav">
-            <a href="/chat/history">سوابق گفتگو</a>
-            <a href="/hr/departments">دپارتمان ها</a>
-            <a href="/hr/users">کارمندان</a>
-            <a href="/api/v1/auth/logout">خروج</a>
-        </nav>
+        @include('partials.top-menu')
     </div>
 
     <div class="main">
@@ -163,6 +168,16 @@
             <div class="stat-card">
                 <div class="value" id="terminatedEmployees">۰</div>
                 <div class="label">قبوض شده</div>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">گفتگوها</div>
+            <div id="conversationsList" class="mt-3">
+                <div class="empty-state">بارگذاری می‌شود...</div>
+            </div>
+            <div style="margin-top: .75rem; text-align: left;">
+                <a href="/chat/history" style="color: var(--brand); text-decoration: none; font-size: .875rem;">مشاهده همه سوابق گفتگو</a>
             </div>
         </div>
 
@@ -237,10 +252,54 @@
             }
         };
 
+        const fetchConversations = async () => {
+            const list = document.getElementById('conversationsList');
+            const token = localStorage.getItem('sima_chat_token');
+            if (!token) {
+                list.innerHTML = '<div class="empty-state">برای مشاهده گفتگوها ابتدا <a href="/chat?auth=1" style="color:var(--brand)">وارد دستیار</a> شوید.</div>';
+                return;
+            }
+            try {
+                const resp = await fetch('/api/v1/chat/conversations', {
+                    headers: { 'Accept': 'application/json', 'Authorization': 'Bearer ' + token }
+                });
+                if (!resp.ok) {
+                    list.innerHTML = '<div class="empty-state">' + (resp.status === 401 ? 'برای مشاهده گفتگوها وارد حساب شوید.' : 'خطا در بارگذاری گفتگوها') + '</div>';
+                    return;
+                }
+                const payload = await resp.json().catch(() => null);
+                const items = Array.isArray(payload?.data) ? payload.data : [];
+                if (items.length === 0) {
+                    list.innerHTML = '<div class="empty-state">گفتگویی ثبت نشده است.</div>';
+                    return;
+                }
+                const fmt = (v) => {
+                    if (!v) return '';
+                    const d = new Date(v);
+                    return Number.isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat('fa-IR', { dateStyle: 'short', timeStyle: 'short' }).format(d);
+                };
+                let html = '';
+                items.slice(0, 10).forEach(c => {
+                    const title = (c.title || ('گفتگو #' + c.id)).replace(/</g, '&lt;');
+                    const date = fmt(c.last_message_at || c.created_at);
+                    const count = new Intl.NumberFormat('fa-IR').format(Number(c.message_count) || 0);
+                    html += '<a class="conversation-item" href="/chat/history">'
+                        + '<span class="title">' + title + '</span>'
+                        + '<span class="meta">' + date + ' · ' + count + ' پیام</span>'
+                        + '</a>';
+                });
+                list.innerHTML = html;
+            } catch (e) {
+                console.error('Conversations fetch error:', e);
+                list.innerHTML = '<div class="empty-state">خطا در بارگذاری گفتگوها</div>';
+            }
+        };
+
         document.addEventListener('DOMContentLoaded', () => {
             fetchStats();
             fetchDepartments();
             fetchEmployees();
+            fetchConversations();
         });
     </script>
 </body>

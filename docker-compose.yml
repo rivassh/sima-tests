@@ -24,6 +24,8 @@ services:
         volumes:
             - './:/var/www/websites/sima:cached'
             - './.env:/var/www/websites/sima/.env'
+            - 'sima-storage-framework:/var/www/websites/sima/storage/framework'
+            - 'sima-storage-logs:/var/www/websites/sima/storage/logs'
         restart: unless-stopped
         networks:
             - sima-net
@@ -33,9 +35,9 @@ services:
             - APP_DEBUG=true
             - APP_URL=https://dev.sima.adlr.ir
             - DB_CONNECTION=pgsql
-            - DB_HOST=sima-db
+            - DB_HOST=sima-dev-db
             - DB_PORT=5432
-            - DB_DATABASE=sima-dev
+            - DB_DATABASE=sima
             - DB_USERNAME=sima
             - DB_PASSWORD=secret
             - CACHE_STORE=redis
@@ -45,7 +47,7 @@ services:
         ports:
           - 8090:8000
         depends_on:
-            sima-db:
+            sima-dev-db:
                 condition: service_started
             mimo-adapter:
                 condition: service_healthy
@@ -58,6 +60,8 @@ services:
         volumes:
             - './:/var/www/websites/sima:cached'
             - './.env:/var/www/websites/sima/.env'
+            - 'sima-storage-framework:/var/www/websites/sima/storage/framework'
+            - 'sima-storage-logs:/var/www/websites/sima/storage/logs'
         networks:
             - sima-net
         environment:
@@ -66,7 +70,7 @@ services:
             - APP_DEBUG=false
             - APP_URL=http://localhost
             - DB_CONNECTION=pgsql
-            - DB_HOST=sima-db
+            - DB_HOST=sima-dev-db
             - DB_PORT=5432
             - DB_DATABASE=sima
             - DB_USERNAME=sima
@@ -80,7 +84,7 @@ services:
             - LLM_BASE_URL=http://mimo-adapter:8000
         command: ["php", "artisan", "queue:work", "--sleep=2", "--tries=3", "--max-time=3600"]
         depends_on:
-            sima-db:
+            sima-dev-db:
                 condition: service_started
             mimo-adapter:
                 condition: service_healthy
@@ -140,8 +144,10 @@ services:
         volumes:
             - './:/var/www/websites/sima:cached'
             - './.env:/var/www/websites/sima/.env'
+            - 'sima-storage-framework:/var/www/websites/sima/storage/framework'
+            - 'sima-storage-logs:/var/www/websites/sima/storage/logs'
         depends_on:
-            - sima-db
+            - sima-dev-db
         networks:
             - sima-net
         environment:
@@ -149,7 +155,7 @@ services:
             - APP_ENV=testing
             - APP_DEBUG=true
             - DB_CONNECTION=pgsql
-            - DB_HOST=sima-db
+            - DB_HOST=sima-dev-db
             - DB_PORT=5432
             - DB_DATABASE=sima_testing
             - DB_USERNAME=sima
@@ -159,7 +165,7 @@ services:
             - QUEUE_CONNECTION=sync
         command: ["tail", "-f", "/dev/null"]  # Keep container running for exec
 
-    sima-db:
+    sima-dev-db:
         image: pgvector/pgvector:pg16
         restart: unless-stopped
         profiles: ["dev", "sima-core"]
@@ -191,7 +197,7 @@ services:
         ports:
             - '8091:80'
         environment:
-            - PMA_HOST=sima-db
+            - PMA_HOST=sima-dev-db
             - MYSQL_ROOT_PASSWORD=secret
         networks:
             - sima-net
@@ -203,3 +209,5 @@ networks:
 volumes:
     sima-db-data:
     mimo-adapter-state:
+    sima-storage-framework:
+    sima-storage-logs:

@@ -313,7 +313,9 @@ class ChatController extends Controller
         if (! $lock->get()) {
             return response()->json([
                 'success' => false,
-                'message' => 'یک عملیات دریافت اطلاعات در حال اجراست؛ لطفاً پس از پایان دوباره تلاش کنید.',
+                'in_progress' => true,
+                'message' => 'یک عملیات دریافت اطلاعات در حال اجراست؛ لطفاً منتظر بمانید.',
+                'data' => $this->progressTracker->snapshot(),
             ], 409);
         }
 
@@ -323,17 +325,20 @@ class ChatController extends Controller
             $jobPosts = $collectionService->collect();
 
             if (! ($jobPosts['success'] ?? false)) {
-                return response()->json([
+                $payload = [
                     'success' => false,
                     'message' => $jobPosts['error'] ?? 'دریافت آگهی‌های JobVision ناموفق بود.',
                     'token_expired' => $jobPosts['token_expired'] ?? false,
-                ], 502);
+                ];
+                $this->progressTracker->finishFailure($payload['message'], $payload);
+
+                return response()->json($payload, 502);
             }
 
             $applications = $applicationCrawler->crawlAllApplications();
 
             if (! ($applications['success'] ?? false)) {
-                return response()->json([
+                $payload = [
                     'success' => false,
                     'message' => 'آگهی‌ها دریافت شدند، اما دریافت رزومه‌ها کامل نشد.',
                     'job_posts' => [
@@ -344,13 +349,16 @@ class ChatController extends Controller
                         'stored' => $applications['total_stored'] ?? 0,
                         'failed' => $applications['total_failed'] ?? 0,
                     ],
-                ], 502);
+                ];
+                $this->progressTracker->finishFailure($payload['message'], $payload);
+
+                return response()->json($payload, 502);
             }
 
             $failedApplications = (int) ($applications['total_failed'] ?? 0);
             $complete = (bool) ($jobPosts['is_complete'] ?? false) && $failedApplications === 0;
 
-            return response()->json([
+            $payload = [
                 'success' => true,
                 'message' => $complete
                     ? 'دریافت آگهی‌ها و رزومه‌های JobVision با موفقیت انجام شد.'
@@ -364,7 +372,18 @@ class ChatController extends Controller
                     'failed' => $failedApplications,
                 ],
                 'complete' => $complete,
-            ]);
+            ];
+            $this->progressTracker->finishSuccess($payload);
+
+            return response()->json($payload);
+        } catch (\Throwable $e) {
+            $payload = [
+                'success' => false,
+                'message' => $e->getMessage() ?: 'دریافت داده‌های JobVision ناموفق بود.',
+            ];
+            $this->progressTracker->finishFailure($payload['message'], $payload);
+
+            return response()->json($payload, 500);
         } finally {
             $lock->release();
         }

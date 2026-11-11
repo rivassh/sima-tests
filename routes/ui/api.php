@@ -150,6 +150,15 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
 
         // Chat endpoints (ported from cchat.adlr.ir) — now require authentication
         Route::middleware(['auth:sanctum'])->group(function () {
+            // App/version info
+            Route::get('app/version', [\App\Http\Controllers\AppInfoController::class, 'version'])
+                ->name('app.version');
+
+            // User profile
+            Route::get('profile', [\App\Http\Controllers\ProfileController::class, 'show'])
+                ->name('profile.show');
+            Route::put('profile', [\App\Http\Controllers\ProfileController::class, 'update'])
+                ->name('profile.update');
             // 1st evaluation: plain OpenAI chat-completions payload
             Route::post('chat/completions', [ChatController::class, 'completions'])
                 ->name('chat.completions');
