@@ -19,6 +19,7 @@ use App\Services\Talent\Screening\V3\ScoringService;
 use App\Services\Talent\Screening\V3\CuratedSnippetService;
 use App\Services\Talent\Screening\V3\VerificationEngine;
 use App\Services\Talent\Screening\V3\Adapter\SimaScreeningAdapter;
+use App\Services\Talent\Screening\V3\Security\ScreeningSecurityService;
 
 class ScreeningV3ServiceProvider extends ServiceProvider
 {
@@ -32,6 +33,7 @@ class ScreeningV3ServiceProvider extends ServiceProvider
         $this->app->singleton(CuratedSnippetInterface::class, CuratedSnippetService::class);
         $this->app->singleton(VerificationEngineInterface::class, VerificationEngine::class);
         $this->app->singleton(SimaScreeningAdapterInterface::class, SimaScreeningAdapter::class);
+        $this->app->singleton(ScreeningSecurityService::class, ScreeningSecurityService::class);
     }
 
     public function boot(): void
