@@ -10,6 +10,7 @@ use App\Services\Talent\Screening\V3\Contracts\ConflictResolutionInterface;
 use App\Services\Talent\Screening\V3\Contracts\ScoringInterface;
 use App\Services\Talent\Screening\V3\Contracts\CuratedSnippetInterface;
 use App\Services\Talent\Screening\V3\Contracts\VerificationEngineInterface;
+use App\Services\Talent\Screening\V3\Contracts\SimaScreeningAdapterInterface;
 use App\Services\Talent\Screening\V3\SourceAuthorityService;
 use App\Services\Talent\Screening\V3\FactIsolationService;
 use App\Services\Talent\Screening\V3\CrossValidationService;
@@ -17,6 +18,7 @@ use App\Services\Talent\Screening\V3\ConflictResolutionService;
 use App\Services\Talent\Screening\V3\ScoringService;
 use App\Services\Talent\Screening\V3\CuratedSnippetService;
 use App\Services\Talent\Screening\V3\VerificationEngine;
+use App\Services\Talent\Screening\V3\Adapter\SimaScreeningAdapter;
 
 class ScreeningV3ServiceProvider extends ServiceProvider
 {
@@ -29,6 +31,7 @@ class ScreeningV3ServiceProvider extends ServiceProvider
         $this->app->singleton(ScoringInterface::class, ScoringService::class);
         $this->app->singleton(CuratedSnippetInterface::class, CuratedSnippetService::class);
         $this->app->singleton(VerificationEngineInterface::class, VerificationEngine::class);
+        $this->app->singleton(SimaScreeningAdapterInterface::class, SimaScreeningAdapter::class);
     }
 
     public function boot(): void
