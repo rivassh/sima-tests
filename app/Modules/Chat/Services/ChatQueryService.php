@@ -7,6 +7,7 @@ use App\Modules\Chat\Contracts\RagRetrieverInterface;
 use App\Modules\Chat\Tools\ToolRegistry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Orchestrates chat queries: intent parsing, RAG retrieval, system prompt
@@ -108,6 +109,24 @@ class ChatQueryService
                 'content_format' => 'markdown',
                 'tool_rounds' => 0,
             ]);
+
+            return $this->formatResponse([
+                'choices' => [[
+                    'message' => ['content' => $answer],
+                    'finish_reason' => 'stop',
+                ]],
+            ], $model, (int) $conversation->id);
+        }
+
+        $jobPostResponse = $this->tryDeterministicJobPostResponse($intent, $messages);
+        if ($jobPostResponse !== null) {
+            $answer = $jobPostResponse['answer'];
+            $this->history->persist($messages, $stored, $conversation, $answer, array_merge([
+                'intent' => $intent['intent'] ?? null,
+                'channel' => 'completions',
+                'content_format' => 'markdown',
+            ], $jobPostResponse['meta'] ?? []));
+            $this->grounding = ['collection' => $intent['collection'] ?? 'jobvision-chat', 'chunks' => 0];
 
             return $this->formatResponse([
                 'choices' => [[
@@ -242,6 +261,24 @@ class ChatQueryService
         // Parse intent for metrics/routing (does not alter flow for chat-only queries).
         $intent = $this->intentParser->classify($messages);
 
+        $jobPostResponse = $this->tryDeterministicJobPostResponse($intent, $messages);
+        if ($jobPostResponse !== null) {
+            $answer = $jobPostResponse['answer'];
+            $this->history->persist($messages, $stored, $conversation, $answer, array_merge([
+                'intent' => $intent['intent'] ?? null,
+                'channel' => 'completions',
+                'content_format' => 'markdown',
+            ], $jobPostResponse['meta'] ?? []));
+            $this->grounding = ['collection' => $intent['collection'] ?? 'jobvision-chat', 'chunks' => 0];
+
+            return $this->formatResponse([
+                'choices' => [[
+                    'message' => ['content' => $answer],
+                    'finish_reason' => 'stop',
+                ]],
+            ], $model, (int) $conversation->id);
+        }
+
         $contextCollection = $this->intentParser->resolveCollection($messages, $contextCollection);
 
         $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
@@ -249,6 +286,7 @@ class ChatQueryService
         try {
             $response = $this->llmProvider->complete($enhancedMessages, $model, $temperature, $maxTokens);
         } catch (\Throwable $e) {
+            Log::warning('Chat LLM completion failed', ['error' => $e->getMessage(), 'model' => $model, 'intent' => $intent['intent'] ?? null]);
             return response()->json([
                 'status' => 'error',
                 'message' => 'Failed to process chat completion: ' . $e->getMessage(),
@@ -281,6 +319,25 @@ class ChatQueryService
         $conversation = $this->history->resolveConversation($conversationId, $userId);
         $stored = $this->history->recentMessages((int) $conversation->id);
         $messages = $this->history->merge($messages, $stored);
+
+        $jobPostResponse = $this->tryDeterministicJobPostResponse($intent, $messages);
+        if ($jobPostResponse !== null) {
+            $answer = $jobPostResponse['answer'];
+            $this->history->persist($messages, $stored, $conversation, $answer, array_merge([
+                'intent' => $intent['intent'] ?? null,
+                'channel' => 'query',
+                'collection_id' => $collectionName,
+                'content_format' => 'markdown',
+            ], $jobPostResponse['meta'] ?? []));
+            $this->grounding = ['collection' => $collectionName, 'chunks' => 0];
+
+            return $this->formatResponse([
+                'choices' => [[
+                    'message' => ['content' => $answer],
+                    'finish_reason' => 'stop',
+                ]],
+            ], $model, (int) $conversation->id);
+        }
 
         $lastUserMessage = $this->getLastUserMessage($messages);
 
@@ -718,6 +775,26 @@ class ChatQueryService
             $contextCollection = $this->intentParser->resolveCollection($messages, $contextCollection);
             $matchedCandidateProfile = $this->resolveCandidateSearchProfile($messages, $intent);
 
+            $jobPostResponse = $this->tryDeterministicJobPostResponse($intent, $messages);
+            if ($jobPostResponse !== null) {
+                $answer = $jobPostResponse['answer'];
+                $this->history->persist($messages, $stored, $conversation, $answer, array_merge([
+                    'intent' => $intent['intent'] ?? null,
+                    'channel' => 'completions',
+                    'content_format' => 'markdown',
+                ], $jobPostResponse['meta'] ?? []));
+                $this->grounding = ['collection' => $intent['collection'] ?? 'jobvision-chat', 'chunks' => 0];
+                yield ['event' => 'status', 'data' => ['step' => 'finalizing', 'message' => 'پاسخ بر اساس داده‌های ذخیره‌شده آماده شد.']];
+                yield ['event' => 'assistant_message', 'data' => [
+                    'content' => $answer,
+                    'content_format' => 'markdown',
+                    'sources' => $this->grounding,
+                    'tool_calls' => [],
+                ]];
+                yield ['event' => 'done', 'data' => ['message' => '[DONE]']];
+                return;
+            }
+
             if (($intent['intent'] ?? null) === 'candidate_search') {
                 $enhancedMessages = $messages;
                 yield ['event' => 'status', 'data' => [
@@ -938,6 +1015,26 @@ class ChatQueryService
         $intent = $this->intentParser->classify($messages);
         $contextCollection = $this->intentParser->resolveCollection($messages, $contextCollection);
 
+        $jobPostResponse = $this->tryDeterministicJobPostResponse($intent, $messages);
+        if ($jobPostResponse !== null) {
+            $answer = $jobPostResponse['answer'];
+            $this->history->persist($messages, $stored, $conversation, $answer, array_merge([
+                'intent' => $intent['intent'] ?? null,
+                'channel' => 'completions',
+                'content_format' => 'markdown',
+            ], $jobPostResponse['meta'] ?? []));
+            $this->grounding = ['collection' => $intent['collection'] ?? 'jobvision-chat', 'chunks' => 0];
+            yield ['event' => 'status', 'data' => ['step' => 'finalizing', 'message' => 'پاسخ بر اساس داده‌های ذخیره‌شده آماده شد.']];
+            yield ['event' => 'assistant_message', 'data' => [
+                'content' => $answer,
+                'content_format' => 'markdown',
+                'sources' => $this->grounding,
+            ]];
+            yield ['event' => 'done', 'data' => ['message' => '[DONE]']];
+
+            return;
+        }
+
         // Ground with context if RAG is enabled and collection has data
         $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
 
@@ -955,6 +1052,7 @@ class ChatQueryService
         try {
             $response = $this->llmProvider->complete($enhancedMessages, $model, $temperature, $maxTokens);
         } catch (\Throwable $e) {
+            Log::warning('Chat LLM stream completion failed', ['error' => $e->getMessage(), 'model' => $model, 'intent' => $intent['intent'] ?? null]);
             yield ['event' => 'error', 'data' => ['message' => 'LLM request failed: ' . $e->getMessage()]];
 
             return;
@@ -977,4 +1075,36 @@ class ChatQueryService
         ]];
         yield ['event' => 'done', 'data' => ['message' => '[DONE]']];
     }
+
+    /**
+     * Deterministic, database-backed answers for job-post intents when schema supports them.
+     *
+     * @param array{intent:string,collection:?string,query:?string} $intent
+     * @param array<int,array<string,mixed>> $messages
+     * @return array{answer:string,meta?:array<string,mixed>}|null
+     */
+    protected function tryDeterministicJobPostResponse(array $intent, array $messages): ?array
+    {
+        $intentName = $intent['intent'] ?? 'chat';
+        if (! in_array($intentName, ['job_count', 'job_latest', 'job_history', 'job_changes', 'job_application_count', 'job_description', 'job_title_search', 'active_jobs'], true)) {
+            return null;
+        }
+
+        try {
+            $responder = new JobPostChatResponder();
+            $result = $responder->respond($intent, $messages);
+            if (($result['matched'] ?? false) !== true || ! is_string($result['answer'] ?? null) || trim($result['answer']) === '') {
+                return null;
+            }
+
+            return [
+                'answer' => $result['answer'],
+                'meta' => is_array($result['meta'] ?? null) ? $result['meta'] : [],
+            ];
+        } catch (\Throwable $e) {
+            Log::debug('Deterministic job-post response skipped', ['intent' => $intentName, 'error' => $e->getMessage()]);
+            return null;
+        }
+    }
+
 }
