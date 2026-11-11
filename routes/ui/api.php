@@ -40,6 +40,12 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
      * via Accept header can be added later.
     */
     Route::prefix('v1')->group(function () {
+        // v3.0 Deterministic Screening endpoints
+        Route::prefix('v3/screening')->middleware('\App\Http\Middleware\ApiAuthMiddleware')->group(function () {
+            Route::post('verify', [\App\Http\Controllers\Screening\V3\VerificationController::class, 'verify']);
+            Route::post('screen', [\App\Http\Controllers\Screening\V3\VerificationController::class, 'screenSima']);
+            Route::get('schema', [\App\Http\Controllers\Screening\V3\VerificationController::class, 'schema']);
+        });
         // Health check endpoint (unauthenticated)
         Route::get('health', [HealthController::class, 'check'])->name('v1.health');
         // Generative UI Schema endpoints
