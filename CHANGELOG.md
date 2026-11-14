@@ -26,6 +26,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **App Version Endpoint 401/HTML Response**: `/api/v1/app/version` required `auth:sanctum` authentication, causing unauthenticated requests to receive an HTML redirect (login page) instead of JSON. This triggered `Uncaught SyntaxError: Unexpected token '<'` in the frontend when `fetch().json()` tried to parse the HTML response. Moved the endpoint outside the `auth:sanctum` middleware group to make version info publicly accessible. Files: [routes/ui/api.php:151-154](routes/ui/api.php).
 - **Frontend auth state not restored on page load after Docker restart**: The chat page's `checkAuth()` (which restores UI state from the stored `sima_chat_token` in `localStorage`) was only invoked after OTP verification, logout, or a 401 error — never on initial page load. After a Docker restart the token remained valid in `localStorage` (chat worked), but the UI stayed in the logged-out state (login button visible, input disabled). Added a `checkAuth()` call at the end of the chat page's inline script so the UI restores its authenticated state on every load. Files: [chat.blade.php](resources/views/chat.blade.php).
 - **OTP Login Enforcement (9e2c3de)**: Enforced OTP login on all pages, fixed bypass vulnerability.
 - **tempnam() Warning in Docker (5c0a8be)**: Fixed temporary file creation warning in containerized environments.
