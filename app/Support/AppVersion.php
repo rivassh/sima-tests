@@ -34,7 +34,7 @@ class AppVersion
         $file = self::fromFile();
         $history = is_array($file['history'] ?? null) ? $file['history'] : [];
 
-        return array_slice($history, 0, max(1, min($limit, 50)));
+        return array_slice($history, 0, max(1, min($limit, 100)));
     }
 
     public static function info(int $limit = 20): array
@@ -114,7 +114,7 @@ class AppVersion
         ];
 
         if ($historyLimit > 0) {
-            $limit = max(1, min($historyLimit, 50));
+            $limit = max(1, min($historyLimit, 100));
             $log = self::run("git log -n {$limit} --pretty=format:%h|%ad|%s --date=short", $root);
             $history = [];
             foreach (preg_split('/\R/', (string) $log) as $line) {

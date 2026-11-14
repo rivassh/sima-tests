@@ -1,363 +1,355 @@
-<!DOCTYPE html>
-<html lang="fa" dir="rtl">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>دستیار هوش مصنوعی ســـیــمـا</title>
-    <link rel="icon" type="image/svg+xml" href="/images/brand/mark.svg">
-    <link rel="icon" type="image/png" sizes="32x32" href="/images/brand/icon-32.png">
-    <link rel="icon" href="/favicon.ico" sizes="any">
-    <link rel="apple-touch-icon" sizes="180x180" href="/images/brand/touch-icon-180.png">
-    <link rel="manifest" href="/site.webmanifest">
-    <meta name="theme-color" content="#312e81">
-    <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.7/dist/purify.min.js"></script>
-    <style>
-        :root {
-            --bg: #f8fafc;
-            --surface: #ffffff;
-            --border: #e2e8f0;
-            --text: #0f172a;
-            --muted: #64748b;
-            --brand: #4f46e5;
-            --brand-soft: #eef2ff;
-            --user: #4f46e5;
-            --assistant: #f1f5f9;
-            --error-bg: #fef2f2;
-            --error-border: #fecaca;
-            --error-text: #b91c1c;
-            --widget-bg: #fff;
-            --widget-border: #e2e8f0;
-            --widget-shadow: 0 1px 3px rgba(0,0,0,0.06);
-        }
+@extends('layouts.app')
 
-        * { box-sizing: border-box; }
+@section('title', 'دستیار هوش مصنوعی ســـیــمـا')
 
-        body {
-            margin: 0;
-            background: var(--bg);
-            color: var(--text);
-            font-family: system-ui, -apple-system, "Segoe UI", Tahoma, "Iranian Sans", sans-serif;
-            font-size: 15px;
-            line-height: 1.7;
-            height: 100vh;
-            overflow: hidden;
-        }
+@push('styles')
+<style>
+    :root {
+        --bg: #f8fafc;
+        --surface: #ffffff;
+        --border: #e2e8f0;
+        --text: #0f172a;
+        --muted: #64748b;
+        --brand: #4f46e5;
+        --brand-soft: #eef2ff;
+        --user: #4f46e5;
+        --assistant: #f1f5f9;
+        --error-bg: #fef2f2;
+        --error-border: #fecaca;
+        --error-text: #b91c1c;
+        --widget-bg: #fff;
+        --widget-border: #e2e8f0;
+        --widget-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
 
-        .shell {
-            max-width: 860px;
-            margin: 0 auto;
-            height: 100vh;
-            display: flex;
-            flex-direction: column;
-        }
+    * { box-sizing: border-box; }
 
-        header {
-            flex-shrink: 0;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 1rem;
-            padding: 1rem 1.5rem;
-            background: var(--surface);
-            border-bottom: 1px solid var(--border);
-        }
+    body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, "Segoe UI", Tahoma, "Iranian Sans", sans-serif;
+        font-size: 15px;
+        line-height: 1.7;
+        height: 100vh;
+        overflow: hidden;
+    }
 
-        .brand { display: flex; align-items: center; gap: .75rem; }
+    .shell {
+        max-width: 860px;
+        margin: 0 auto;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+    }
 
-        .logo {
-            width: 38px; height: 38px;
-            border-radius: 12px;
-            display: block;
-            flex: 0 0 38px;
-        }
+    header {
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1rem 1.5rem;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+    }
 
-        .brand h1 { margin: 0; font-size: 1.05rem; }
-        .brand p { margin: 0; font-size: .8rem; color: var(--muted); }
+    .brand { display: flex; align-items: center; gap: .75rem; }
 
-        .header-actions { display: flex; gap: .5rem; }
+    .logo {
+        width: 38px; height: 38px;
+        border-radius: 12px;
+        display: block;
+        flex: 0 0 38px;
+    }
 
-        .btn {
-            border: 1px solid var(--border);
-            background: var(--surface);
-            color: var(--text);
-            border-radius: 10px;
-            padding: .45rem .8rem;
-            font: inherit;
-            font-size: .85rem;
-            cursor: pointer;
-            text-decoration: none;
-            display: inline-flex;
-            align-items: center;
-            gap: .35rem;
-        }
+    .brand h1 { margin: 0; font-size: 1.05rem; }
+    .brand p { margin: 0; font-size: .8rem; color: var(--muted); }
 
-        .btn:hover { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
-        .btn:disabled { opacity: .55; cursor: not-allowed; }
+    .header-actions { display: flex; gap: .5rem; }
 
-        #messages {
-            flex: 1;
-            padding: 1.5rem;
-            display: flex;
-            flex-direction: column;
-            gap: 1rem;
-            overflow-y: auto;
-        }
+    .btn {
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        border-radius: 10px;
+        padding: .45rem .8rem;
+        font: inherit;
+        font-size: .85rem;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: .35rem;
+    }
 
-        .empty {
-            margin: auto;
-            text-align: center;
-            color: var(--muted);
-            max-width: 420px;
-        }
+    .btn:hover { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
+    .btn:disabled { opacity: .55; cursor: not-allowed; }
 
-        .empty h2 { color: var(--text); font-size: 1.1rem; margin: 0 0 .5rem; }
+    #messages {
+        flex: 1;
+        padding: 1.5rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        overflow-y: auto;
+    }
 
-        .examples { display: flex; flex-direction: column; gap: .5rem; margin-top: 1rem; }
+    .empty {
+        margin: auto;
+        text-align: center;
+        color: var(--muted);
+        max-width: 420px;
+    }
 
-        .examples button {
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: .6rem .8rem;
-            font: inherit;
-            font-size: .88rem;
-            color: var(--text);
-            cursor: pointer;
-            text-align: start;
-        }
+    .empty h2 { color: var(--text); font-size: 1.1rem; margin: 0 0 .5rem; }
 
-        .examples button:hover { border-color: var(--brand); color: var(--brand); }
+    .examples { display: flex; flex-direction: column; gap: .5rem; margin-top: 1rem; }
 
-        .msg { display: flex; flex-direction: column; gap: .3rem; max-width: 82%; }
-        .msg.user { align-self: flex-start; align-items: flex-start; }
-        .msg.assistant { align-self: flex-end; align-items: flex-end; }
-        .msg.progress { align-self: flex-end; align-items: flex-end; }
+    .examples button {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: .6rem .8rem;
+        font: inherit;
+        font-size: .88rem;
+        color: var(--text);
+        cursor: pointer;
+        text-align: start;
+    }
 
-        .msg .role { font-size: .72rem; color: var(--muted); }
-        .msg.progress .role { color: var(--brand); font-weight: 600; }
+    .examples button:hover { border-color: var(--brand); color: var(--brand); }
 
-        .bubble {
-            border-radius: 16px;
-            padding: .75rem 1rem;
-            white-space: pre-wrap;
-            word-break: break-word;
-            border: 1px solid var(--border);
-        }
+    .msg { display: flex; flex-direction: column; gap: .3rem; max-width: 82%; }
+    .msg.user { align-self: flex-start; align-items: flex-start; }
+    .msg.assistant { align-self: flex-end; align-items: flex-end; }
+    .msg.progress { align-self: flex-end; align-items: flex-end; }
 
-        .msg.user .bubble { background: var(--user); color: #fff; border-color: var(--user); }
-        .msg.assistant .bubble { background: var(--assistant); }
-        .msg.error .bubble { background: var(--error-bg); border-color: var(--error-border); color: var(--error-text); }
-        .msg.progress .bubble {
-            display: flex;
-            align-items: center;
-            gap: .65rem;
-            background: var(--brand-soft);
-            border-color: var(--brand);
-            border-inline-start-width: 3px;
-            border-radius: 12px;
-        }
-        .progress-indicator {
-            width: .65rem;
-            height: .65rem;
-            flex: 0 0 .65rem;
-            border-radius: 50%;
-            background: var(--brand);
-            animation: blink 1.2s infinite;
-        }
+    .msg .role { font-size: .72rem; color: var(--muted); }
+    .msg.progress .role { color: var(--brand); font-weight: 600; }
 
-        .msg.assistant .bubble { position: relative; padding-right: 2.5rem; }
+    .bubble {
+        border-radius: 16px;
+        padding: .75rem 1rem;
+        white-space: pre-wrap;
+        word-break: break-word;
+        border: 1px solid var(--border);
+    }
 
-        .msg.assistant .copy-btn {
-            position: absolute;
-            top: .4rem;
-            left: .4rem;
-            background: var(--widget-bg);
-            border: 1px solid var(--widget-border);
-            border-radius: 8px;
-            width: 28px;
-            height: 28px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            opacity: 0;
-            transition: opacity .2s;
-        }
+    .msg.user .bubble { background: var(--user); color: #fff; border-color: var(--user); }
+    .msg.assistant .bubble { background: var(--assistant); }
+    .msg.error .bubble { background: var(--error-bg); border-color: var(--error-border); color: var(--error-text); }
+    .msg.progress .bubble {
+        display: flex;
+        align-items: center;
+        gap: .65rem;
+        background: var(--brand-soft);
+        border-color: var(--brand);
+        border-inline-start-width: 3px;
+        border-radius: 12px;
+    }
+    .progress-indicator {
+        width: .65rem;
+        height: .65rem;
+        flex: 0 0 .65rem;
+        border-radius: 50%;
+        background: var(--brand);
+        animation: blink 1.2s infinite;
+    }
 
-        .msg.assistant:hover .copy-btn { opacity: 1; }
-        .msg.assistant .copy-btn:hover { background: var(--brand-soft); border-color: var(--brand); }
-        .msg.assistant .copy-btn svg { width: 14px; height: 14px; }
+    .msg.assistant .bubble { position: relative; padding-right: 2.5rem; }
 
-        .msg .bubble.widget {
-            background: var(--widget-bg);
-            border: 1px solid var(--widget-border);
-            border-radius: 12px;
-            padding: 1rem;
-            box-shadow: var(--widget-shadow);
-            white-space: normal;
-        }
-        .msg.assistant .bubble a { color: var(--brand); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
-        .msg.assistant .bubble a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 2px; }
+    .msg.assistant .copy-btn {
+        position: absolute;
+        top: .4rem;
+        left: .4rem;
+        background: var(--widget-bg);
+        border: 1px solid var(--widget-border);
+        border-radius: 8px;
+        width: 28px;
+        height: 28px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        opacity: 0;
+        transition: opacity .2s;
+    }
 
-        .typing { display: inline-flex; gap: .25rem; padding: .2rem 0; }
-        .typing span {
-            width: 7px; height: 7px; border-radius: 50%;
-            background: var(--muted);
-            animation: blink 1.2s infinite;
-        }
-        .typing span:nth-child(2) { animation-delay: .2s; }
-        .typing span:nth-child(3) { animation-delay: .4s; }
+    .msg.assistant:hover .copy-btn { opacity: 1; }
+    .msg.assistant .copy-btn:hover { background: var(--brand-soft); border-color: var(--brand); }
+    .msg.assistant .copy-btn svg { width: 14px; height: 14px; }
 
-        @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+    .msg .bubble.widget {
+        background: var(--widget-bg);
+        border: 1px solid var(--widget-border);
+        border-radius: 12px;
+        padding: 1rem;
+        box-shadow: var(--widget-shadow);
+        white-space: normal;
+    }
+    .msg.assistant .bubble a { color: var(--brand); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+    .msg.assistant .bubble a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 2px; }
 
-        footer {
-            flex-shrink: 0;
-            border-top: 1px solid var(--border);
-            background: var(--surface);
-            padding: 1rem 1.5rem;
-        }
+    .typing { display: inline-flex; gap: .25rem; padding: .2rem 0; }
+    .typing span {
+        width: 7px; height: 7px; border-radius: 50%;
+        background: var(--muted);
+        animation: blink 1.2s infinite;
+    }
+    .typing span:nth-child(2) { animation-delay: .2s; }
+    .typing span:nth-child(3) { animation-delay: .4s; }
 
-        .chat-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
-        .chat-actions button {
-            background: var(--brand-soft);
-            border: 1px solid var(--border);
-            border-radius: 999px;
-            padding: .35rem .75rem;
-            color: var(--brand);
-            font: inherit;
-            font-size: .82rem;
-            cursor: pointer;
-        }
-        .chat-actions button:hover { border-color: var(--brand); }
-        .chat-actions button:disabled { opacity: .55; cursor: not-allowed; }
+    @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
 
-        .stat-chip {
-            display: inline-flex;
-            align-items: center;
-            gap: .35rem;
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 999px;
-            padding: .35rem .75rem;
-            font-size: .82rem;
-            color: var(--text);
-            white-space: nowrap;
-        }
-        .stat-chip .stat-value { font-weight: 700; color: var(--brand); }
-        .stat-chip .stat-label { opacity: .8; }
-        .stat-chip.is-stale { border-color: #d97706; }
-        .stat-chip.is-stale .stat-label::after { content: ' •'; color: #d97706; }
-        .sync-button { border-color: var(--brand) !important; font-weight: 600; }
+    footer {
+        flex-shrink: 0;
+        border-top: 1px solid var(--border);
+        background: var(--surface);
+        padding: 1rem 1.5rem;
+    }
 
-        .composer { display: flex; gap: .75rem; align-items: flex-end; }
+    .chat-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
+    .chat-actions button {
+        background: var(--brand-soft);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: .35rem .75rem;
+        color: var(--brand);
+        font: inherit;
+        font-size: .82rem;
+        cursor: pointer;
+    }
+    .chat-actions button:hover { border-color: var(--brand); }
+    .chat-actions button:disabled { opacity: .55; cursor: not-allowed; }
 
-        textarea {
-            flex: 1;
-            resize: none;
-            min-height: 48px;
-            max-height: 180px;
-            padding: .7rem .9rem;
-            border: 1px solid var(--border);
-            border-radius: 14px;
-            font: inherit;
-            background: var(--bg);
-            color: var(--text);
-        }
+    .stat-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: .35rem;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: .35rem .75rem;
+        font-size: .82rem;
+        color: var(--text);
+        white-space: nowrap;
+    }
+    .stat-chip .stat-value { font-weight: 700; color: var(--brand); }
+    .stat-chip .stat-label { opacity: .8; }
+    .stat-chip.is-stale { border-color: #d97706; }
+    .stat-chip.is-stale .stat-label::after { content: ' •'; color: #d97706; }
+    .sync-button { border-color: var(--brand) !important; font-weight: 600; }
 
-        textarea:focus { outline: 2px solid var(--brand-soft); border-color: var(--brand); }
+    .composer { display: flex; gap: .75rem; align-items: flex-end; }
 
-        .send {
-            background: var(--brand);
-            color: #fff;
-            border: none;
-            border-radius: 14px;
-            padding: 0 1.4rem;
-            height: 48px;
-            font: inherit;
-            font-weight: 600;
-            cursor: pointer;
-        }
+    textarea {
+        flex: 1;
+        resize: none;
+        min-height: 48px;
+        max-height: 180px;
+        padding: .7rem .9rem;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        font: inherit;
+        background: var(--bg);
+        color: var(--text);
+    }
 
-        .send:disabled { opacity: .5; cursor: not-allowed; }
+    textarea:focus { outline: 2px solid var(--brand-soft); border-color: var(--brand); }
 
-        .hint { margin: .5rem 0 0; font-size: .75rem; color: var(--muted); }
+    .send {
+        background: var(--brand);
+        color: #fff;
+        border: none;
+        border-radius: 14px;
+        padding: 0 1.4rem;
+        height: 48px;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+    }
 
-        .auth-shell {
-            position: fixed;
-            inset: 0;
-            z-index: 1000;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 1rem;
-            background: rgba(15, 23, 42, 0.45);
-            backdrop-filter: blur(2px);
-        }
+    .send:disabled { opacity: .5; cursor: not-allowed; }
 
-        .auth-card {
-            max-width: 420px;
-            width: 100%;
-            background: var(--widget-bg);
-            border: 1px solid var(--widget-border);
-            border-radius: 16px;
-            padding: 2rem;
-            box-shadow: var(--widget-shadow);
-            text-align: center;
-        }
+    .hint { margin: .5rem 0 0; font-size: .75rem; color: var(--muted); }
 
-        .auth-header { margin-bottom: 1.5rem; }
-        .auth-header h1 { font-size: 1.15rem; margin: 0 0 .25rem; }
-        .auth-header p { color: var(--muted); font-size: .85rem; margin: 0; }
+    .auth-shell {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+        background: rgba(15, 23, 42, 0.45);
+        backdrop-filter: blur(2px);
+    }
 
-        .auth-step { text-align: start; }
-        .auth-step label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: .35rem; }
+    .auth-card {
+        max-width: 420px;
+        width: 100%;
+        background: var(--widget-bg);
+        border: 1px solid var(--widget-border);
+        border-radius: 16px;
+        padding: 2rem;
+        box-shadow: var(--widget-shadow);
+        text-align: center;
+    }
 
-        .auth-step input {
-            width: 100%;
-            padding: .7rem .9rem;
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            font: inherit;
-            background: var(--bg);
-            color: var(--text);
-        }
+    .auth-header { margin-bottom: 1.5rem; }
+    .auth-header h1 { font-size: 1.15rem; margin: 0 0 .25rem; }
+    .auth-header p { color: var(--muted); font-size: .85rem; margin: 0; }
 
-        .auth-step input:focus { outline: 2px solid var(--brand-soft); border-color: var(--brand); }
+    .auth-step { text-align: start; }
+    .auth-step label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: .35rem; }
 
-        .auth-hint { font-size: .75rem; color: var(--muted); margin: .5rem 0 0; }
-        .auth-error { font-size: .8rem; color: var(--error-text); margin: .5rem 0 0; }
-        .text-error { color: var(--error-text); }
-        .btn-block { width: 100%; justify-content: center; margin-top: 1rem; }
-        .btn-outline { background: transparent; }
-        .auth-footer { margin-top: 1.5rem; font-size: .75rem; color: var(--muted); }
+    .auth-step input {
+        width: 100%;
+        padding: .7rem .9rem;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        font: inherit;
+        background: var(--bg);
+        color: var(--text);
+    }
 
-        .toast {
-            position: fixed;
-            top: 1rem;
-            left: 1rem;
-            z-index: 1200;
-            display: flex;
-            align-items: center;
-            gap: .5rem;
-            padding: .75rem 1rem;
-            background: #ecfdf5;
-            color: #166534;
-            border: 1px solid #bbf7d0;
-            border-radius: 12px;
-            box-shadow: 0 8px 24px rgba(15,23,42,.12);
-            font-size: .9rem;
-            opacity: 0;
-            transform: translateY(-8px);
-            pointer-events: none;
-            transition: opacity .2s, transform .2s;
-        }
-        .toast.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+    .auth-step input:focus { outline: 2px solid var(--brand-soft); border-color: var(--brand); }
 
-        .hidden { display: none !important; }
-    </style>
-</head>
-<body>
+    .auth-hint { font-size: .75rem; color: var(--muted); margin: .5rem 0 0; }
+    .auth-error { font-size: .8rem; color: var(--error-text); margin: .5rem 0 0; }
+    .text-error { color: var(--error-text); }
+    .btn-block { width: 100%; justify-content: center; margin-top: 1rem; }
+    .btn-outline { background: transparent; }
+    .auth-footer { margin-top: 1.5rem; font-size: .75rem; color: var(--muted); }
+
+    .toast {
+        position: fixed;
+        top: 1rem;
+        left: 1rem;
+        z-index: 1200;
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        padding: .75rem 1rem;
+        background: #ecfdf5;
+        color: #166534;
+        border: 1px solid #bbf7d0;
+        border-radius: 12px;
+        box-shadow: 0 8px 24px rgba(15,23,42,.12);
+        font-size: .9rem;
+        opacity: 0;
+        transform: translateY(-8px);
+        pointer-events: none;
+        transition: opacity .2s, transform .2s;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+
+    .hidden { display: none !important; }
+</style>
+@endpush
+
+@section('content')
 <div class="shell">
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <div id="auth-screen" class="auth-shell hidden">
@@ -463,7 +455,11 @@
         <p class="hint">Enter برای ارسال، Shift+Enter برای خط جدید</p>
     </footer>
 </div>
+@endsection
 
+@push('scripts')
+<script src="/js/vendor/marked.min.js"></script>
+<script src="/js/vendor/purify.min.js"></script>
 <script>
     const ENDPOINT = '/api/v1/chat/completions';
     const COLLECTION_ENDPOINT = '/api/v1/chat/collect';
@@ -941,12 +937,12 @@
         if (typeof parseFn !== 'function') {
             // Last-resort fallback: escape and render as plain text so the
             // assistant message is still visible instead of blank/broken.
-            return String(text || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            return String(text || '').replace(/[&<>"']/g, c => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": ''' }[c]));
         }
         try {
             return DOMPurify.sanitize(parseFn.call(markedLib, String(text)));
         } catch (e) {
-            return String(text || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            return String(text || '').replace(/[&<>"']/g, c => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": ''' }[c]));
         }
     }
 
@@ -967,11 +963,11 @@
     registerResponseRenderer('plain_text', content => {
         const text = typeof content === 'string' ? content : JSON.stringify(content);
         return text.replace(/[&<>"']/g, character => ({
-            '&': '&amp;',
-            '<': '&lt;',
-            '>': '&gt;',
-            '"': '&quot;',
-            "'": '&#39;'
+            '&': '&',
+            '<': '<',
+            '>': '>',
+            '"': '"',
+            "'": '''
         }[character]));
     });
 
@@ -1242,189 +1238,79 @@
             const d = await fetchStatus();
             if (d) {
                 updateProgress(d);
-                if (isTerminal(d) && !finishedSnapshot) {
-                    finishedSnapshot = d;
+                if (isTerminal(d)) {
+                    clearInterval(pollId);
+                    waitForTerminal(d).then((final) => {
+                        if (final?.last_result) {
+                            progress.remove();
+                            addMessage('assistant', formatAnswer(final.last_result));
+                        } else if (final?.last_error) {
+                            progress.remove();
+                            addMessage('error', 'خطا در دریافت داده: ' + final.last_error);
+                        }
+                    });
                 }
             }
         }, 1500);
 
         try {
-            let response;
-            let result = null;
-            let attach = false;
-
-            try {
-                response = await fetch(COLLECTION_ENDPOINT, {
-                    method: 'POST',
-                    headers: getAuthHeaders(),
-                    body: JSON.stringify({})
-                });
-                result = await response.json().catch(() => null);
-            } catch (e) {
-                // Network/timeout (e.g. 504 gateway timeout surfaced as fetch error): attach to running job.
-                attach = true;
+            const r = await fetch(COLLECTION_ENDPOINT, {
+                method: 'POST',
+                headers: getAuthHeaders(),
+                body: JSON.stringify({ trigger: text })
+            });
+            const j = await r.json().catch(() => null);
+            if (!r.ok) {
+                throw new Error(j?.message || 'خطا در شروع جمع‌آوری داده');
             }
-
-            if (!attach && response) {
-                if (response.status === 401) {
-                    localStorage.removeItem(TOKEN_KEY);
-                    authToken = null;
-                    checkAuth();
-                    throw new Error(SESSION_EXPIRED_MESSAGE);
-                }
-
-                if (response.ok) {
-                    if (result?.token_expired) {
-                        if (pollId) clearInterval(pollId);
-                        progress.remove();
-                        showJobVisionTokenChip();
-                        addMessage('error', 'توکن JobVision منقضی شده است. لطفاً توکن جدید را از دکمه تنظیم توکن وارد کنید.');
-                        return;
-                    }
-
-                    // The collect endpoint returns immediately (job queued).
-                    // Keep the progress indicator and poll until the job is terminal.
-                    if (!result || result.data?.running || !result.complete) {
-                        const snap = await waitForTerminal(result?.data || finishedSnapshot || await fetchStatus());
-                        if (pollId) clearInterval(pollId);
-                        progress.remove();
-                        if (snap?.last_result) {
-                            addMessage('assistant', formatAnswer(snap.last_result));
-                        } else if (snap?.last_error) {
-                            const err = snap.last_error;
-                            if (err.token_expired) {
-                                showJobVisionTokenChip();
-                                addMessage('error', 'توکن JobVision منقضی شده است. لطفاً توکن جدید را از دکمه تنظیم توکن وارد کنید.');
-                            } else {
-                                addMessage('error', 'خطا در همگام‌سازی: ' + (err.message || 'عملیات ناموفق بود.'));
-                            }
-                        } else {
-                            addMessage('assistant', result.message || 'عملیات دریافت داده‌ها به پایان رسید.');
-                        }
-                        await loadStats();
-                        return;
-                    }
-
-                    if (pollId) clearInterval(pollId);
-                    progress.remove();
-                    addMessage('assistant', formatAnswer(result));
-                    await loadStats();
-                    return;
-                }
-
-                if (response.status === 409) {
-                    attach = true;
-                    if (result?.data) updateProgress(result.data);
-                } else if (response.status === 504 || response.status >= 500) {
-                    attach = true;
-                } else {
-                    throw new Error(result?.message || result?.error || ('خطای ' + response.status));
-                }
-            }
-
-            if (attach) {
-                const snap = await waitForTerminal(result?.data || finishedSnapshot || await fetchStatus());
-                if (pollId) clearInterval(pollId);
-                progress.remove();
-                if (snap?.last_result) {
-                    addMessage('assistant', formatAnswer(snap.last_result));
-                } else if (snap?.last_error) {
-                    const err = snap.last_error;
-                    if (err.token_expired) {
-                        showJobVisionTokenChip();
-                        addMessage('error', 'توکن JobVision منقضی شده است. لطفاً توکن جدید را از دکمه تنظیم توکن وارد کنید.');
-                    } else {
-                        addMessage('error', 'خطا در دریافت داده‌های JobVision: ' + (err.message || 'عملیات ناموفق بود.'));
-                    }
-                } else {
-                    addMessage('assistant', 'عملیات دریافت داده‌های JobVision به پایان رسید. برای مشاهده نتیجه دوباره بررسی کنید.');
-                }
-                await loadStats();
-                return;
-            }
+            // Polling will handle the rest
         } catch (error) {
-            if (pollId) clearInterval(pollId);
+            clearInterval(pollId);
             progress.remove();
-            if (error.message && (/منقضی/i.test(error.message) || /token.expired/i.test(error.message))) {
-                showJobVisionTokenChip();
-                addMessage('error', 'توکن JobVision منقضی شده است. لطفاً توکن جدید را از دکمه تنظیم توکن وارد کنید.');
-            } else {
-                addMessage('error', 'خطا در دریافت داده‌های JobVision: ' + error.message);
-            }
-        } finally {
-            if (pollId) clearInterval(pollId);
-            sending = false;
-            sendEl.disabled = false;
-            inputEl.disabled = false;
-            inputEl.focus();
+            addMessage('error', 'خطا در ارتباط با سرور: ' + error.message);
         }
     }
 
-    form.addEventListener('submit', (event) => {
-        event.preventDefault();
-        const text = inputEl.value;
-        inputEl.value = '';
-        inputEl.style.height = 'auto';
-        sendMessage(text);
-    });
-
-    inputEl.addEventListener('input', () => {
-        inputEl.style.height = 'auto';
-        inputEl.style.height = Math.min(inputEl.scrollHeight, 180) + 'px';
-    });
-
-    inputEl.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' && !event.shiftKey) {
-            event.preventDefault();
-            form.requestSubmit();
-        }
-    });
-
-    document.getElementById('clear').addEventListener('click', () => {
-        const btn = document.getElementById('clear');
-        if (!authToken || (btn && btn.dataset.mode === 'login')) {
-            openAuthModal();
-            return;
-        }
-        history = [];
-        messagesEl.querySelectorAll('.msg').forEach((node) => node.remove());
-        if (emptyEl) emptyEl.remove();
-        messagesEl.innerHTML = '<div class="empty" id="empty"><h2>چطور می‌توانم کمک کنم؟</h2><p>پرسش خود را درباره آگهی‌های شغلی، مهارت‌های موردنیاز یا وضعیت استخدام بنویسید.</p><div class="examples"><button type="button">چه شغل‌های فعالی داریم؟</button><button type="button">برای برنامه‌نویس لاراول چه مهارت‌هایی لازم است؟</button><button type="button">کدام شهرها بیشترین آگهی شغلی دارند؟</button></div></div>';
-        emptyEl = document.getElementById('empty');
-        messagesEl.querySelectorAll('.examples button').forEach((button) => {
-            button.addEventListener('click', () => {
-                const text = button.textContent.trim();
-                sendMessage(text);
-            });
-        });
-        inputEl.focus();
-    });
-
-    document.querySelectorAll('.examples button').forEach((button) => {
-        button.addEventListener('click', () => {
-            const text = button.textContent.trim();
+    // Event listeners
+    form?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = inputEl.value.trim();
+        if (text) {
+            inputEl.value = '';
             sendMessage(text);
+        }
+    });
+
+    document.getElementById('clear')?.addEventListener('click', () => {
+        const btn = document.getElementById('clear');
+        if (btn.dataset.mode === 'login') {
+            openAuthModal();
+        } else {
+            if (confirm('آیا از پاک کردن تاریخچه مطمئن هستید؟')) {
+                history = [];
+                messagesEl.innerHTML = '';
+                emptyEl = document.createElement('div');
+                emptyEl.id = 'empty';
+                emptyEl.className = 'empty';
+                emptyEl.innerHTML = '<h2>چطور می‌توانم کمک کنم؟</h2><p>پرسش خود را درباره آگهی‌های شغلی، مهارت‌های موردنیاز یا وضعیت استخدام بنویسید.</p><div class="examples"><button type="button">چه شغل‌های فعالی داریم؟</button><button type="button">برای برنامه‌نویس لاراول چه مهارت‌هایی لازم است؟</button><button type="button">کدام شهرها بیشترین آگهی شغلی دارند؟</button></div>';
+                messagesEl.appendChild(emptyEl);
+            }
+        }
+    });
+
+    document.querySelectorAll('.examples button').forEach(btn => {
+        btn.addEventListener('click', () => {
+            inputEl.value = btn.textContent;
+            form.dispatchEvent(new Event('submit'));
         });
     });
 
-    document.querySelectorAll('.chat-actions [data-action="collect-jobvision"]').forEach((button) => {
-        button.addEventListener('click', () => collectJobVisionData(button.textContent.trim()));
-    });
-
-    syncButton?.addEventListener('click', () => {
-        if (syncButton.disabled) return;
-        collectJobVisionData('همگام‌سازی داده‌ها');
-    });
-
-    jobVisionTokenChip?.addEventListener('click', () => openJobVisionTokenModal());
+    // JobVision token chip
+    jobVisionTokenChip?.addEventListener('click', openJobVisionTokenModal);
     jobVisionTokenSaveBtn?.addEventListener('click', saveJobVisionToken);
     jobVisionTokenCancelBtn?.addEventListener('click', closeJobVisionTokenModal);
 
     // Restore UI state based on stored token on page load.
     checkAuth();
 </script>
-
-    @include('components.debug-widget')
-    <script src="https://www.clarity.ms/tag/z11bd23vsf" async="" defer=""></script>
-</body>
-</html>
+@endpush
