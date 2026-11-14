@@ -937,12 +937,12 @@
         if (typeof parseFn !== 'function') {
             // Last-resort fallback: escape and render as plain text so the
             // assistant message is still visible instead of blank/broken.
-            return String(text || '').replace(/[&<>"']/g, c => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": ''' }[c]));
+            return String(text || '').replace(/[&<>"']/g, c => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": '\'' }[c]));
         }
         try {
             return DOMPurify.sanitize(parseFn.call(markedLib, String(text)));
         } catch (e) {
-            return String(text || '').replace(/[&<>"']/g, c => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": ''' }[c]));
+            return String(text || '').replace(/[&<>"']/g, c => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": '\'' }[c]));
         }
     }
 
@@ -967,7 +967,7 @@
             '<': '<',
             '>': '>',
             '"': '"',
-            "'": '''
+            "'": '\''
         }[character]));
     });
 
