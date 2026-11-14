@@ -21,6 +21,12 @@ class Kernel extends ConsoleKernel
         $schedule->command('jobvision:collect --applications')
             ->everyTenMinutes()
             ->runInBackground();
+
+        // Proactively refresh the JobVision bearer token before expiry.
+        // Runs every 5 minutes; performs only local expiry math, no live HTTP call.
+        $schedule->command('jobvision:token:refresh')
+            ->everyFiveMinutes()
+            ->runInBackground();
     }
 
     /**

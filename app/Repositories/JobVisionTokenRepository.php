@@ -15,4 +15,10 @@ interface JobVisionTokenRepository
     public function isTokenExpired(): bool;
 
     public function getTokenRemainingTime(): int;
+
+    public function getRefreshToken(): ?string;
+
+    public function setRefreshToken(string $token): void;
+
+    public function invalidateRefreshToken(): void;
 }

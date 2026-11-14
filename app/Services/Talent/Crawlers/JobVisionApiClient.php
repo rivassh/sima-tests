@@ -14,11 +14,14 @@ class JobVisionApiClient
 
     private JobVisionTokenRepository $tokenRepository;
 
+    private JobVisionTokenRefresher $tokenRefresher;
+
     private int $batchSize = 10;
 
-    public function __construct(JobVisionTokenRepository $tokenRepository)
+    public function __construct(JobVisionTokenRepository $tokenRepository, JobVisionTokenRefresher $tokenRefresher)
     {
         $this->tokenRepository = $tokenRepository;
+        $this->tokenRefresher = $tokenRefresher;
     }
 
     /**
@@ -391,24 +394,39 @@ class JobVisionApiClient
     }
 
     /**
-     * Get default HTTP headers for JobVision API requests.
+     * Get a valid access token, refreshing if necessary.
      */
-    private function requestWithFreshToken(callable $request): Response
+    private function getValidToken(): string
     {
-        $token = $this->tokenRepository->getCurrentToken();
+        $token = $this->tokenRefresher->getValidAccessToken();
 
         if ($token === null) {
             throw new JobVisionTokenExpiredException;
         }
 
+        return $token;
+    }
+
+    /**
+     * Execute request with automatic token refresh on 401/403.
+     */
+    private function requestWithFreshToken(callable $request): Response
+    {
+        $token = $this->getValidToken();
+
         $response = $request($token);
 
         if (in_array($response->status(), [401, 403], true)) {
-            $this->tokenRepository->invalidateToken($token);
-            $replacementToken = $this->tokenRepository->getCurrentToken();
+            Log::warning('JobVision API returned 401/403, attempting token refresh', [
+                'status' => $response->status(),
+            ]);
 
-            if ($replacementToken !== null && ! hash_equals($token, $replacementToken)) {
-                $response = $request($replacementToken);
+            $this->tokenRepository->invalidateToken($token);
+
+            $refreshedToken = $this->tokenRefresher->forceRefresh();
+
+            if ($refreshedToken !== null && ! hash_equals($token, $refreshedToken)) {
+                $response = $request($refreshedToken);
             }
         }
 

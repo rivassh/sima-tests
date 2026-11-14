@@ -41,7 +41,12 @@ return [
         'page_size' => env('JOBVISION_PAGE_SIZE', 20),
         'base_url' => env('JOBVISION_BASE_URL', 'https://employerapi.jobvision.ir'),
         'endpoint' => env('JOBVISION_ENDPOINT', 'api/v1.0/JobPost/GetListOfJobPosts'),
-        'auth_token' => env('JOBVISION_AUTH_TOKEN', ''),
+        'auth_token' => env('JOBVISION_ACCESS_TOKEN', ''),
+        'refresh_token' => env('JOBVISION_REFRESH_TOKEN', ''),
+        'token_refresh_threshold' => env('JOBVISION_TOKEN_REFRESH_THRESHOLD', 300),
+        'token_url' => env('JOBVISION_TOKEN_URL', 'https://account.jobvision.ir/connect/token'),
+        'client_id' => env('JOBVISION_CLIENT_ID', 'EmployerClient'),
+        'scope' => env('JOBVISION_SCOPE', 'openid profile JobVisionApi roles offline_access'),
     ],
 
     'linkedin' => [

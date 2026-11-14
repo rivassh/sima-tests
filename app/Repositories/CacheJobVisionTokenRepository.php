@@ -16,6 +16,8 @@ class CacheJobVisionTokenRepository implements JobVisionTokenRepository
 
     private const string CACHE_EXPIRY_KEY = 'jobvision.auth_token_expiry';
 
+    private const string CACHE_REFRESH_KEY = 'jobvision.refresh_token';
+
     private const int EXPIRY_SKEW_SECONDS = 30;
 
     public function getCurrentToken(): ?string
@@ -88,6 +90,21 @@ class CacheJobVisionTokenRepository implements JobVisionTokenRepository
         }
 
         return max(0, $expiry - time());
+    }
+
+    public function getRefreshToken(): ?string
+    {
+        return Cache::get(self::CACHE_REFRESH_KEY);
+    }
+
+    public function setRefreshToken(string $token): void
+    {
+        Cache::forever(self::CACHE_REFRESH_KEY, $token);
+    }
+
+    public function invalidateRefreshToken(): void
+    {
+        Cache::forget(self::CACHE_REFRESH_KEY);
     }
 
     private function decodeExpiry(string $token): ?int

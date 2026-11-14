@@ -10,38 +10,49 @@ use Illuminate\Console\Command;
  */
 class JobVisionSetTokenCommand extends Command
 {
-    protected $signature = 'jobvision:set-token {--from-env : Store JOBVISION_AUTH_TOKEN from the loaded environment}';
+    protected $signature = 'jobvision:set-token
+                            {--from-env : Store tokens from the loaded environment (JOBVISION_ACCESS_TOKEN, JOBVISION_REFRESH_TOKEN)}
+                            {--access-token= : Access token to store (hidden prompt if not provided)}
+                            {--refresh-token= : Refresh token to store (hidden prompt if not provided)}';
 
-    protected $description = 'Securely store a JobVision API bearer token in the configured cache';
+    protected $description = 'Securely store JobVision API access and refresh tokens in the configured cache';
 
     public function handle(JobVisionTokenRepository $repository): int
     {
-        $token = $this->option('from-env')
+        $accessToken = $this->option('from-env')
             ? config('services.jobvision.auth_token')
-            : $this->secret('JobVision employer bearer token');
+            : ($this->option('access-token') ?: $this->secret('JobVision employer access token'));
 
-        if (! $token) {
+        $refreshToken = $this->option('from-env')
+            ? config('services.jobvision.refresh_token')
+            : ($this->option('refresh-token') ?: $this->secret('JobVision employer refresh token (optional)'));
+
+        if (! $accessToken) {
             $this->error($this->option('from-env')
-                ? 'JOBVISION_AUTH_TOKEN is not configured in the loaded environment.'
-                : 'No token was entered.');
+                ? 'JOBVISION_ACCESS_TOKEN is not configured in the loaded environment.'
+                : 'No access token was entered.');
 
             return self::FAILURE;
         }
 
         try {
-            $repository->setToken($token);
+            $repository->setToken($accessToken);
+
+            if ($refreshToken) {
+                $repository->setRefreshToken($refreshToken);
+            }
         } catch (\InvalidArgumentException $exception) {
             $this->error($exception->getMessage());
 
             return self::FAILURE;
         }
 
-        unset($token);
+        unset($accessToken, $refreshToken);
 
         $remaining = $repository->getTokenRemainingTime();
         $this->info($remaining > 0
-            ? "Token stored securely. Expires in approximately {$remaining} minute(s)."
-            : 'Token stored securely. The provider did not expose a readable expiry.');
+            ? "Tokens stored securely. Access token expires in approximately {$remaining} second(s)."
+            : 'Tokens stored securely. The provider did not expose a readable expiry.');
 
         return self::SUCCESS;
     }
