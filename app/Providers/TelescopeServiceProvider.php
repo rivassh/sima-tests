@@ -19,6 +19,12 @@ class TelescopeServiceProvider extends TelescopeApplicationServiceProvider
 
         $this->hideSensitiveRequestDetails();
 
+        if (! config('telescope.enabled')) {
+            Telescope::stopRecording();
+
+            return;
+        }
+
         $isLocal = $this->app->environment('local');
 
         Telescope::filter(function (IncomingEntry $entry) use ($isLocal) {

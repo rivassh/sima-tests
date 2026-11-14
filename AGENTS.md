@@ -5,12 +5,14 @@ This repository contains a Laravel application. Complete the following setup bef
 
 ## Prerequisites
 
-Verify that PHP and Composer are available:
+Verify that PHP and Composer are available. In this project PHP runs inside the `sima-app` container, so use:
 
 ```sh
-php -v
-composer -V
+docker compose exec sima-app php -v
+docker compose exec sima-app composer -V
 ```
+
+Do not rely on a host-local `php` binary — it is not installed in this environment. Prefix any `php artisan` / `php` invocation with `docker compose exec sima-app` (e.g. `docker compose exec sima-app php artisan migrate --force`).
 
 If either command is unavailable, detect the user's operating system and install the prerequisites with the appropriate command:
 

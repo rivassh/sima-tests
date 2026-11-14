@@ -1,124 +1,119 @@
-<!DOCTYPE html>
-<html lang="fa" dir="rtl">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>سوابق گفتگو | ســـیــمـا</title>
-    <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.7/dist/purify.min.js"></script>
-    <style>
-        :root {
-            --bg: #f8fafc;
-            --surface: #fff;
-            --border: #e2e8f0;
-            --text: #0f172a;
-            --muted: #64748b;
-            --brand: #4f46e5;
-            --brand-soft: #eef2ff;
-            --error: #b91c1c;
-        }
+@extends('layouts.app')
 
-        * { box-sizing: border-box; }
+@section('title', 'سوابق گفتگو | ســـیــمـا')
 
-        body {
-            margin: 0;
-            min-height: 100vh;
-            background: var(--bg);
-            color: var(--text);
-            font: 15px/1.7 system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
-        }
+@push('styles')
+<style>
+    :root {
+        --bg: #f8fafc;
+        --surface: #fff;
+        --border: #e2e8f0;
+        --text: #0f172a;
+        --muted: #64748b;
+        --brand: #4f46e5;
+        --brand-soft: #eef2ff;
+        --error: #b91c1c;
+    }
 
-        a { color: inherit; }
+    * { box-sizing: border-box; }
 
-        .shell { max-width: 1100px; margin: 0 auto; padding: 1.25rem; }
+    body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--bg);
+        color: var(--text);
+        font: 15px/1.7 system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+    }
 
-        header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 1rem;
-            margin-bottom: 1rem;
-        }
+    a { color: inherit; }
 
-        h1 { margin: 0; font-size: 1.25rem; }
-        .subtitle { margin: .15rem 0 0; color: var(--muted); font-size: .85rem; }
-        .header-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .shell { max-width: 1100px; margin: 0 auto; padding: 1.25rem; }
 
-        .button {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            padding: .45rem .8rem;
-            background: var(--surface);
-            color: var(--text);
-            font: inherit;
-            font-size: .85rem;
-            text-decoration: none;
-            cursor: pointer;
-        }
+    header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        margin-bottom: 1rem;
+    }
 
-        .button:hover { border-color: var(--brand); color: var(--brand); background: var(--brand-soft); }
-        .layout { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 1rem; }
-        .panel { min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
-        .list-panel { overflow: hidden; }
-        .list-header { display: flex; justify-content: space-between; align-items: center; padding: 1rem; border-bottom: 1px solid var(--border); }
-        .list-header h2, .conversation-header h2 { margin: 0; font-size: 1rem; }
-        .conversation-list { max-height: calc(100vh - 190px); overflow-y: auto; padding: .5rem; }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .subtitle { margin: .15rem 0 0; color: var(--muted); font-size: .85rem; }
+    .header-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 
-        .conversation-item {
-            display: block;
-            width: 100%;
-            padding: .75rem;
-            border: 1px solid transparent;
-            border-radius: 10px;
-            background: transparent;
-            color: inherit;
-            font: inherit;
-            text-align: start;
-            cursor: pointer;
-        }
+    .button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: .45rem .8rem;
+        background: var(--surface);
+        color: var(--text);
+        font: inherit;
+        font-size: .85rem;
+        text-decoration: none;
+        cursor: pointer;
+    }
 
-        .conversation-item:hover, .conversation-item[aria-current="true"] { border-color: #c7d2fe; background: var(--brand-soft); }
-        .conversation-title { display: block; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-        .conversation-meta { display: block; margin-top: .2rem; color: var(--muted); font-size: .75rem; }
-        .conversation-panel { display: flex; min-height: 65vh; flex-direction: column; }
-        .conversation-header { padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); }
-        .messages { display: flex; flex: 1; flex-direction: column; gap: .85rem; overflow-y: auto; padding: 1.25rem; }
-        .message { max-width: 85%; }
-        .message.user { align-self: flex-start; }
-        .message.assistant { align-self: flex-end; }
-        .message-role { display: block; margin-bottom: .2rem; color: var(--muted); font-size: .75rem; }
-        .bubble { padding: .7rem .9rem; border: 1px solid var(--border); border-radius: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
-        .user .bubble { border-color: var(--brand); background: var(--brand); color: #fff; }
-        .assistant .bubble { background: #f1f5f9; }
-        .assistant .bubble p:first-child { margin-top: 0; }
-        .assistant .bubble p:last-child { margin-bottom: 0; }
-        .state { margin: auto; padding: 2rem; color: var(--muted); text-align: center; }
-        .state.error { color: var(--error); }
+    .button:hover { border-color: var(--brand); color: var(--brand); background: var(--brand-soft); }
+    .layout { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 1rem; }
+    .panel { min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+    .list-panel { overflow: hidden; }
+    .list-header { display: flex; justify-content: space-between; align-items: center; padding: 1rem; border-bottom: 1px solid var(--border); }
+    .list-header h2, .conversation-header h2 { margin: 0; font-size: 1rem; }
+    .conversation-list { max-height: calc(100vh - 190px); overflow-y: auto; padding: .5rem; }
 
-        @media (max-width: 700px) {
-            .shell { padding: .75rem; }
-            header { align-items: flex-start; flex-direction: column; }
-            .layout { grid-template-columns: 1fr; }
-            .conversation-list { max-height: 220px; }
-            .conversation-panel { min-height: 55vh; }
-            .message { max-width: 95%; }
-        }
-    </style>
-</head>
-<body>
+    .conversation-item {
+        display: block;
+        width: 100%;
+        padding: .75rem;
+        border: 1px solid transparent;
+        border-radius: 10px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        text-align: start;
+        cursor: pointer;
+    }
+
+    .conversation-item:hover, .conversation-item[aria-current="true"] { border-color: #c7d2fe; background: var(--brand-soft); }
+    .conversation-title { display: block; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+    .conversation-meta { display: block; margin-top: .2rem; color: var(--muted); font-size: .75rem; }
+    .conversation-panel { display: flex; min-height: 65vh; flex-direction: column; }
+    .conversation-header { padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); }
+    .messages { display: flex; flex: 1; flex-direction: column; gap: .85rem; overflow-y: auto; padding: 1.25rem; }
+    .message { max-width: 85%; }
+    .message.user { align-self: flex-start; }
+    .message.assistant { align-self: flex-end; }
+    .message-role { display: block; margin-bottom: .2rem; color: var(--muted); font-size: .75rem; }
+    .bubble { padding: .7rem .9rem; border: 1px solid var(--border); border-radius: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .user .bubble { border-color: var(--brand); background: var(--brand); color: #fff; }
+    .assistant .bubble { background: #f1f5f9; white-space: normal; }
+    .assistant .bubble p:first-child { margin-top: 0; }
+    .assistant .bubble p:last-child { margin-bottom: 0; }
+    .state { margin: auto; padding: 2rem; color: var(--muted); text-align: center; }
+    .state.error { color: var(--error); }
+
+    @media (max-width: 700px) {
+        .shell { padding: .75rem; }
+        header { align-items: flex-start; flex-direction: column; }
+        .layout { grid-template-columns: 1fr; }
+        .conversation-list { max-height: 220px; }
+        .conversation-panel { min-height: 55vh; }
+        .message { max-width: 95%; }
+    }
+</style>
+@endpush
+
+@section('content')
 <div class="shell">
     <header>
         <div>
             <h1>سوابق گفتگو</h1>
             <p class="subtitle">گفتگوهای قبلی حساب شما</p>
         </div>
-        <nav class="header-actions" aria-label="ناوبری">
-            <a class="button" href="/">داشبورد</a>
-            <a class="button" href="/chat">گفتگوی جدید</a>
-        </nav>
+        @include('partials.top-menu')
     </header>
 
     <main class="layout">
@@ -142,7 +137,11 @@
         </section>
     </main>
 </div>
+@endsection
 
+@push('scripts')
+<script src="{{ asset('js/vendor/marked.min.js') }}"></script>
+<script src="{{ asset('js/vendor/purify.min.js') }}"></script>
 <script>
     const TOKEN_KEY = 'sima_chat_token';
     const conversationList = document.getElementById('conversation-list');
@@ -160,7 +159,7 @@
         if (includeLoginLink) {
             const link = document.createElement('a');
             link.className = 'button';
-            link.href = '/chat';
+            link.href = '/chat?auth=1';
             link.textContent = 'ورود به دستیار';
             state.append(document.createElement('br'), link);
         }
@@ -317,5 +316,4 @@
     document.getElementById('refresh').addEventListener('click', loadConversations);
     loadConversations();
 </script>
-</body>
-</html>
+@endpush
