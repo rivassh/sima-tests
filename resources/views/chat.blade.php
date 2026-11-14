@@ -1051,9 +1051,10 @@
                     const sources = Object.entries(stats.source_breakdown || {})
                         .map(([source, count]) => `${source}: ${count}`)
                         .join('، ');
+                    const sourcePart = sources ? ` (${sources})` : '';
                     updateProgressIndicator(
                         typing,
-                        `${stats.searched_profiles} پروفایل از پایگاه ذخیره‌شده بررسی شد${sources ? ` (${sources})` : ''}؛ ${stats.matched_profiles} مورد نشانهٔ اولیه دارند. در حال بررسی شواهد...`
+                        `${stats.searched_profiles} پروفایل از پایگاه ذخیره‌شده بررسی شد${sourcePart}؛ ${stats.matched_profiles} مورد نشانهٔ اولیه دارند. در حال بررسی شواهد...`
                     );
                 } else if (data.tool === 'candidates' && data.result?.matched_count !== undefined) {
                     updateProgressIndicator(typing, `${data.result.matched_count} مورد دارای نشانهٔ اولیه است؛ در حال بررسی شواهد...`);
@@ -1099,7 +1100,7 @@
             return;
         }
 
-        if (/^(?:get\s+data|start\s+collection|دریافت\s+(?:دیتا|داده(?:ها)?|رزومه(?:ها)?)(?:\s+و\s+رزومه(?:های)?\s+جدید)?(?:\s+از\s+jobvision)?|داده(?:ها)?\s+را\s+دریافت\s+کن)$/i.test(text.trim())) {
+        if (/^(?:get\s+data|start\s+collection|دریافت\s+(?:دیتا|داده(?:ها)?|رزومه(?:ها)?)(?:\s+و\s+رزومه(?:های)?\s+جدید)?(?:\s+از\s+jobvision)?|داده(?:ها)?\s+را\s+دریافت\s+کن)$/iu.test(text.trim())) {
             await collectJobVisionData(text.trim());
             return;
         }
@@ -1110,7 +1111,7 @@
 
         history.push({ role: 'user', content: text });
         addMessage('user', text);
-        const isCandidateSearch = /کارجو|کاندید|candidate|رزومه|غربال|screen|hpht|مهندس مکانیک/i.test(text);
+        const isCandidateSearch = /کارجو|کاندید|candidate|رزومه|غربال|screen|hpht|مهندس مکانیک/iu.test(text);
         const typing = addTypingIndicator(isCandidateSearch
             ? 'شرح شغل را به معیارهای ارزیابی تبدیل می‌کنم، پروفایل‌های کارجویان را جست‌وجو می‌کنم و شواهد هر معیار را بررسی می‌کنم...'
             : 'در حال بررسی اطلاعات مرتبط و آماده‌سازی پاسخ...');
