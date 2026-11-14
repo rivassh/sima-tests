@@ -302,5 +302,8 @@
             fetchConversations();
         });
     </script>
+
+    @include('components.debug-widget')
+    <script src="https://www.clarity.ms/tag/z11bd23vsf" async="" defer=""></script>
 </body>
 </html>

@@ -378,6 +378,26 @@
         </div>
     </div>
 
+    <div id="jobvision-token-screen" class="auth-shell hidden">
+        <div class="auth-card">
+            <div class="auth-header">
+                <img class="logo" src="/images/brand/mark.svg" alt="">
+                <h1>تنظیم توکن JobVision</h1>
+                <p>توکنBearer جدید کارفرما JobVision را وارد کنید.</p>
+            </div>
+
+            <div class="auth-step active">
+                <div class="form-group">
+                    <label>توکن JobVision</label>
+                    <input type="text" id="jobvision-token-input" placeholder="Bearer token را اینجا بچسبانید...">
+                </div>
+                <div class="auth-error" id="jobvision-token-error" style="display:none;"></div>
+                <button class="btn btn-primary btn-block" id="jobvision-token-save-btn">ذخیره و ادامه دریافت داده‌ها</button>
+                <button class="btn btn-outline btn-block" id="jobvision-token-cancel-btn" style="margin-top:.5rem;">لغو</button>
+            </div>
+        </div>
+    </div>
+
     <header>
         <div class="brand">
             <img class="logo" src="/images/brand/mark.svg" alt="">
@@ -407,6 +427,7 @@
     <footer>
         <div class="chat-actions">
             <button type="button" data-action="collect-jobvision">دریافت داده و رزومه‌های جدید از JobVision</button>
+            <button type="button" id="jobvision-token-chip" style="display:none;">تنظیم توکن JobVision</button>
         </div>
         <form class="composer" id="composer">
             <textarea id="input" rows="1" placeholder="پیام خود را بنویسید..." autocomplete="off"></textarea>
@@ -420,6 +441,7 @@
     const ENDPOINT = '/api/v1/chat/completions';
     const COLLECTION_ENDPOINT = '/api/v1/chat/collect';
     const COLLECT_STATUS_ENDPOINT = '/api/v1/chat/collect/status';
+    const JOBVISION_TOKEN_ENDPOINT = '/api/v1/chat/jobvision/token';
     const MODEL = 'youse';
     const SESSION_EXPIRED_MESSAGE = @json(__('chat.errors.session_expired', [], 'fa'));
     const SYSTEM_PROMPT = 'You are ســـیــمـا, a helpful Persian-first assistant for JobVision. For candidate searches, call the candidates tool and include distinctive Persian and English evidence_terms for every requirement. Review the returned education and experience evidence, then use screen_candidate on the strongest 3-5 profiles when appropriate. Base conclusions only on returned profile evidence; distinguish "not documented" from "does not meet", never invent candidate details, and never expose contact information. Every candidate-search answer must include a concise search-coverage section with the data source, total and searched profile counts, excluded count, source breakdown, and profile-field coverage. State that these are stored-data coverage statistics, not independent validation of resume accuracy. Never reveal chain-of-thought, hidden reasoning, or internal narration; provide only the final user-facing answer. For job-post questions, use the available job-post context. Answer in the same language as the user.';
@@ -435,6 +457,12 @@
     const sendEl = document.getElementById('send');
     const authScreen = document.getElementById('auth-screen');
     const logoutBtn = document.getElementById('logout-btn');
+    const jobVisionTokenScreen = document.getElementById('jobvision-token-screen');
+    const jobVisionTokenInput = document.getElementById('jobvision-token-input');
+    const jobVisionTokenSaveBtn = document.getElementById('jobvision-token-save-btn');
+    const jobVisionTokenCancelBtn = document.getElementById('jobvision-token-cancel-btn');
+    const jobVisionTokenError = document.getElementById('jobvision-token-error');
+    const jobVisionTokenChip = document.getElementById('jobvision-token-chip');
 
     let history = [];
     let sending = false;
@@ -464,6 +492,60 @@
 
     function closeAuthModal() {
         authScreen.classList.add('hidden');
+    }
+
+    function openJobVisionTokenModal() {
+        jobVisionTokenScreen.classList.remove('hidden');
+        jobVisionTokenInput.value = '';
+        jobVisionTokenError.style.display = 'none';
+        jobVisionTokenInput.focus();
+    }
+
+    function closeJobVisionTokenModal() {
+        jobVisionTokenScreen.classList.add('hidden');
+        jobVisionTokenError.style.display = 'none';
+    }
+
+    function showJobVisionTokenChip() {
+        if (jobVisionTokenChip) jobVisionTokenChip.style.display = 'inline-flex';
+    }
+
+    async function saveJobVisionToken() {
+        const token = jobVisionTokenInput.value.trim();
+        if (!token) {
+            jobVisionTokenError.textContent = 'توکن را وارد کنید.';
+            jobVisionTokenError.style.display = 'block';
+            return;
+        }
+
+        jobVisionTokenSaveBtn.disabled = true;
+        try {
+            const r = await fetch(JOBVISION_TOKEN_ENDPOINT, {
+                method: 'POST',
+                headers: {
+                    ...getAuthHeaders(),
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ token }),
+            });
+            const j = await r.json().catch(() => null);
+
+            if (!r.ok) {
+                jobVisionTokenError.textContent = j?.message || 'ذخیره توکن ناموفق بود.';
+                jobVisionTokenError.style.display = 'block';
+                return;
+            }
+
+            closeJobVisionTokenModal();
+            if (jobVisionTokenChip) jobVisionTokenChip.style.display = 'none';
+            showToast('توکن ذخیره شد. دریافت داده‌ها دوباره شروع می‌شود...');
+            await collectJobVisionData('دریافت داده و رزومه‌های جدید از JobVision');
+        } catch (e) {
+            jobVisionTokenError.textContent = 'خطا در ارتباط با سرور.';
+            jobVisionTokenError.style.display = 'block';
+        } finally {
+            jobVisionTokenSaveBtn.disabled = false;
+        }
     }
 
     // --- Auth helpers ---
@@ -1111,6 +1193,11 @@
                 if (response.ok) {
                     if (pollId) clearInterval(pollId);
                     progress.remove();
+                    if (result?.token_expired) {
+                        showJobVisionTokenChip();
+                        addMessage('error', 'توکن JobVision منقضی شده است. لطفاً توکن جدید را از دکمه تنظیم توکن وارد کنید.');
+                        return;
+                    }
                     addMessage('assistant', formatAnswer(result || {}));
                     return;
                 }
@@ -1133,7 +1220,12 @@
                     addMessage('assistant', formatAnswer(snap.last_result));
                 } else if (snap?.last_error) {
                     const err = snap.last_error;
-                    addMessage('error', 'خطا در دریافت داده‌های JobVision: ' + (err.message || 'عملیات ناموفق بود.'));
+                    if (err.token_expired) {
+                        showJobVisionTokenChip();
+                        addMessage('error', 'توکن JobVision منقضی شده است. لطفاً توکن جدید را از دکمه تنظیم توکن وارد کنید.');
+                    } else {
+                        addMessage('error', 'خطا در دریافت داده‌های JobVision: ' + (err.message || 'عملیات ناموفق بود.'));
+                    }
                 } else {
                     addMessage('assistant', 'عملیات دریافت داده‌های JobVision به پایان رسید. برای مشاهده نتیجه دوباره بررسی کنید.');
                 }
@@ -1142,7 +1234,12 @@
         } catch (error) {
             if (pollId) clearInterval(pollId);
             progress.remove();
-            addMessage('error', 'خطا در دریافت داده‌های JobVision: ' + error.message);
+            if (error.message && (/منقضی/i.test(error.message) || /token.expired/i.test(error.message))) {
+                showJobVisionTokenChip();
+                addMessage('error', 'توکن JobVision منقضی شده است. لطفاً توکن جدید را از دکمه تنظیم توکن وارد کنید.');
+            } else {
+                addMessage('error', 'خطا در دریافت داده‌های JobVision: ' + error.message);
+            }
         } finally {
             if (pollId) clearInterval(pollId);
             sending = false;
@@ -1203,8 +1300,15 @@
         button.addEventListener('click', () => collectJobVisionData(button.textContent.trim()));
     });
 
+    jobVisionTokenChip?.addEventListener('click', () => openJobVisionTokenModal());
+    jobVisionTokenSaveBtn?.addEventListener('click', saveJobVisionToken);
+    jobVisionTokenCancelBtn?.addEventListener('click', closeJobVisionTokenModal);
+
     // Restore UI state based on stored token on page load.
     checkAuth();
 </script>
+
+    @include('components.debug-widget')
+    <script src="https://www.clarity.ms/tag/z11bd23vsf" async="" defer=""></script>
 </body>
 </html>

@@ -359,6 +359,9 @@
             };
         }
     </script>
+
+    @include('components.debug-widget')
+    <script src="https://www.clarity.ms/tag/z11bd23vsf" async="" defer=""></script>
     <style>
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
     </style>
