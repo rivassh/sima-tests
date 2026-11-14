@@ -59,6 +59,41 @@ return [
 
     /*
     |----------------------------------------------------------------------
+    | HR domain (synced into local HR tables)
+    |----------------------------------------------------------------------
+    |
+    | Departments and employees are managed in the HR module and become
+    | searchable by the assistant through these table collections. Only
+    | non-sensitive columns are exposed.
+    |
+    */
+
+    'hr-departments' => [
+        'label' => 'HR Departments',
+        'description' => 'Organizational departments and their headcount.',
+        'source_type' => 'table',
+        'source_table' => 'departments',
+        'text_columns' => ['name', 'description', 'type', 'location'],
+        'display_columns' => ['name', 'description', 'type', 'location', 'headcount'],
+        'label_column' => 'name',
+        'doc_type' => 'department',
+        'enabled' => true,
+    ],
+
+    'hr-employees' => [
+        'label' => 'Employees',
+        'description' => 'Employees synced into the HR module (non-sensitive fields only).',
+        'source_type' => 'table',
+        'source_table' => 'users',
+        'text_columns' => ['name', 'employment_type', 'status'],
+        'display_columns' => ['name', 'employment_type', 'status', 'department_id'],
+        'label_column' => 'name',
+        'doc_type' => 'employee',
+        'enabled' => true,
+    ],
+
+    /*
+    |----------------------------------------------------------------------
     | Organization domain (multi-topic documentation)
     |----------------------------------------------------------------------
     |

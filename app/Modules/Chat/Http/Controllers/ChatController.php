@@ -3,6 +3,10 @@
 namespace App\Modules\Chat\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\Candidate;
+use App\Models\JobPost;
+use App\Modules\HR\Models\Department;
+use App\Modules\HR\Models\User as HRUser;
 use App\Modules\Chat\Http\Middleware\StreamGuardMiddleware;
 use App\Modules\Chat\Contracts\CollectionRegistryInterface;
 use App\Modules\Chat\Models\ChatConversation;
@@ -16,9 +20,8 @@ use App\Modules\Chat\Services\SecurityModerator;
 use App\Modules\Chat\Services\StreamTimeout;
 use App\Modules\Chat\Services\StructuredOutputValidator;
 use App\Modules\Chat\Tools\ToolRegistry;
-use App\Services\Talent\Crawlers\JobVisionApplicationCrawler;
-use App\Services\Talent\Crawlers\JobVisionCollectionService;
 use App\Services\Talent\Crawlers\JobVisionProgressTracker;
+use App\Repositories\JobVisionTokenRepository;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -303,11 +306,12 @@ class ChatController extends Controller
 
     /**
      * Collect JobVision job posts and their applicants without invoking the LLM.
+     *
+     * This method now dispatches a queued job instead of running synchronously,
+     * preventing HTTP timeouts and allowing the UI to poll for progress.
      */
-    public function collectJobVisionData(
-        JobVisionCollectionService $collectionService,
-        JobVisionApplicationCrawler $applicationCrawler
-    ): JsonResponse {
+    public function collectJobVisionData(): JsonResponse
+    {
         $lock = Cache::lock('jobvision.chat_collection', 3600);
 
         if (! $lock->get()) {
@@ -320,72 +324,28 @@ class ChatController extends Controller
         }
 
         try {
-            set_time_limit(180);
+            // Mark as running immediately so UI can show progress
+            $this->progressTracker->start();
 
-            $jobPosts = $collectionService->collect();
+            // Dispatch the job to the queue
+            \App\Jobs\JobVisionCrawlJob::dispatch();
 
-            if (! ($jobPosts['success'] ?? false)) {
-                $payload = [
-                    'success' => false,
-                    'message' => $jobPosts['error'] ?? 'دریافت آگهی‌های JobVision ناموفق بود.',
-                    'token_expired' => $jobPosts['token_expired'] ?? false,
-                ];
-                $this->progressTracker->finishFailure($payload['message'], $payload);
-
-                return response()->json($payload, 502);
-            }
-
-            $applications = $applicationCrawler->crawlAllApplications();
-
-            if (! ($applications['success'] ?? false)) {
-                $payload = [
-                    'success' => false,
-                    'message' => 'آگهی‌ها دریافت شدند، اما دریافت رزومه‌ها کامل نشد.',
-                    'job_posts' => [
-                        'count' => $jobPosts['item_count'] ?? 0,
-                        'page_count' => $jobPosts['page_count'] ?? 0,
-                    ],
-                    'applications' => [
-                        'stored' => $applications['total_stored'] ?? 0,
-                        'failed' => $applications['total_failed'] ?? 0,
-                    ],
-                ];
-                $this->progressTracker->finishFailure($payload['message'], $payload);
-
-                return response()->json($payload, 502);
-            }
-
-            $failedApplications = (int) ($applications['total_failed'] ?? 0);
-            $complete = (bool) ($jobPosts['is_complete'] ?? false) && $failedApplications === 0;
-
-            $payload = [
-                'success' => true,
-                'message' => $complete
-                    ? 'دریافت آگهی‌ها و رزومه‌های JobVision با موفقیت انجام شد.'
-                    : 'عملیات دریافت انجام شد، اما بخشی از داده‌ها ممکن است ناقص باشد.',
-                'job_posts' => [
-                    'count' => $jobPosts['item_count'] ?? 0,
-                    'page_count' => $jobPosts['page_count'] ?? 0,
-                ],
-                'applications' => [
-                    'stored' => $applications['total_stored'] ?? 0,
-                    'failed' => $failedApplications,
-                ],
-                'complete' => $complete,
-            ];
-            $this->progressTracker->finishSuccess($payload);
-
-            return response()->json($payload);
-        } catch (\Throwable $e) {
-            $payload = [
-                'success' => false,
-                'message' => $e->getMessage() ?: 'دریافت داده‌های JobVision ناموفق بود.',
-            ];
-            $this->progressTracker->finishFailure($payload['message'], $payload);
-
-            return response()->json($payload, 500);
-        } finally {
+            // Release the lock immediately - the job will acquire its own lock if needed
             $lock->release();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'عملیات دریافت اطلاعات در صف اجرا قرار گرفت. لطفاً منتظر بمانید...',
+                'data' => $this->progressTracker->snapshot(),
+            ]);
+        } catch (\Throwable $e) {
+            $lock->release();
+            $this->progressTracker->finishFailure($e->getMessage(), []);
+
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage() ?: 'خطا در ارسال عملیات به صف.',
+            ], 500);
         }
     }
 
@@ -400,6 +360,89 @@ class ChatController extends Controller
         return response()->json([
             'success' => true,
             'data' => $this->progressTracker->snapshot(),
+        ]);
+    }
+
+    /**
+     * Deterministic, LLM-free snapshot of the tables the assistant answers from.
+     *
+     * Powers the chat UI stat chips: candidate counts (the `candidates` corpus
+     * the assistant retrieves from), job-post counts, and HR counts (departments
+     * and employees that are synced into the HR tables). Also reports the most
+     * recent sync timestamp so the user can spot a stale dataset and trigger a
+     * re-sync.
+     *
+     * @return JsonResponse
+     */
+    public function stats(): JsonResponse
+    {
+        $candidateTotal = Candidate::count();
+        $candidateApplied = Candidate::where('status', 'applied')->count();
+        $candidateShortlisted = Candidate::where('status', 'shortlisted')->count();
+        $candidateHired = Candidate::where('status', 'hired')->count();
+
+        $jobPostTotal = JobPost::count();
+        $jobPostActive = JobPost::where('status', 'active')->count();
+
+        $employeeTotal = HRUser::count();
+        $employeeActive = HRUser::where('status', 'active')->count();
+        $departmentCount = Department::count();
+
+        $lastSync = collect([
+            Candidate::max('updated_at'),
+            JobPost::max('updated_at'),
+        ])->filter()->max();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'candidates' => [
+                    'total' => $candidateTotal,
+                    'applied' => $candidateApplied,
+                    'shortlisted' => $candidateShortlisted,
+                    'hired' => $candidateHired,
+                ],
+                'job_posts' => [
+                    'total' => $jobPostTotal,
+                    'active' => $jobPostActive,
+                ],
+                'hr' => [
+                    'employees_total' => $employeeTotal,
+                    'employees_active' => $employeeActive,
+                    'departments' => $departmentCount,
+                ],
+                'last_sync_at' => $lastSync ? \Illuminate\Support\Carbon::parse($lastSync)->toIso8601String() : null,
+            ],
+        ]);
+    }
+
+    /**
+     * Store/refresh the JobVision employer API bearer token submitted from the chat UI.
+     *
+     * The token is validated (JWT `exp`) and persisted in the cache-backed token
+     * repository so the crawler can resume collection without a terminal session.
+     */
+    public function storeJobVisionToken(Request $request, JobVisionTokenRepository $tokenRepository): JsonResponse
+    {
+        $validated = $request->validate([
+            'token' => 'required|string',
+        ]);
+
+        try {
+            $tokenRepository->setToken($validated['token']);
+        } catch (\InvalidArgumentException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+
+        $remaining = $tokenRepository->getTokenRemainingTime();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'توکن JobVision با موفقیت ذخیره شد.',
+            'expires_in_seconds' => $remaining,
         ]);
     }
 

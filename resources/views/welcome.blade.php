@@ -225,5 +225,7 @@
         @if (Route::has('login'))
             <div class="h-14.5 hidden lg:block"></div>
         @endif
+
+        <script src="https://www.clarity.ms/tag/z11bd23vsf" async="" defer=""></script>
     </body>
 </html>

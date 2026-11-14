@@ -232,6 +232,24 @@
         .chat-actions button:hover { border-color: var(--brand); }
         .chat-actions button:disabled { opacity: .55; cursor: not-allowed; }
 
+        .stat-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: .35rem;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            padding: .35rem .75rem;
+            font-size: .82rem;
+            color: var(--text);
+            white-space: nowrap;
+        }
+        .stat-chip .stat-value { font-weight: 700; color: var(--brand); }
+        .stat-chip .stat-label { opacity: .8; }
+        .stat-chip.is-stale { border-color: #d97706; }
+        .stat-chip.is-stale .stat-label::after { content: ' •'; color: #d97706; }
+        .sync-button { border-color: var(--brand) !important; font-weight: 600; }
+
         .composer { display: flex; gap: .75rem; align-items: flex-end; }
 
         textarea {
@@ -426,7 +444,16 @@
 
     <footer>
         <div class="chat-actions">
+            <span class="stat-chip" id="stat-candidates" title="تعداد کارجوها در جدولی که دستیار از آن پاسخ می‌دهد">
+                <span class="stat-value" id="stat-candidates-value">—</span>
+                <span class="stat-label">کارجو</span>
+            </span>
+            <span class="stat-chip" id="stat-hr" title="کارمندان و دپارتمان‌های همگام‌شده در جداول HR">
+                <span class="stat-value" id="stat-hr-value">—</span>
+                <span class="stat-label">کارمند / <span id="stat-hr-departments-value">—</span> دپارتمان</span>
+            </span>
             <button type="button" data-action="collect-jobvision">دریافت داده و رزومه‌های جدید از JobVision</button>
+            <button type="button" id="sync-button" class="sync-button" title="اگر اختلافی دیدید، داده‌ها را دوباره همگام کنید">همگام‌سازی (Sync)</button>
             <button type="button" id="jobvision-token-chip" style="display:none;">تنظیم توکن JobVision</button>
         </div>
         <form class="composer" id="composer">
@@ -441,6 +468,7 @@
     const ENDPOINT = '/api/v1/chat/completions';
     const COLLECTION_ENDPOINT = '/api/v1/chat/collect';
     const COLLECT_STATUS_ENDPOINT = '/api/v1/chat/collect/status';
+    const STATS_ENDPOINT = '/api/v1/chat/stats';
     const JOBVISION_TOKEN_ENDPOINT = '/api/v1/chat/jobvision/token';
     const MODEL = 'youse';
     const SESSION_EXPIRED_MESSAGE = @json(__('chat.errors.session_expired', [], 'fa'));
@@ -463,6 +491,12 @@
     const jobVisionTokenCancelBtn = document.getElementById('jobvision-token-cancel-btn');
     const jobVisionTokenError = document.getElementById('jobvision-token-error');
     const jobVisionTokenChip = document.getElementById('jobvision-token-chip');
+    const statCandidatesChip = document.getElementById('stat-candidates');
+    const statCandidatesValue = document.getElementById('stat-candidates-value');
+    const statHrChip = document.getElementById('stat-hr');
+    const statHrValue = document.getElementById('stat-hr-value');
+    const statHrDepartmentsValue = document.getElementById('stat-hr-departments-value');
+    const syncButton = document.getElementById('sync-button');
 
     let history = [];
     let sending = false;
@@ -557,6 +591,54 @@
         return headers;
     }
 
+    function toPersianDigits(value) {
+        const digits = '۰۱۲۳۴۵۶۷۸۹';
+        return String(value).replace(/[0-9]/g, (d) => digits[Number(d)]);
+    }
+
+    function formatRelativeSync(iso) {
+        if (!iso) return null;
+        const then = new Date(iso).getTime();
+        if (Number.isNaN(then)) return null;
+        const diffSec = Math.max(0, Math.floor((Date.now() - then) / 1000));
+        if (diffSec < 60) return 'همین حالا';
+        if (diffSec < 3600) return `${toPersianDigits(Math.floor(diffSec / 60))} دقیقه پیش`;
+        if (diffSec < 86400) return `${toPersianDigits(Math.floor(diffSec / 3600))} ساعت پیش`;
+        return `${toPersianDigits(Math.floor(diffSec / 86400))} روز پیش`;
+    }
+
+    // --- Deterministic stats chips (no LLM) ---
+    async function loadStats() {
+        if (!authToken) return;
+        try {
+            const r = await fetch(STATS_ENDPOINT, { headers: getAuthHeaders(), method: 'GET' });
+            if (!r.ok) return;
+            const j = await r.json().catch(() => null);
+            const d = j?.data;
+            if (!d) return;
+
+            if (statCandidatesValue) {
+                statCandidatesValue.textContent = toPersianDigits(d.candidates?.total ?? 0);
+                statCandidatesChip.title = `در حال بررسی: ${toPersianDigits(d.candidates?.applied ?? 0)} — لیست‌شده: ${toPersianDigits(d.candidates?.shortlisted ?? 0)} — استخدام‌شده: ${toPersianDigits(d.candidates?.hired ?? 0)}`;
+            }
+            if (statHrValue) {
+                statHrValue.textContent = toPersianDigits(d.hr?.employees_total ?? 0);
+            }
+            if (statHrDepartmentsValue) {
+                statHrDepartmentsValue.textContent = toPersianDigits(d.hr?.departments ?? 0);
+            }
+
+            const rel = formatRelativeSync(d.last_sync_at);
+            if (rel) {
+                const base = `آخرین همگام‌سازی: ${rel}`;
+                if (statCandidatesChip) statCandidatesChip.title = `${statCandidatesChip.title} — ${base}`;
+                if (statHrChip) statHrChip.title = `کارمندان فعال: ${toPersianDigits(d.hr?.employees_active ?? 0)} — ${base}`;
+            }
+        } catch (e) {
+            // Silent: chips are a convenience, not critical.
+        }
+    }
+
     function setAuthStatus(text) {
         document.getElementById('auth-status').textContent = text || '';
     }
@@ -598,6 +680,7 @@
             inputEl.placeholder = 'پیام خود را بنویسید...';
             if (clearBtn) clearBtn.classList.add('hidden');
             if (menuWrap) menuWrap.classList.remove('hidden');
+            loadStats();
         } else {
             sendEl.disabled = true;
             inputEl.disabled = true;
@@ -1191,14 +1274,41 @@
                 }
 
                 if (response.ok) {
-                    if (pollId) clearInterval(pollId);
-                    progress.remove();
                     if (result?.token_expired) {
+                        if (pollId) clearInterval(pollId);
+                        progress.remove();
                         showJobVisionTokenChip();
                         addMessage('error', 'توکن JobVision منقضی شده است. لطفاً توکن جدید را از دکمه تنظیم توکن وارد کنید.');
                         return;
                     }
-                    addMessage('assistant', formatAnswer(result || {}));
+
+                    // The collect endpoint returns immediately (job queued).
+                    // Keep the progress indicator and poll until the job is terminal.
+                    if (!result || result.data?.running || !result.complete) {
+                        const snap = await waitForTerminal(result?.data || finishedSnapshot || await fetchStatus());
+                        if (pollId) clearInterval(pollId);
+                        progress.remove();
+                        if (snap?.last_result) {
+                            addMessage('assistant', formatAnswer(snap.last_result));
+                        } else if (snap?.last_error) {
+                            const err = snap.last_error;
+                            if (err.token_expired) {
+                                showJobVisionTokenChip();
+                                addMessage('error', 'توکن JobVision منقضی شده است. لطفاً توکن جدید را از دکمه تنظیم توکن وارد کنید.');
+                            } else {
+                                addMessage('error', 'خطا در همگام‌سازی: ' + (err.message || 'عملیات ناموفق بود.'));
+                            }
+                        } else {
+                            addMessage('assistant', result.message || 'عملیات دریافت داده‌ها به پایان رسید.');
+                        }
+                        await loadStats();
+                        return;
+                    }
+
+                    if (pollId) clearInterval(pollId);
+                    progress.remove();
+                    addMessage('assistant', formatAnswer(result));
+                    await loadStats();
                     return;
                 }
 
@@ -1229,6 +1339,7 @@
                 } else {
                     addMessage('assistant', 'عملیات دریافت داده‌های JobVision به پایان رسید. برای مشاهده نتیجه دوباره بررسی کنید.');
                 }
+                await loadStats();
                 return;
             }
         } catch (error) {
@@ -1298,6 +1409,11 @@
 
     document.querySelectorAll('.chat-actions [data-action="collect-jobvision"]').forEach((button) => {
         button.addEventListener('click', () => collectJobVisionData(button.textContent.trim()));
+    });
+
+    syncButton?.addEventListener('click', () => {
+        if (syncButton.disabled) return;
+        collectJobVisionData('همگام‌سازی داده‌ها');
     });
 
     jobVisionTokenChip?.addEventListener('click', () => openJobVisionTokenModal());

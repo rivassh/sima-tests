@@ -43,7 +43,7 @@ services:
             - SESSION_DRIVER=file
             - LLM_BASE_URL=http://mimo-adapter:8000
         ports:
-          - ${8089:8000
+          - "${SIMA_APP_PORT:-8089}:8000"
         depends_on:
             sima-db:
                 condition: service_started

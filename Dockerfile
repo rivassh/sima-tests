@@ -81,8 +81,7 @@ RUN echo 'max_execution_time = 180' >> /usr/local/etc/php.ini
 COPY . .
 RUN rm -rf vendor && composer update --optimize-autoloader \
     && composer dump-autoload --optimize \
-    && php artisan package:discover --ansi \
-    && php artisan boost:install
+    && php artisan package:discover --ansi
 
 # Build frontend assets (if needed)
 # RUN npm install && npm run build

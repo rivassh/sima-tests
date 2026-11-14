@@ -174,7 +174,9 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::get('chat/collect/status', [ChatController::class, 'getCollectStatus'])
                 ->name('chat.collect.status');
 
-            // Store/refresh the JobVision employer API bearer token via the chat UI.
+            // Deterministic (LLM-free) counts of the tables the assistant answers from.
+            Route::get('chat/stats', [ChatController::class, 'stats'])
+                ->name('chat.stats');
             Route::post('chat/jobvision/token', [ChatController::class, 'storeJobVisionToken'])
                 ->name('chat.jobvision.token');
 
