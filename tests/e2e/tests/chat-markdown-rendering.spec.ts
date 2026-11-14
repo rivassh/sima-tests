@@ -59,9 +59,9 @@ test.describe('chat Markdown renderer', () => {
   for (const dependency of ['marked', 'dompurify'] as const) {
     test(`escapes assistant text when ${dependency} is unavailable`, async ({ page }) => {
       const scriptUrl = dependency === 'marked'
-        ? '**/marked@12.0.2/marked.min.js'
-        : '**/dompurify@3.1.7/dist/purify.min.js';
-      await page.route(`https://cdn.jsdelivr.net/npm/${scriptUrl}`, route => route.abort());
+        ? '**/js/vendor/marked.min.js'
+        : '**/js/vendor/purify.min.js';
+      await page.route(scriptUrl, route => route.abort());
       await openChatWithMockedResponse(page);
 
       const bubble = await submitMessage(page);

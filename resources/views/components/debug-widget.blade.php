@@ -1,0 +1,1 @@
+<script src="https://debug.adlr.ir/widget.js" data-widget-id="site-assistant-widget" data-api-url="https://debug.adlr.ir" async="" defer=""></script>

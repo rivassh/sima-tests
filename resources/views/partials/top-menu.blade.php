@@ -45,7 +45,7 @@
 .sima-modal { background:#fff; border:1px solid #e2e8f0; border-radius:14px; max-width:640px; width:100%; max-height:80vh; display:flex; flex-direction:column; color:#0f172a; }
 .sima-modal-h { display:flex; justify-content:space-between; align-items:center; padding:1rem 1.25rem; border-bottom:1px solid #e2e8f0; }
 .sima-modal-h h2 { margin:0; font-size:1rem; }
-.sima-modal-b { padding:1rem 1.25rem; overflow:auto; }
+.sima-modal-b { padding:1rem 1.25rem; overflow-y:auto; flex:1 1 auto; min-height:0; -webkit-overflow-scrolling:touch; }
 .sima-close { border:0; background:transparent; font-size:1.25rem; cursor:pointer; color:#64748b; }
 .sima-history { list-style:none; padding:0; margin:0; }
 .sima-history li { padding:.45rem 0; border-bottom:1px solid #e2e8f0; font-size:.85rem; }
@@ -62,13 +62,13 @@
   const menu = document.getElementById('simaTopMenu');
   const overlay = document.getElementById('simaVersionOverlay');
   if (!menuBtn || !menu || !overlay) return;
-  let versionLoaded = false;
+  // always refresh on open so new commits appear
   menuBtn.addEventListener('click', function(){ const o = menu.classList.toggle('open'); menuBtn.setAttribute('aria-expanded', o); });
   document.addEventListener('click', function(e){ if (!e.target.closest('.sima-menu-wrap')) { menu.classList.remove('open'); menuBtn.setAttribute('aria-expanded','false'); } });
   async function fetchVersionData(){
     const token = localStorage.getItem(TOKEN_KEY);
     // Try authenticated API first (live git when available), then static generated file.
-    const sources = ['/api/v1/app/version', '/version.json'];
+    const sources = ['/api/v1/app/version', '/version.json?_=' + Date.now()];
     for (const url of sources) {
       try {
         const headers = { 'Accept':'application/json' };
@@ -86,13 +86,14 @@
   async function openVersion(){
     menu.classList.remove('open');
     overlay.classList.add('open');
-    if (versionLoaded) return;
+    const infoEl = document.getElementById('simaVersionInfo');
+    if (infoEl) infoEl.textContent = 'در حال بارگذاری...';
     try {
       const d = await fetchVersionData() || {};
       const ver = d.version || '';
       const label = document.getElementById('simaVerLabel'); if (label) label.textContent = ver ? ('نسخه: '+ver) : '';
       const badge = document.getElementById('simaVersionBadge'); if (badge && ver) badge.textContent = ver;
-      const info = document.getElementById('simaVersionInfo'); if (info) info.textContent = ver ? ('نسخه فعلی: '+ver + (d.commit ? ' ('+d.commit+')' : '')) : 'اطلاعات نسخه در دسترس نیست.';
+      if (infoEl) infoEl.textContent = ver ? ('نسخه فعلی: '+ver + (d.commit ? ' ('+d.commit+')' : '')) : 'اطلاعات نسخه در دسترس نیست.';
       const ul = document.getElementById('simaVersionHistory');
       if (ul) {
         ul.innerHTML = '';
@@ -105,8 +106,7 @@
         });
         if (!ul.children.length) ul.innerHTML = '<li>سابقه‌ای یافت نشد.</li>';
       }
-      if (ver) versionLoaded = true;
-    } catch(e){ const info=document.getElementById('simaVersionInfo'); if(info) info.textContent='خطا در دریافت اطلاعات نسخه.'; }
+    } catch(e){ if (infoEl) infoEl.textContent = 'خطا در دریافت اطلاعات نسخه.'; }
   }
   const openBtn = document.getElementById('simaOpenVersion'); if (openBtn) openBtn.addEventListener('click', openVersion);
   const badgeBtn = document.getElementById('simaVersionBadge'); if (badgeBtn) badgeBtn.addEventListener('click', openVersion);

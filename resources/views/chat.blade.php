@@ -1,319 +1,357 @@
-<!DOCTYPE html>
-<html lang="fa" dir="rtl">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>دستیار هوش مصنوعی ســـیــمـا</title>
-    <link rel="icon" type="image/svg+xml" href="/images/brand/mark.svg">
-    <link rel="icon" type="image/png" sizes="32x32" href="/images/brand/icon-32.png">
-    <link rel="icon" href="/favicon.ico" sizes="any">
-    <link rel="apple-touch-icon" sizes="180x180" href="/images/brand/touch-icon-180.png">
-    <link rel="manifest" href="/site.webmanifest">
-    <meta name="theme-color" content="#312e81">
-    <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.7/dist/purify.min.js"></script>
-    <style>
-        :root {
-            --bg: #f8fafc;
-            --surface: #ffffff;
-            --border: #e2e8f0;
-            --text: #0f172a;
-            --muted: #64748b;
-            --brand: #4f46e5;
-            --brand-soft: #eef2ff;
-            --user: #4f46e5;
-            --assistant: #f1f5f9;
-            --error-bg: #fef2f2;
-            --error-border: #fecaca;
-            --error-text: #b91c1c;
-            --widget-bg: #fff;
-            --widget-border: #e2e8f0;
-            --widget-shadow: 0 1px 3px rgba(0,0,0,0.06);
-        }
+@extends('layouts.app')
 
-        * { box-sizing: border-box; }
+@section('title', 'دستیار هوش مصنوعی ســـیــمـا')
 
-        body {
-            margin: 0;
-            background: var(--bg);
-            color: var(--text);
-            font-family: system-ui, -apple-system, "Segoe UI", Tahoma, "Iranian Sans", sans-serif;
-            font-size: 15px;
-            line-height: 1.7;
-        }
+@push('styles')
+<style>
+    :root {
+        --bg: #f8fafc;
+        --surface: #ffffff;
+        --border: #e2e8f0;
+        --text: #0f172a;
+        --muted: #64748b;
+        --brand: #4f46e5;
+        --brand-soft: #eef2ff;
+        --user: #4f46e5;
+        --assistant: #f1f5f9;
+        --error-bg: #fef2f2;
+        --error-border: #fecaca;
+        --error-text: #b91c1c;
+        --widget-bg: #fff;
+        --widget-border: #e2e8f0;
+        --widget-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
 
-        .shell {
-            max-width: 860px;
-            margin: 0 auto;
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-        }
+    * { box-sizing: border-box; }
 
-        header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 1rem;
-            padding: 1rem 1.5rem;
-            background: var(--surface);
-            border-bottom: 1px solid var(--border);
-        }
+    body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, "Segoe UI", Tahoma, "Iranian Sans", sans-serif;
+        font-size: 15px;
+        line-height: 1.7;
+        height: 100vh;
+        overflow: hidden;
+    }
 
-        .brand { display: flex; align-items: center; gap: .75rem; }
+    .shell {
+        max-width: 860px;
+        margin: 0 auto;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+    }
 
-        .logo {
-            width: 38px; height: 38px;
-            border-radius: 12px;
-            display: block;
-            flex: 0 0 38px;
-        }
+    header {
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1rem 1.5rem;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+    }
 
-        .brand h1 { margin: 0; font-size: 1.05rem; }
-        .brand p { margin: 0; font-size: .8rem; color: var(--muted); }
+    .brand { display: flex; align-items: center; gap: .75rem; }
 
-        .header-actions { display: flex; gap: .5rem; }
+    .logo {
+        width: 38px; height: 38px;
+        border-radius: 12px;
+        display: block;
+        flex: 0 0 38px;
+    }
 
-        .btn {
-            border: 1px solid var(--border);
-            background: var(--surface);
-            color: var(--text);
-            border-radius: 10px;
-            padding: .45rem .8rem;
-            font: inherit;
-            font-size: .85rem;
-            cursor: pointer;
-            text-decoration: none;
-            display: inline-flex;
-            align-items: center;
-            gap: .35rem;
-        }
+    .brand h1 { margin: 0; font-size: 1.05rem; }
+    .brand p { margin: 0; font-size: .8rem; color: var(--muted); }
 
-        .btn:hover { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
-        .btn:disabled { opacity: .55; cursor: not-allowed; }
+    .header-actions { display: flex; gap: .5rem; }
 
-        #messages {
-            flex: 1;
-            padding: 1.5rem;
-            display: flex;
-            flex-direction: column;
-            gap: 1rem;
-            overflow-y: auto;
-        }
+    .btn {
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        border-radius: 10px;
+        padding: .45rem .8rem;
+        font: inherit;
+        font-size: .85rem;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: .35rem;
+    }
 
-        .empty {
-            margin: auto;
-            text-align: center;
-            color: var(--muted);
-            max-width: 420px;
-        }
+    .btn:hover { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
+    .btn:disabled { opacity: .55; cursor: not-allowed; }
 
-        .empty h2 { color: var(--text); font-size: 1.1rem; margin: 0 0 .5rem; }
+    #messages {
+        flex: 1;
+        padding: 1.5rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        overflow-y: auto;
+    }
 
-        .examples { display: flex; flex-direction: column; gap: .5rem; margin-top: 1rem; }
+    .empty {
+        margin: auto;
+        text-align: center;
+        color: var(--muted);
+        max-width: 420px;
+    }
 
-        .examples button {
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: .6rem .8rem;
-            font: inherit;
-            font-size: .88rem;
-            color: var(--text);
-            cursor: pointer;
-            text-align: start;
-        }
+    .empty h2 { color: var(--text); font-size: 1.1rem; margin: 0 0 .5rem; }
 
-        .examples button:hover { border-color: var(--brand); color: var(--brand); }
+    .examples { display: flex; flex-direction: column; gap: .5rem; margin-top: 1rem; }
 
-        .msg { display: flex; flex-direction: column; gap: .3rem; max-width: 82%; }
-        .msg.user { align-self: flex-start; align-items: flex-start; }
-        .msg.assistant { align-self: flex-end; align-items: flex-end; }
-        .msg.progress { align-self: flex-end; align-items: flex-end; }
+    .examples button {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: .6rem .8rem;
+        font: inherit;
+        font-size: .88rem;
+        color: var(--text);
+        cursor: pointer;
+        text-align: start;
+    }
 
-        .msg .role { font-size: .72rem; color: var(--muted); }
-        .msg.progress .role { color: var(--brand); font-weight: 600; }
+    .examples button:hover { border-color: var(--brand); color: var(--brand); }
 
-        .bubble {
-            border-radius: 16px;
-            padding: .75rem 1rem;
-            white-space: pre-wrap;
-            word-break: break-word;
-            border: 1px solid var(--border);
-        }
+    .msg { display: flex; flex-direction: column; gap: .3rem; max-width: 82%; }
+    .msg.user { align-self: flex-start; align-items: flex-start; }
+    .msg.assistant { align-self: flex-end; align-items: flex-end; }
+    .msg.progress { align-self: flex-end; align-items: flex-end; }
 
-        .msg.user .bubble { background: var(--user); color: #fff; border-color: var(--user); }
-        .msg.assistant .bubble { background: var(--assistant); }
-        .msg.error .bubble { background: var(--error-bg); border-color: var(--error-border); color: var(--error-text); }
-        .msg.progress .bubble {
-            display: flex;
-            align-items: center;
-            gap: .65rem;
-            background: var(--brand-soft);
-            border-color: var(--brand);
-            border-inline-start-width: 3px;
-            border-radius: 12px;
-        }
-        .progress-indicator {
-            width: .65rem;
-            height: .65rem;
-            flex: 0 0 .65rem;
-            border-radius: 50%;
-            background: var(--brand);
-            animation: blink 1.2s infinite;
-        }
+    .msg .role { font-size: .72rem; color: var(--muted); }
+    .msg.progress .role { color: var(--brand); font-weight: 600; }
 
-        .msg.assistant .bubble { position: relative; padding-right: 2.5rem; }
+    .bubble {
+        border-radius: 16px;
+        padding: .75rem 1rem;
+        white-space: pre-wrap;
+        word-break: break-word;
+        border: 1px solid var(--border);
+    }
 
-        .msg.assistant .copy-btn {
-            position: absolute;
-            top: .4rem;
-            left: .4rem;
-            background: var(--widget-bg);
-            border: 1px solid var(--widget-border);
-            border-radius: 8px;
-            width: 28px;
-            height: 28px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            opacity: 0;
-            transition: opacity .2s;
-        }
+    .msg.user .bubble { background: var(--user); color: #fff; border-color: var(--user); }
+    .msg.assistant .bubble { background: var(--assistant); }
+    .msg.error .bubble { background: var(--error-bg); border-color: var(--error-border); color: var(--error-text); }
+    .msg.progress .bubble {
+        display: flex;
+        align-items: center;
+        gap: .65rem;
+        background: var(--brand-soft);
+        border-color: var(--brand);
+        border-inline-start-width: 3px;
+        border-radius: 12px;
+    }
+    .progress-indicator {
+        width: .65rem;
+        height: .65rem;
+        flex: 0 0 .65rem;
+        border-radius: 50%;
+        background: var(--brand);
+        animation: blink 1.2s infinite;
+    }
 
-        .msg.assistant:hover .copy-btn { opacity: 1; }
-        .msg.assistant .copy-btn:hover { background: var(--brand-soft); border-color: var(--brand); }
-        .msg.assistant .copy-btn svg { width: 14px; height: 14px; }
+    .msg.assistant .bubble { position: relative; padding-right: 2.5rem; }
 
-        .msg .bubble.widget {
-            background: var(--widget-bg);
-            border: 1px solid var(--widget-border);
-            border-radius: 12px;
-            padding: 1rem;
-            box-shadow: var(--widget-shadow);
-            white-space: normal;
-        }
-        .msg.assistant .bubble a { color: var(--brand); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
-        .msg.assistant .bubble a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 2px; }
+    .msg.assistant .copy-btn {
+        position: absolute;
+        top: .4rem;
+        left: .4rem;
+        background: var(--widget-bg);
+        border: 1px solid var(--widget-border);
+        border-radius: 8px;
+        width: 28px;
+        height: 28px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        opacity: 0;
+        transition: opacity .2s;
+    }
 
-        .typing { display: inline-flex; gap: .25rem; padding: .2rem 0; }
-        .typing span {
-            width: 7px; height: 7px; border-radius: 50%;
-            background: var(--muted);
-            animation: blink 1.2s infinite;
-        }
-        .typing span:nth-child(2) { animation-delay: .2s; }
-        .typing span:nth-child(3) { animation-delay: .4s; }
+    .msg.assistant:hover .copy-btn { opacity: 1; }
+    .msg.assistant .copy-btn:hover { background: var(--brand-soft); border-color: var(--brand); }
+    .msg.assistant .copy-btn svg { width: 14px; height: 14px; }
 
-        @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+    .msg .bubble.widget {
+        background: var(--widget-bg);
+        border: 1px solid var(--widget-border);
+        border-radius: 12px;
+        padding: 1rem;
+        box-shadow: var(--widget-shadow);
+        white-space: normal;
+    }
+    .msg.assistant .bubble a { color: var(--brand); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+    .msg.assistant .bubble a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 2px; }
 
-        footer {
-            border-top: 1px solid var(--border);
-            background: var(--surface);
-            padding: 1rem 1.5rem;
-            margin-top: auto;
-        }
+    .typing { display: inline-flex; gap: .25rem; padding: .2rem 0; }
+    .typing span {
+        width: 7px; height: 7px; border-radius: 50%;
+        background: var(--muted);
+        animation: blink 1.2s infinite;
+    }
+    .typing span:nth-child(2) { animation-delay: .2s; }
+    .typing span:nth-child(3) { animation-delay: .4s; }
 
-        .chat-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
-        .chat-actions button {
-            background: var(--brand-soft);
-            border: 1px solid var(--border);
-            border-radius: 999px;
-            padding: .35rem .75rem;
-            color: var(--brand);
-            font: inherit;
-            font-size: .82rem;
-            cursor: pointer;
-        }
-        .chat-actions button:hover { border-color: var(--brand); }
-        .chat-actions button:disabled { opacity: .55; cursor: not-allowed; }
+    @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
 
-        .composer { display: flex; gap: .75rem; align-items: flex-end; }
+    footer {
+        flex-shrink: 0;
+        border-top: 1px solid var(--border);
+        background: var(--surface);
+        padding: 1rem 1.5rem;
+    }
 
-        textarea {
-            flex: 1;
-            resize: none;
-            min-height: 48px;
-            max-height: 180px;
-            padding: .7rem .9rem;
-            border: 1px solid var(--border);
-            border-radius: 14px;
-            font: inherit;
-            background: var(--bg);
-            color: var(--text);
-        }
+    .chat-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
+    .chat-actions button {
+        background: var(--brand-soft);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: .35rem .75rem;
+        color: var(--brand);
+        font: inherit;
+        font-size: .82rem;
+        cursor: pointer;
+    }
+    .chat-actions button:hover { border-color: var(--brand); }
+    .chat-actions button:disabled { opacity: .55; cursor: not-allowed; }
 
-        textarea:focus { outline: 2px solid var(--brand-soft); border-color: var(--brand); }
+    .stat-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: .35rem;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: .35rem .75rem;
+        font-size: .82rem;
+        color: var(--text);
+        white-space: nowrap;
+    }
+    .stat-chip .stat-value { font-weight: 700; color: var(--brand); }
+    .stat-chip .stat-label { opacity: .8; }
+    .stat-chip.is-stale { border-color: #d97706; }
+    .stat-chip.is-stale .stat-label::after { content: ' •'; color: #d97706; }
+    .sync-button { border-color: var(--brand) !important; font-weight: 600; }
 
-        .send {
-            background: var(--brand);
-            color: #fff;
-            border: none;
-            border-radius: 14px;
-            padding: 0 1.4rem;
-            height: 48px;
-            font: inherit;
-            font-weight: 600;
-            cursor: pointer;
-        }
+    .composer { display: flex; gap: .75rem; align-items: flex-end; }
 
-        .send:disabled { opacity: .5; cursor: not-allowed; }
+    textarea {
+        flex: 1;
+        resize: none;
+        min-height: 48px;
+        max-height: 180px;
+        padding: .7rem .9rem;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        font: inherit;
+        background: var(--bg);
+        color: var(--text);
+    }
 
-        .hint { margin: .5rem 0 0; font-size: .75rem; color: var(--muted); }
+    textarea:focus { outline: 2px solid var(--brand-soft); border-color: var(--brand); }
 
-        .auth-shell {
-            max-width: 860px;
-            margin: 0 auto;
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            flex: 1;
-        }
+    .send {
+        background: var(--brand);
+        color: #fff;
+        border: none;
+        border-radius: 14px;
+        padding: 0 1.4rem;
+        height: 48px;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+    }
 
-        .auth-card {
-            margin: auto;
-            max-width: 420px;
-            width: 100%;
-            background: var(--widget-bg);
-            border: 1px solid var(--widget-border);
-            border-radius: 16px;
-            padding: 2rem;
-            box-shadow: var(--widget-shadow);
-            text-align: center;
-        }
+    .send:disabled { opacity: .5; cursor: not-allowed; }
 
-        .auth-header { margin-bottom: 1.5rem; }
-        .auth-header h1 { font-size: 1.15rem; margin: 0 0 .25rem; }
-        .auth-header p { color: var(--muted); font-size: .85rem; margin: 0; }
+    .hint { margin: .5rem 0 0; font-size: .75rem; color: var(--muted); }
 
-        .auth-step { text-align: start; }
-        .auth-step label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: .35rem; }
+    .auth-shell {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+        background: rgba(15, 23, 42, 0.45);
+        backdrop-filter: blur(2px);
+    }
 
-        .auth-step input {
-            width: 100%;
-            padding: .7rem .9rem;
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            font: inherit;
-            background: var(--bg);
-            color: var(--text);
-        }
+    .auth-card {
+        max-width: 420px;
+        width: 100%;
+        background: var(--widget-bg);
+        border: 1px solid var(--widget-border);
+        border-radius: 16px;
+        padding: 2rem;
+        box-shadow: var(--widget-shadow);
+        text-align: center;
+    }
 
-        .auth-step input:focus { outline: 2px solid var(--brand-soft); border-color: var(--brand); }
+    .auth-header { margin-bottom: 1.5rem; }
+    .auth-header h1 { font-size: 1.15rem; margin: 0 0 .25rem; }
+    .auth-header p { color: var(--muted); font-size: .85rem; margin: 0; }
 
-        .auth-hint { font-size: .75rem; color: var(--muted); margin: .5rem 0 0; }
-        .auth-error { font-size: .8rem; color: var(--error-text); margin: .5rem 0 0; }
-        .text-error { color: var(--error-text); }
-        .btn-block { width: 100%; justify-content: center; margin-top: 1rem; }
-        .btn-outline { background: transparent; }
-        .auth-footer { margin-top: 1.5rem; font-size: .75rem; color: var(--muted); }
+    .auth-step { text-align: start; }
+    .auth-step label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: .35rem; }
 
-        .hidden { display: none !important; }
-    </style>
-</head>
-<body>
+    .auth-step input {
+        width: 100%;
+        padding: .7rem .9rem;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        font: inherit;
+        background: var(--bg);
+        color: var(--text);
+    }
+
+    .auth-step input:focus { outline: 2px solid var(--brand-soft); border-color: var(--brand); }
+
+    .auth-hint { font-size: .75rem; color: var(--muted); margin: .5rem 0 0; }
+    .auth-error { font-size: .8rem; color: var(--error-text); margin: .5rem 0 0; }
+    .text-error { color: var(--error-text); }
+    .btn-block { width: 100%; justify-content: center; margin-top: 1rem; }
+    .btn-outline { background: transparent; }
+    .auth-footer { margin-top: 1.5rem; font-size: .75rem; color: var(--muted); }
+
+    .toast {
+        position: fixed;
+        top: 1rem;
+        left: 1rem;
+        z-index: 1200;
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        padding: .75rem 1rem;
+        background: #ecfdf5;
+        color: #166534;
+        border: 1px solid #bbf7d0;
+        border-radius: 12px;
+        box-shadow: 0 8px 24px rgba(15,23,42,.12);
+        font-size: .9rem;
+        opacity: 0;
+        transform: translateY(-8px);
+        pointer-events: none;
+        transition: opacity .2s, transform .2s;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+
+    .hidden { display: none !important; }
+</style>
+@endpush
+
+@section('content')
 <div class="shell">
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <div id="auth-screen" class="auth-shell hidden">
         <div class="auth-card">
             <div class="auth-header">
@@ -325,7 +363,7 @@
             <div id="auth-step-phone" class="auth-step active">
                 <div class="form-group">
                     <label>شماره موبایل</label>
-                    <input type="text" id="phone-input" placeholder="+989123456789" maxlength="15">
+                    <input type="text" id="phone-input" placeholder="09123456789" maxlength="15">
                 </div>
                 <button class="btn btn-primary btn-block" id="send-otp-btn">ارسال کد تایید</button>
                 <p class="auth-hint" id="otp-timer"></p>
@@ -350,6 +388,26 @@
         </div>
     </div>
 
+    <div id="jobvision-token-screen" class="auth-shell hidden">
+        <div class="auth-card">
+            <div class="auth-header">
+                <img class="logo" src="/images/brand/mark.svg" alt="">
+                <h1>تنظیم توکن JobVision</h1>
+                <p>توکنBearer جدید کارفرما JobVision را وارد کنید.</p>
+            </div>
+
+            <div class="auth-step active">
+                <div class="form-group">
+                    <label>توکن JobVision</label>
+                    <input type="text" id="jobvision-token-input" placeholder="Bearer token را اینجا بچسبانید...">
+                </div>
+                <div class="auth-error" id="jobvision-token-error" style="display:none;"></div>
+                <button class="btn btn-primary btn-block" id="jobvision-token-save-btn">ذخیره و ادامه دریافت داده‌ها</button>
+                <button class="btn btn-outline btn-block" id="jobvision-token-cancel-btn" style="margin-top:.5rem;">لغو</button>
+            </div>
+        </div>
+    </div>
+
     <header>
         <div class="brand">
             <img class="logo" src="/images/brand/mark.svg" alt="">
@@ -359,9 +417,8 @@
             </div>
         </div>
         <div class="header-actions">
-            <a class="btn" href="/">داشبورد</a>
-            <button class="btn" id="clear" type="button">گفتگوی جدید</button>
-            <button class="btn btn-outline" id="logout-btn">خروج</button>
+            <button class="btn" id="clear" type="button">ورود</button>
+            <span id="topMenuWrap" class="hidden">@include('partials.top-menu')</span>
         </div>
     </header>
 
@@ -379,7 +436,17 @@
 
     <footer>
         <div class="chat-actions">
+            <span class="stat-chip" id="stat-candidates" title="تعداد کارجوها در جدولی که دستیار از آن پاسخ می‌دهد">
+                <span class="stat-value" id="stat-candidates-value">—</span>
+                <span class="stat-label">کارجو</span>
+            </span>
+            <span class="stat-chip" id="stat-hr" title="کارمندان و دپارتمان‌های همگام‌شده در جداول HR">
+                <span class="stat-value" id="stat-hr-value">—</span>
+                <span class="stat-label">کارمند / <span id="stat-hr-departments-value">—</span> دپارتمان</span>
+            </span>
             <button type="button" data-action="collect-jobvision">دریافت داده و رزومه‌های جدید از JobVision</button>
+            <button type="button" id="sync-button" class="sync-button" title="اگر اختلافی دیدید، داده‌ها را دوباره همگام کنید">همگام‌سازی (Sync)</button>
+            <button type="button" id="jobvision-token-chip" style="display:none;">تنظیم توکن JobVision</button>
         </div>
         <form class="composer" id="composer">
             <textarea id="input" rows="1" placeholder="پیام خود را بنویسید..." autocomplete="off"></textarea>
@@ -388,11 +455,17 @@
         <p class="hint">Enter برای ارسال، Shift+Enter برای خط جدید</p>
     </footer>
 </div>
+@endsection
 
+@push('scripts')
+<script src="/js/vendor/marked.min.js"></script>
+<script src="/js/vendor/purify.min.js"></script>
 <script>
     const ENDPOINT = '/api/v1/chat/completions';
     const COLLECTION_ENDPOINT = '/api/v1/chat/collect';
     const COLLECT_STATUS_ENDPOINT = '/api/v1/chat/collect/status';
+    const STATS_ENDPOINT = '/api/v1/chat/stats';
+    const JOBVISION_TOKEN_ENDPOINT = '/api/v1/chat/jobvision/token';
     const MODEL = 'youse';
     const SESSION_EXPIRED_MESSAGE = @json(__('chat.errors.session_expired', [], 'fa'));
     const SYSTEM_PROMPT = 'You are ســـیــمـا, a helpful Persian-first assistant for JobVision. For candidate searches, call the candidates tool and include distinctive Persian and English evidence_terms for every requirement. Review the returned education and experience evidence, then use screen_candidate on the strongest 3-5 profiles when appropriate. Base conclusions only on returned profile evidence; distinguish "not documented" from "does not meet", never invent candidate details, and never expose contact information. Every candidate-search answer must include a concise search-coverage section with the data source, total and searched profile counts, excluded count, source breakdown, and profile-field coverage. State that these are stored-data coverage statistics, not independent validation of resume accuracy. Never reveal chain-of-thought, hidden reasoning, or internal narration; provide only the final user-facing answer. For job-post questions, use the available job-post context. Answer in the same language as the user.';
@@ -408,11 +481,102 @@
     const sendEl = document.getElementById('send');
     const authScreen = document.getElementById('auth-screen');
     const logoutBtn = document.getElementById('logout-btn');
+    const jobVisionTokenScreen = document.getElementById('jobvision-token-screen');
+    const jobVisionTokenInput = document.getElementById('jobvision-token-input');
+    const jobVisionTokenSaveBtn = document.getElementById('jobvision-token-save-btn');
+    const jobVisionTokenCancelBtn = document.getElementById('jobvision-token-cancel-btn');
+    const jobVisionTokenError = document.getElementById('jobvision-token-error');
+    const jobVisionTokenChip = document.getElementById('jobvision-token-chip');
+    const statCandidatesChip = document.getElementById('stat-candidates');
+    const statCandidatesValue = document.getElementById('stat-candidates-value');
+    const statHrChip = document.getElementById('stat-hr');
+    const statHrValue = document.getElementById('stat-hr-value');
+    const statHrDepartmentsValue = document.getElementById('stat-hr-departments-value');
+    const syncButton = document.getElementById('sync-button');
 
     let history = [];
     let sending = false;
     let authToken = localStorage.getItem(TOKEN_KEY);
     const responseRenderers = new Map();
+    let toastTimer = null;
+
+    function showToast(message) {
+        const toast = document.getElementById('toast');
+        if (!toast) return;
+        toast.textContent = message;
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 3500);
+    }
+
+    function openAuthModal() {
+        authScreen.classList.remove('hidden');
+        sendEl.disabled = true;
+        inputEl.disabled = true;
+        inputEl.placeholder = 'ابتدا وارد حساب کاربری شوید...';
+        setAuthStatus('');
+        const phoneVisible = !document.getElementById('auth-step-phone').classList.contains('hidden');
+        const focusEl = phoneVisible ? document.getElementById('phone-input') : document.getElementById('otp-input');
+        if (focusEl) focusEl.focus();
+    }
+
+    function closeAuthModal() {
+        authScreen.classList.add('hidden');
+    }
+
+    function openJobVisionTokenModal() {
+        jobVisionTokenScreen.classList.remove('hidden');
+        jobVisionTokenInput.value = '';
+        jobVisionTokenError.style.display = 'none';
+        jobVisionTokenInput.focus();
+    }
+
+    function closeJobVisionTokenModal() {
+        jobVisionTokenScreen.classList.add('hidden');
+        jobVisionTokenError.style.display = 'none';
+    }
+
+    function showJobVisionTokenChip() {
+        if (jobVisionTokenChip) jobVisionTokenChip.style.display = 'inline-flex';
+    }
+
+    async function saveJobVisionToken() {
+        const token = jobVisionTokenInput.value.trim();
+        if (!token) {
+            jobVisionTokenError.textContent = 'توکن را وارد کنید.';
+            jobVisionTokenError.style.display = 'block';
+            return;
+        }
+
+        jobVisionTokenSaveBtn.disabled = true;
+        try {
+            const r = await fetch(JOBVISION_TOKEN_ENDPOINT, {
+                method: 'POST',
+                headers: {
+                    ...getAuthHeaders(),
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ token }),
+            });
+            const j = await r.json().catch(() => null);
+
+            if (!r.ok) {
+                jobVisionTokenError.textContent = j?.message || 'ذخیره توکن ناموفق بود.';
+                jobVisionTokenError.style.display = 'block';
+                return;
+            }
+
+            closeJobVisionTokenModal();
+            if (jobVisionTokenChip) jobVisionTokenChip.style.display = 'none';
+            showToast('توکن ذخیره شد. دریافت داده‌ها دوباره شروع می‌شود...');
+            await collectJobVisionData('دریافت داده و رزومه‌های جدید از JobVision');
+        } catch (e) {
+            jobVisionTokenError.textContent = 'خطا در ارتباط با سرور.';
+            jobVisionTokenError.style.display = 'block';
+        } finally {
+            jobVisionTokenSaveBtn.disabled = false;
+        }
+    }
 
     // --- Auth helpers ---
     function getAuthHeaders() {
@@ -421,6 +585,54 @@
             headers['Authorization'] = 'Bearer ' + authToken;
         }
         return headers;
+    }
+
+    function toPersianDigits(value) {
+        const digits = '۰۱۲۳۴۵۶۷۸۹';
+        return String(value).replace(/[0-9]/g, (d) => digits[Number(d)]);
+    }
+
+    function formatRelativeSync(iso) {
+        if (!iso) return null;
+        const then = new Date(iso).getTime();
+        if (Number.isNaN(then)) return null;
+        const diffSec = Math.max(0, Math.floor((Date.now() - then) / 1000));
+        if (diffSec < 60) return 'همین حالا';
+        if (diffSec < 3600) return `${toPersianDigits(Math.floor(diffSec / 60))} دقیقه پیش`;
+        if (diffSec < 86400) return `${toPersianDigits(Math.floor(diffSec / 3600))} ساعت پیش`;
+        return `${toPersianDigits(Math.floor(diffSec / 86400))} روز پیش`;
+    }
+
+    // --- Deterministic stats chips (no LLM) ---
+    async function loadStats() {
+        if (!authToken) return;
+        try {
+            const r = await fetch(STATS_ENDPOINT, { headers: getAuthHeaders(), method: 'GET' });
+            if (!r.ok) return;
+            const j = await r.json().catch(() => null);
+            const d = j?.data;
+            if (!d) return;
+
+            if (statCandidatesValue) {
+                statCandidatesValue.textContent = toPersianDigits(d.candidates?.total ?? 0);
+                statCandidatesChip.title = `در حال بررسی: ${toPersianDigits(d.candidates?.applied ?? 0)} — لیست‌شده: ${toPersianDigits(d.candidates?.shortlisted ?? 0)} — استخدام‌شده: ${toPersianDigits(d.candidates?.hired ?? 0)}`;
+            }
+            if (statHrValue) {
+                statHrValue.textContent = toPersianDigits(d.hr?.employees_total ?? 0);
+            }
+            if (statHrDepartmentsValue) {
+                statHrDepartmentsValue.textContent = toPersianDigits(d.hr?.departments ?? 0);
+            }
+
+            const rel = formatRelativeSync(d.last_sync_at);
+            if (rel) {
+                const base = `آخرین همگام‌سازی: ${rel}`;
+                if (statCandidatesChip) statCandidatesChip.title = `${statCandidatesChip.title} — ${base}`;
+                if (statHrChip) statHrChip.title = `کارمندان فعال: ${toPersianDigits(d.hr?.employees_active ?? 0)} — ${base}`;
+            }
+        } catch (e) {
+            // Silent: chips are a convenience, not critical.
+        }
     }
 
     function setAuthStatus(text) {
@@ -454,21 +666,42 @@
 
     async function checkAuth() {
         authToken = localStorage.getItem(TOKEN_KEY);
+        const clearBtn = document.getElementById('clear');
+        const menuWrap = document.getElementById('topMenuWrap');
         if (authToken) {
-            authScreen.classList.add('hidden');
+            closeAuthModal();
             setAuthStatus('');
             sendEl.disabled = false;
             inputEl.disabled = false;
+            inputEl.placeholder = 'پیام خود را بنویسید...';
+            if (clearBtn) clearBtn.classList.add('hidden');
+            if (menuWrap) menuWrap.classList.remove('hidden');
+            loadStats();
         } else {
-            authScreen.classList.remove('hidden');
             sendEl.disabled = true;
             inputEl.disabled = true;
             inputEl.placeholder = 'ابتدا وارد حساب کاربری شوید...';
             setAuthStatus('');
+            if (clearBtn) { clearBtn.textContent = 'ورود'; clearBtn.dataset.mode = 'login'; clearBtn.classList.remove('hidden'); }
+            if (menuWrap) menuWrap.classList.add('hidden');
         }
     }
 
     // --- OTP login flow ---
+    document.getElementById('phone-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            document.getElementById('send-otp-btn').click();
+        }
+    });
+
+    document.getElementById('otp-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            document.getElementById('verify-otp-btn').click();
+        }
+    });
+
     document.getElementById('send-otp-btn').addEventListener('click', async () => {
         const phoneInput = document.getElementById('phone-input');
         const phone = normalizeIranianPhone(phoneInput.value.trim());
@@ -502,6 +735,7 @@
             // Show OTP input step
             document.getElementById('auth-step-phone').classList.add('hidden');
             document.getElementById('auth-step-otp').classList.remove('hidden');
+            document.getElementById('otp-input').focus();
 
             // Start countdown timer
             startOtpTimer();
@@ -554,12 +788,9 @@
             authToken = data.token;
             localStorage.setItem(TOKEN_KEY, authToken);
 
-            // Hide auth screen
-            authScreen.classList.add('hidden');
-            sendEl.disabled = false;
-            inputEl.disabled = false;
-            inputEl.placeholder = 'پیام خود را بنویسید...';
-            setAuthStatus('');
+            // Hide auth screen and update UI
+            await checkAuth();
+            showToast('ورود با موفقیت انجام شد.');
 
             // Welcome message
             addMessage('assistant', 'سلام! به دستیار هوش مصنوعی ســـیــمـا خوش آمدید. چطور می‌توانم کمکتان کنم؟');
@@ -595,11 +826,19 @@
         }, 1000);
     }
 
-    logoutBtn.addEventListener('click', () => {
-        localStorage.removeItem(TOKEN_KEY);
-        authToken = null;
-        checkAuth();
-    });
+    if (logoutBtn) {
+        logoutBtn.addEventListener('click', () => {
+            localStorage.removeItem(TOKEN_KEY);
+            authToken = null;
+            checkAuth();
+        });
+    }
+
+    // Auto-open login modal when linked with ?auth=1
+    if (new URLSearchParams(window.location.search).get('auth') === '1' && !localStorage.getItem(TOKEN_KEY)) {
+        openAuthModal();
+        history.replaceState(null, '', window.location.pathname);
+    }
 
     // --- Messaging ---
     function scrollToEnd() {
@@ -698,12 +937,12 @@
         if (typeof parseFn !== 'function') {
             // Last-resort fallback: escape and render as plain text so the
             // assistant message is still visible instead of blank/broken.
-            return String(text || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            return String(text || '').replace(/[&<>"']/g, c => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": '\'' }[c]));
         }
         try {
             return DOMPurify.sanitize(parseFn.call(markedLib, String(text)));
         } catch (e) {
-            return String(text || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            return String(text || '').replace(/[&<>"']/g, c => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": '\'' }[c]));
         }
     }
 
@@ -724,11 +963,11 @@
     registerResponseRenderer('plain_text', content => {
         const text = typeof content === 'string' ? content : JSON.stringify(content);
         return text.replace(/[&<>"']/g, character => ({
-            '&': '&amp;',
-            '<': '&lt;',
-            '>': '&gt;',
-            '"': '&quot;',
-            "'": '&#39;'
+            '&': '&',
+            '<': '<',
+            '>': '>',
+            '"': '"',
+            "'": '\''
         }[character]));
     });
 
@@ -812,9 +1051,10 @@
                     const sources = Object.entries(stats.source_breakdown || {})
                         .map(([source, count]) => `${source}: ${count}`)
                         .join('، ');
+                    const sourcePart = sources ? ` (${sources})` : '';
                     updateProgressIndicator(
                         typing,
-                        `${stats.searched_profiles} پروفایل از پایگاه ذخیره‌شده بررسی شد${sources ? ` (${sources})` : ''}؛ ${stats.matched_profiles} مورد نشانهٔ اولیه دارند. در حال بررسی شواهد...`
+                        `${stats.searched_profiles} پروفایل از پایگاه ذخیره‌شده بررسی شد${sourcePart}؛ ${stats.matched_profiles} مورد نشانهٔ اولیه دارند. در حال بررسی شواهد...`
                     );
                 } else if (data.tool === 'candidates' && data.result?.matched_count !== undefined) {
                     updateProgressIndicator(typing, `${data.result.matched_count} مورد دارای نشانهٔ اولیه است؛ در حال بررسی شواهد...`);
@@ -860,7 +1100,7 @@
             return;
         }
 
-        if (/^(?:get\s+data|start\s+collection|دریافت\s+(?:دیتا|داده(?:ها)?|رزومه(?:ها)?)(?:\s+و\s+رزومه(?:های)?\s+جدید)?(?:\s+از\s+jobvision)?|داده(?:ها)?\s+را\s+دریافت\s+کن)$/i.test(text.trim())) {
+        if (/^(?:get\s+data|start\s+collection|دریافت\s+(?:دیتا|داده(?:ها)?|رزومه(?:ها)?)(?:\s+و\s+رزومه(?:های)?\s+جدید)?(?:\s+از\s+jobvision)?|داده(?:ها)?\s+را\s+دریافت\s+کن)$/iu.test(text.trim())) {
             await collectJobVisionData(text.trim());
             return;
         }
@@ -871,61 +1111,13 @@
 
         history.push({ role: 'user', content: text });
         addMessage('user', text);
-        const isCandidateSearch = /کارجو|کاندید|candidate|رزومه|غربال|screen|hpht|مهندس مکانیک/i.test(text);
+        const isCandidateSearch = /کارجو|کاندید|candidate|رزومه|غربال|screen|hpht|مهندس مکانیک/iu.test(text);
         const typing = addTypingIndicator(isCandidateSearch
             ? 'شرح شغل را به معیارهای ارزیابی تبدیل می‌کنم، پروفایل‌های کارجویان را جست‌وجو می‌کنم و شواهد هر معیار را بررسی می‌کنم...'
             : 'در حال بررسی اطلاعات مرتبط و آماده‌سازی پاسخ...');
 
-        function isRetryableNetworkError(error) {
-            if (!error) return false;
-            if (error.name === 'AbortError') return true;
-            const msg = String(error.message || error || '').toLowerCase();
-            return msg.includes('networkerror')
-                || msg.includes('failed to fetch')
-                || msg.includes('network request failed')
-                || msg.includes('load failed')
-                || msg.includes('fetch');
-        }
-
-        async function fetchWithRetry(url, options, attempts = 2, timeoutMs = 180000) {
-            let lastError;
-            for (let attempt = 1; attempt <= attempts; attempt++) {
-                const controller = new AbortController();
-                const timer = setTimeout(() => controller.abort(), timeoutMs);
-                try {
-                    const response = await fetch(url, { ...options, signal: controller.signal });
-                    clearTimeout(timer);
-                    if (attempt < attempts && [502, 503, 504].includes(response.status)) {
-                        await new Promise(resolve => setTimeout(resolve, 600 * attempt));
-                        continue;
-                    }
-                    return response;
-                } catch (error) {
-                    clearTimeout(timer);
-                    lastError = error;
-                    if (attempt >= attempts || !isRetryableNetworkError(error)) {
-                        throw error;
-                    }
-                    await new Promise(resolve => setTimeout(resolve, 600 * attempt));
-                }
-            }
-            throw lastError;
-        }
-
-        function describeFetchError(error) {
-            if (!error) return 'خطای نامشخص در ارتباط با سرور.';
-            if (error.name === 'AbortError') {
-                return 'زمان پاسخ‌گویی سرور به پایان رسید. لطفاً دوباره تلاش کنید.';
-            }
-            const msg = String(error.message || error || '');
-            if (isRetryableNetworkError(error)) {
-                return 'ارتباط با سرور برقرار نشد. اتصال اینترنت، وضعیت سرویس چت یا پراکسی/زمان‌بندی سرور را بررسی کنید و دوباره تلاش کنید.';
-            }
-            return msg;
-        }
-
         try {
-            const response = await fetchWithRetry(ENDPOINT, {
+            const response = await fetch(ENDPOINT, {
                 method: 'POST',
                 headers: getAuthHeaders(),
                 body: JSON.stringify({
@@ -936,7 +1128,7 @@
                     stream: true,
                     tool_choice: isCandidateSearch ? 'required' : 'auto'
                 })
-            }, 2, 180000);
+            });
 
             if (!response.ok) {
                 const payload = await response.json().catch(() => null);
@@ -948,7 +1140,7 @@
                 }
                 const detail = payload?.messages
                     ? Object.values(payload.messages).flat().join(' ')
-                    : (payload?.message || payload?.error || payload?.data?.message || ('خطای ' + response.status));
+                    : (payload?.message || payload?.error || ('خطای ' + response.status));
 
                 throw new Error(detail);
             }
@@ -964,7 +1156,7 @@
             history.push({ role: 'assistant', content: answer.content });
         } catch (error) {
             typing.remove();
-            addMessage('error', 'خطا در ارتباط با دستیار: ' + describeFetchError(error));
+            addMessage('error', 'خطا در ارتباط با دستیار: ' + error.message);
         } finally {
             sending = false;
             sendEl.disabled = false;
@@ -982,96 +1174,144 @@
         sendEl.disabled = true;
         inputEl.disabled = true;
         addMessage('user', text);
+
         const progress = addTypingIndicator('در حال دریافت آگهی‌ها و رزومه‌های JobVision؛ لطفاً تا پایان عملیات منتظر بمانید...');
-        const statusUpdate = setInterval(pollStatus, 1500);
-        function pollStatus() {
-            fetch(COLLECT_STATUS_ENDPOINT, { headers: getAuthHeaders(), method: 'GET' })
-                .then(r => r.json().catch(() => null))
-                .then(result => {
-                    if (!result || !result.data) return;
-                    const d = result.data;
-                    const next = `در حال دریافت آگهی‌ها و رزومه‌های JobVision...${d.current} مورد${d.total > 0 ? ` / ${d.total} صفحه` : ''}${d.remaining > 0 ? ` - ${d.remaining} باقی مانده` : ''}`;
-                    updateProgressIndicator(progress, next);
-                })
-                .catch(() => {});
-        }
+
+        const formatAnswer = (result) => [
+            result.message,
+            result.job_posts ? `آگهی‌ها: ${result.job_posts.count} مورد در ${result.job_posts.page_count} صفحه` : '',
+            result.applications ? `رزومه‌ها: ${result.applications.stored} مورد ذخیره شد؛ ${result.applications.failed} مورد ناموفق بود.` : '',
+            (result.complete === false) ? 'وضعیت: دریافت کامل نیست؛ نتیجه را بررسی کنید.' : ''
+        ].filter(Boolean).join('\n');
+
+        const updateProgress = (d) => {
+            if (!d) return;
+            let msg = 'در حال دریافت آگهی‌ها و رزومه‌های JobVision';
+            if (d.current || d.total || d.remaining) {
+                msg += `... ${d.current || 0} مورد`;
+                if (d.total > 0) msg += ` / ${d.total}`;
+                if (d.remaining > 0) msg += ` - ${d.remaining} باقی‌مانده`;
+            } else if (d.running) {
+                msg += '...';
+            }
+            updateProgressIndicator(progress, msg);
+        };
+
+        let finishedSnapshot = null;
+        let pollId = null;
+
+        const fetchStatus = async () => {
+            try {
+                const r = await fetch(COLLECT_STATUS_ENDPOINT, { headers: getAuthHeaders(), method: 'GET' });
+                if (!r.ok) return null;
+                const j = await r.json().catch(() => null);
+                return j?.data || null;
+            } catch {
+                return null;
+            }
+        };
+
+        const isTerminal = (d) => d && (d.last_result || d.last_error || (d.finished_at && !d.running));
+
+        const waitForTerminal = (initial) => new Promise((resolve) => {
+            let latest = initial || null;
+            const check = (d) => {
+                if (d) {
+                    latest = d;
+                    updateProgress(d);
+                    if (isTerminal(d)) {
+                        if (pollId) clearInterval(pollId);
+                        resolve(d);
+                        return true;
+                    }
+                }
+                return false;
+            };
+            if (check(latest)) return;
+            pollId = setInterval(async () => {
+                const d = await fetchStatus();
+                check(d);
+            }, 1500);
+        });
+
+        // Start polling immediately for live progress updates.
+        pollId = setInterval(async () => {
+            const d = await fetchStatus();
+            if (d) {
+                updateProgress(d);
+                if (isTerminal(d)) {
+                    clearInterval(pollId);
+                    waitForTerminal(d).then((final) => {
+                        if (final?.last_result) {
+                            progress.remove();
+                            addMessage('assistant', formatAnswer(final.last_result));
+                        } else if (final?.last_error) {
+                            progress.remove();
+                            addMessage('error', 'خطا در دریافت داده: ' + final.last_error);
+                        }
+                    });
+                }
+            }
+        }, 1500);
 
         try {
-            const response = await fetchWithRetry(COLLECTION_ENDPOINT, {
+            const r = await fetch(COLLECTION_ENDPOINT, {
                 method: 'POST',
                 headers: getAuthHeaders(),
-                body: JSON.stringify({})
-            }, 1, 180000);
-            const result = await response.json().catch(() => null);
-
-            if (!response.ok) {
-                if (response.status === 401) {
-                    localStorage.removeItem(TOKEN_KEY);
-                    authToken = null;
-                    checkAuth();
-                }
-
-                throw new Error(result?.message || result?.error || ('خطای ' + response.status));
+                body: JSON.stringify({ trigger: text })
+            });
+            const j = await r.json().catch(() => null);
+            if (!r.ok) {
+                throw new Error(j?.message || 'خطا در شروع جمع‌آوری داده');
             }
-
-            const answer = [
-                result.message,
-                `آگهی‌ها: ${result.job_posts.count} مورد در ${result.job_posts.page_count} صفحه`,
-                `رزومه‌ها: ${result.applications.stored} مورد ذخیره شد؛ ${result.applications.failed} مورد ناموفق بود.`,
-                result.complete ? '' : 'وضعیت: دریافت کامل نیست؛ نتیجه را بررسی کنید.'
-            ].filter(Boolean).join('\n');
-
-            clearInterval(statusUpdate);
-            progress.remove();
-            addMessage('assistant', answer);
+            // Polling will handle the rest
         } catch (error) {
-            clearInterval(statusUpdate);
+            clearInterval(pollId);
             progress.remove();
-            addMessage('error', 'خطا در دریافت داده‌های JobVision: ' + (typeof describeFetchError === 'function' ? describeFetchError(error) : error.message));
-        } finally {
-            sending = false;
-            sendEl.disabled = false;
-            inputEl.disabled = false;
-            inputEl.focus();
+            addMessage('error', 'خطا در ارتباط با سرور: ' + error.message);
         }
     }
 
-    form.addEventListener('submit', (event) => {
-        event.preventDefault();
-        const text = inputEl.value;
-        inputEl.value = '';
-        inputEl.style.height = 'auto';
-        sendMessage(text);
-    });
-
-    inputEl.addEventListener('input', () => {
-        inputEl.style.height = 'auto';
-        inputEl.style.height = Math.min(inputEl.scrollHeight, 180) + 'px';
-    });
-
-    inputEl.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' && !event.shiftKey) {
-            event.preventDefault();
-            form.requestSubmit();
+    // Event listeners
+    form?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = inputEl.value.trim();
+        if (text) {
+            inputEl.value = '';
+            sendMessage(text);
         }
     });
 
-    document.getElementById('clear').addEventListener('click', () => {
-        history = [];
-        messagesEl.querySelectorAll('.msg').forEach((node) => node.remove());
-        inputEl.focus();
+    document.getElementById('clear')?.addEventListener('click', () => {
+        const btn = document.getElementById('clear');
+        if (btn.dataset.mode === 'login') {
+            openAuthModal();
+        } else {
+            if (confirm('آیا از پاک کردن تاریخچه مطمئن هستید؟')) {
+                history = [];
+                messagesEl.innerHTML = '';
+                emptyEl = document.createElement('div');
+                emptyEl.id = 'empty';
+                emptyEl.className = 'empty';
+                emptyEl.innerHTML = '<h2>چطور می‌توانم کمک کنم؟</h2><p>پرسش خود را درباره آگهی‌های شغلی، مهارت‌های موردنیاز یا وضعیت استخدام بنویسید.</p><div class="examples"><button type="button">چه شغل‌های فعالی داریم؟</button><button type="button">برای برنامه‌نویس لاراول چه مهارت‌هایی لازم است؟</button><button type="button">کدام شهرها بیشترین آگهی شغلی دارند؟</button></div>';
+                messagesEl.appendChild(emptyEl);
+            }
+        }
     });
 
-    document.querySelectorAll('.examples button').forEach((button) => {
-        button.addEventListener('click', () => {
-            const text = button.textContent.trim();
-            sendMessage(text);
+    document.querySelectorAll('.examples button').forEach(btn => {
+        btn.addEventListener('click', () => {
+            inputEl.value = btn.textContent;
+            form.dispatchEvent(new Event('submit'));
         });
     });
 
-    document.querySelectorAll('.chat-actions [data-action="collect-jobvision"]').forEach((button) => {
-        button.addEventListener('click', () => collectJobVisionData(button.textContent.trim()));
-    });
+    // JobVision token chip
+    jobVisionTokenChip?.addEventListener('click', openJobVisionTokenModal);
+    jobVisionTokenSaveBtn?.addEventListener('click', saveJobVisionToken);
+    jobVisionTokenCancelBtn?.addEventListener('click', closeJobVisionTokenModal);
+
+    // Restore UI state based on stored token on page load.
+    checkAuth();
 </script>
-</body>
-</html>
+@endpush

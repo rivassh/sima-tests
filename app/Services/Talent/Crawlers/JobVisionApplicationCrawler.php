@@ -5,6 +5,7 @@ namespace App\Services\Talent\Crawlers;
 use App\Models\Candidate;
 use App\Models\JobPost;
 use App\Services\Talent\Sources\JobVisionSource;
+use App\Services\Talent\Crawlers\JobVisionProgressTracker;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -20,7 +21,8 @@ class JobVisionApplicationCrawler
 {
     public function __construct(
         private JobVisionApiClient $apiClient,
-        private JobVisionSource $source
+        private JobVisionSource $source,
+        private JobVisionProgressTracker $progressTracker
     ) {}
 
     /**
@@ -34,14 +36,23 @@ class JobVisionApplicationCrawler
 
         $totalStored = 0;
         $totalFailed = 0;
+        $totalJobPosts = $jobPosts->count();
+        $processedJobPosts = 0;
+
+        // Update progress with total job posts count
+        $this->progressTracker->update(0, $totalJobPosts);
 
         foreach ($jobPosts as $jobPost) {
+            $processedJobPosts++;
+
             if (! is_numeric($jobPost->external_id)) {
                 Log::info('Skipping non-numeric job post', [
                     'external_id' => $jobPost->external_id,
                     'reason' => 'External ID must be numeric for JobVision API',
                 ]);
 
+                // Still update progress for skipped posts
+                $this->progressTracker->update($processedJobPosts, max(0, $totalJobPosts - $processedJobPosts));
                 continue;
             }
 
@@ -56,6 +67,9 @@ class JobVisionApplicationCrawler
                     'error' => $result['error'] ?? 'Unknown error',
                 ]);
             }
+
+            // Update progress after each job post
+            $this->progressTracker->update($processedJobPosts, max(0, $totalJobPosts - $processedJobPosts));
         }
 
         Log::info('Application crawl completed for all job posts', [

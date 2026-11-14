@@ -155,11 +155,11 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
         });
 
         // Chat endpoints (ported from cchat.adlr.ir) — now require authentication
-        Route::middleware(['auth:sanctum'])->group(function () {
-            // App/version info
-            Route::get('app/version', [\App\Http\Controllers\AppInfoController::class, 'version'])
-                ->name('app.version');
+        // App/version info (public - no authentication required)
+        Route::get('app/version', [\App\Http\Controllers\AppInfoController::class, 'version'])
+            ->name('app.version');
 
+        Route::middleware(['auth:sanctum'])->group(function () {
             // User profile
             Route::get('profile', [\App\Http\Controllers\ProfileController::class, 'show'])
                 ->name('profile.show');
@@ -179,6 +179,12 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             // live progress while the user waits for completion.
             Route::get('chat/collect/status', [ChatController::class, 'getCollectStatus'])
                 ->name('chat.collect.status');
+
+            // Deterministic (LLM-free) counts of the tables the assistant answers from.
+            Route::get('chat/stats', [ChatController::class, 'stats'])
+                ->name('chat.stats');
+            Route::post('chat/jobvision/token', [ChatController::class, 'storeJobVisionToken'])
+                ->name('chat.jobvision.token');
 
             // 2nd evaluation: legacy RAG payload with collection_id + top_k
             Route::post('chat/query', [ChatController::class, 'query'])

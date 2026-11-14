@@ -2,13 +2,16 @@
 
 namespace Tests\Unit;
 
-use App\Modules\MobileAuth\Controllers\MobileAuthController;
 use App\Models\User;
+use App\Modules\MobileAuth\Controllers\MobileAuthController;
+use Illuminate\Cache\CacheManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Mockery;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
 
-class MobileAuthControllerTest extends \Tests\TestCase
+class MobileAuthControllerTest extends TestCase
 {
     protected function setUp(): void
     {
@@ -22,7 +25,7 @@ class MobileAuthControllerTest extends \Tests\TestCase
     }
 
     #[Test]
-    public function verifyOtp_rejects_invalid_code()
+    public function verify_otp_rejects_invalid_code()
     {
         $phoneNumber = '+989123456789';
         $wrongCode = '123456';
@@ -34,7 +37,7 @@ class MobileAuthControllerTest extends \Tests\TestCase
             'expires_at' => now()->addMinutes(5)->timestamp,
         ], 300);
 
-        $controller = new MobileAuthController();
+        $controller = new MobileAuthController;
         $request = Request::create('/api/mobile-auth/verify-otp', 'POST', [
             'phone' => $phoneNumber,
             'code' => $wrongCode,
@@ -49,7 +52,7 @@ class MobileAuthControllerTest extends \Tests\TestCase
     }
 
     #[Test]
-    public function verifyOtp_rejects_expired_code()
+    public function verify_otp_rejects_expired_code()
     {
         $phoneNumber = '+989123456789';
         $code = '123456';
@@ -60,7 +63,7 @@ class MobileAuthControllerTest extends \Tests\TestCase
             'expires_at' => now()->subMinutes(10)->timestamp,
         ], 300);
 
-        $controller = new MobileAuthController();
+        $controller = new MobileAuthController;
         $request = Request::create('/api/mobile-auth/verify-otp', 'POST', [
             'phone' => $phoneNumber,
             'code' => $code,
@@ -75,7 +78,7 @@ class MobileAuthControllerTest extends \Tests\TestCase
     }
 
     #[Test]
-    public function verifyOtp_accepts_valid_code_and_creates_user()
+    public function verify_otp_accepts_valid_code_and_creates_user()
     {
         $phoneNumber = '+989123456789';
         $code = '123456';
@@ -85,7 +88,7 @@ class MobileAuthControllerTest extends \Tests\TestCase
             'expires_at' => now()->addMinutes(5)->timestamp,
         ], 300);
 
-        $controller = new MobileAuthController();
+        $controller = new MobileAuthController;
         $request = Request::create('/api/mobile-auth/verify-otp', 'POST', [
             'phone' => $phoneNumber,
             'code' => $code,
@@ -108,12 +111,12 @@ class MobileAuthControllerTest extends \Tests\TestCase
     }
 
     #[Test]
-    public function sendOtp_does_not_return_debug_code_in_response()
+    public function send_otp_does_not_return_debug_code_in_response()
     {
         config(['auth.mobile_otp.dev_mode' => true]);
 
         $phoneNumber = '+989123456789';
-        $controller = new MobileAuthController();
+        $controller = new MobileAuthController;
         $request = Request::create('/api/mobile-auth/send-otp', 'POST', [
             'phone' => $phoneNumber,
         ]);
@@ -133,7 +136,7 @@ class MobileAuthControllerTest extends \Tests\TestCase
         config(['auth.mobile_otp.dev_mode' => true]);
 
         $phoneNumber = '+989123456789';
-        $controller = new MobileAuthController();
+        $controller = new MobileAuthController;
         $sendRequest = Request::create('/api/mobile-auth/send-otp', 'POST', [
             'phone' => $phoneNumber,
         ]);
@@ -166,7 +169,7 @@ class MobileAuthControllerTest extends \Tests\TestCase
             'dev_mode' => true,
         ], 300);
 
-        $controller = new MobileAuthController();
+        $controller = new MobileAuthController;
         $request = Request::create('/api/mobile-auth/verify-otp', 'POST', [
             'phone' => '+989123456789',
             'code' => '123456',
@@ -180,9 +183,9 @@ class MobileAuthControllerTest extends \Tests\TestCase
     }
 
     #[Test]
-    public function sendOtp_rejects_invalid_phone_format()
+    public function send_otp_rejects_invalid_phone_format()
     {
-        $controller = new MobileAuthController();
+        $controller = new MobileAuthController;
         $request = Request::create('/api/mobile-auth/send-otp', 'POST', [
             'phone' => '123456',
         ]);
@@ -192,5 +195,28 @@ class MobileAuthControllerTest extends \Tests\TestCase
 
         $this->assertEquals(400, $response->getStatusCode());
         $this->assertEquals('invalid_phone', $data['error']);
+    }
+
+    #[Test]
+    public function verify_otp_returns_json_server_error_when_cache_throws()
+    {
+        $cache = Mockery::mock(CacheManager::class);
+        $cache->shouldReceive('get')->andThrow(new \RuntimeException('could not translate host name'));
+
+        $this->app->instance('cache', $cache);
+
+        $controller = new MobileAuthController;
+        $request = Request::create('/api/mobile-auth/verify-otp', 'POST', [
+            'phone' => '+989123456789',
+            'code' => '123456',
+        ]);
+
+        $response = $controller->verifyOtp($request);
+        $data = $this->decodeResponse($response);
+
+        $this->assertEquals(500, $response->getStatusCode());
+        $this->assertEquals('server_error', $data['error']);
+        $this->assertEquals('Authentication failed. Please try again later.', $data['message']);
+        $this->assertArrayNotHasKey('token', $data);
     }
 }
