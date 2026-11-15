@@ -6,6 +6,62 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- **Tool calling specification tests and conversation state.** Added focused
+  coverage for flag enforcement, registry resolution, callable-tool registration,
+  malformed JSON, authorization rejection, fallback classification, max rounds,
+  tool-result role/id, database-backed conversation context, and streaming
+  sanitization (`tests/Feature/ChatTools/ToolCallingSpecTest.php:1`). The
+  `chat_conversations.context` column is an additive, nullable JSON field with a
+  safe Eloquent cast and reversible migration
+  (`database/migrations/2026_11_15_000000_add_context_to_chat_conversations_table.php:1`).
+
+### Changed
+
+- **Tool calling is flag-authoritative.** Caller-supplied tool definitions no
+  longer bypass `chat.tools.enabled`; when the flag is off, the existing no-tool
+  path is used unchanged. Client tools remain opt-in through
+  `chat.tools.allow_client_tools` and still cannot expand the executable registry
+  allowlist (`app/Modules/Chat/Services/ChatQueryService.php:849`,
+  `config/chat.php:75`).
+- **Provider fallback is limited to infrastructure failures.** HTTP 5xx,
+  connection failures, and transport errors still fall back to Ollama, while 4xx
+  provider request errors propagate without fallback
+  (`app/Modules/Chat/Adapters/MimoAdapterChatProvider.php:125`,
+  `app/Modules/Chat/Tools/ProviderRequestException.php:1`).
+- **Tool read/write classification is corrected.** The previous
+  `(bool) config(...) === 'write'` expression always evaluated to read-only;
+  default and callable tools now honor the configured classification
+  (`app/Modules/Chat/Tools/ToolTrait.php:70`,
+  `app/Modules/Chat/Tools/ToolRegistry.php:67`).
+
+### Fixed
+
+- **Tool loop validation and observability.** The orchestrator now bounds
+  validation-correction attempts, returns terminal validation/authorization
+  errors without provider fallback, emits real trace/span identifiers, records
+  validation outcomes, and dispatches sanitized `LearningEvent` metadata
+  (`app/Modules/Chat/Services/ChatQueryService.php:94`).
+- **Streaming tool privacy.** Streaming tool arguments and results are
+  sanitized before they reach the client or the model; raw argument/result
+  values are redacted rather than truncated in observability
+  (`app/Modules/Chat/Services/ChatQueryService.php:1352`,
+  `app/Modules/Chat/Services/ToolSanitizer.php:18`,
+  `app/Modules/Chat/Services/ChatObservability.php:100`).
+- **Empty tool arguments validate as objects.** Opis now receives `{}` for an
+  empty argument array instead of `[]`, so tools with no required properties
+  can execute and reach authorization checks
+  (`app/Modules/Chat/Tools/ToolSchemaValidator.php:33`).
+- **Explicit tool_choice is honored.** The greeting/chit-chat no-tool bypass is
+  skipped when `tool_choice=required`, so a caller cannot be silently served a
+  plain answer after requesting a tool
+  (`app/Modules/Chat/Services/ChatQueryService.php:122`).
+- **Tool execution errors are sanitized.** Generic tool failures return a
+  stable `tool_execution_failed` identifier to the client while the full
+  exception and stack trace are logged server-side
+  (`app/Modules/Chat/Services/ChatQueryService.php:312`).
+
+### Added
+
 - **Master layout with env-driven debug widget and Clarity**: Added a single shared layout so every page can enable/disable external scripts centrally. `DEBUG_WIDGET_ENABLED`, `CLARITY_ENABLED`, and `CLARITY_PROJECT_ID` control the debug widget and Microsoft Clarity without editing Blade code; defaults are documented in `.env.example`. Files: [layouts/app.blade.php](resources/views/layouts/app.blade.php), [config/app.php](config/app.php), [.env.example](.env.example).
 
 - **BDD Test Suite (TASK-078)**: Implemented all 91 BDD step definitions in `FeatureContext.php` wiring existing services (`JobVisionCrawler`, `NLPExtractionPipeline`, `ScreeningOrchestrator`, `GenericScreeningEngine`, `ShortlistGenerator`, 7 screening rules) covering 27 Behat scenarios. Files: [FeatureContext.php](tests/Feature/FeatureContext.php).

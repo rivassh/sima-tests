@@ -3,27 +3,28 @@
 namespace App\Modules\Chat\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\JobVisionCrawlJob;
 use App\Models\Candidate;
 use App\Models\JobPost;
-use App\Modules\HR\Models\Department;
-use App\Modules\HR\Models\User as HRUser;
-use App\Modules\Chat\Http\Middleware\StreamGuardMiddleware;
 use App\Modules\Chat\Contracts\CollectionRegistryInterface;
+use App\Modules\Chat\Http\Middleware\StreamGuardMiddleware;
 use App\Modules\Chat\Models\ChatConversation;
 use App\Modules\Chat\Models\ChatMessage;
-use App\Modules\Chat\Services\CircuitBreaker;
 use App\Modules\Chat\Services\ChatQueryService;
+use App\Modules\Chat\Services\CircuitBreaker;
 use App\Modules\Chat\Services\CostBudgetGuard;
 use App\Modules\Chat\Services\FaqFallback;
 use App\Modules\Chat\Services\LanguageDetector;
 use App\Modules\Chat\Services\SecurityModerator;
 use App\Modules\Chat\Services\StreamTimeout;
 use App\Modules\Chat\Services\StructuredOutputValidator;
-use App\Modules\Chat\Tools\ToolRegistry;
-use App\Services\Talent\Crawlers\JobVisionProgressTracker;
+use App\Modules\HR\Models\Department;
+use App\Modules\HR\Models\User as HRUser;
 use App\Repositories\JobVisionTokenRepository;
+use App\Services\Talent\Crawlers\JobVisionProgressTracker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -34,10 +35,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  *   - POST /api/v1/chat/completions – OpenAI-compatible chat completions (no collection_id).
  *   - POST /api/v1/chat/query      – Legacy RAG-based chat (with collection_id + top_k).
  */
-
 class ChatController extends Controller
 {
     protected ChatQueryService $chatService;
+
     protected JobVisionProgressTracker $progressTracker;
 
     public function __construct(ChatQueryService $chatService)
@@ -61,9 +62,6 @@ class ChatController extends Controller
      *
      * Set query parameter `stream=true` to get a Server-Sent Events stream
      * of tool execution progress.
-     *
-     * @param Request $request
-     * @return StreamedResponse|JsonResponse
      */
     public function completions(Request $request): StreamedResponse|JsonResponse
     {
@@ -135,10 +133,10 @@ class ChatController extends Controller
             // Layer 3: Timeout — wrap the generator with a hard deadline.
             $timeout = app(StreamTimeout::class);
 
-            $tools = $validated['tools'] ?? [];
-            if (empty($tools) && config('chat.tools.enabled', true)) {
-                $tools = app(ToolRegistry::class)->definitions();
-            }
+            $tools = $this->chatService->resolveTools(
+                $validated['tools'] ?? null,
+                $this->resolveUserId($request)
+            );
 
             try {
                 set_time_limit(180);
@@ -149,7 +147,7 @@ class ChatController extends Controller
                         temperature: $validated['temperature'] ?? 0.7,
                         maxTokens: $validated['max_tokens'] ?? null,
                         tools: $tools,
-                        maxToolRounds: (int) config('chat.tools.max_rounds', 5),
+                        maxToolRounds: (int) config('chat.tools.max_rounds', 3),
                         conversationId: isset($validated['conversation_id']) ? (string) $validated['conversation_id'] : null,
                         userId: $this->resolveUserId($request),
                         toolChoice: $validated['tool_choice'] ?? null,
@@ -174,7 +172,7 @@ class ChatController extends Controller
                 return response()->stream(function () use ($guardedStream) {
                     foreach ($guardedStream as $event) {
                         echo "event: {$event['event']}\n";
-                        echo "data: " . json_encode($event['data'], JSON_UNESCAPED_UNICODE) . "\n\n";
+                        echo 'data: '.json_encode($event['data'], JSON_UNESCAPED_UNICODE)."\n\n";
                         if (ob_get_level() > 0) {
                             ob_flush();
                         }
@@ -193,7 +191,7 @@ class ChatController extends Controller
             }
         }
 
-        if (!empty($validated['tools'] ?? null)) {
+        if (! empty($this->chatService->resolveTools($validated['tools'] ?? null, $this->resolveUserId($request)))) {
             // Layer 1+2: Guard — validate request + rate limit before streaming.
             $guard = app(StreamGuardMiddleware::class);
             $guard->validateRequest($request);
@@ -233,63 +231,53 @@ class ChatController extends Controller
                 return $this->streamErrorResponse($costError);
             }
 
-            // Layer 3: Timeout — wrap the generator with a hard deadline.
-            $timeout = app(StreamTimeout::class);
+            $tools = $this->chatService->resolveTools(
+                $validated['tools'] ?? null,
+                $this->resolveUserId($request)
+            );
 
-            $tools = $validated['tools'] ?? [];
-            if (empty($tools) && config('chat.tools.enabled', true)) {
-                $tools = app(ToolRegistry::class)->definitions();
+            if (empty($tools)) {
+                return $this->chatService->complete(
+                    messages: $validated['messages'],
+                    model: $validated['model'] ?? 'youse',
+                    temperature: $validated['temperature'] ?? 0.7,
+                    maxTokens: $validated['max_tokens'] ?? null,
+                    conversationId: isset($validated['conversation_id']) ? (string) $validated['conversation_id'] : null,
+                    userId: $this->resolveUserId($request),
+                    contextCollection: $validated['context_collection'] ?? null,
+                );
             }
 
             try {
                 set_time_limit(180);
-                $streamGenerator = $this->chatService->completeWithToolsStreaming(
+
+                return $this->chatService->completeWithTools(
                     messages: $validated['messages'],
                     model: $validated['model'] ?? 'youse',
                     temperature: $validated['temperature'] ?? 0.7,
                     maxTokens: $validated['max_tokens'] ?? null,
                     tools: $tools,
-                    maxToolRounds: (int) config('chat.tools.max_rounds', 5),
+                    maxToolRounds: (int) config('chat.tools.max_rounds', 3),
                     conversationId: isset($validated['conversation_id']) ? (string) $validated['conversation_id'] : null,
                     userId: $this->resolveUserId($request),
                     toolChoice: $validated['tool_choice'] ?? null,
                     contextCollection: $validated['context_collection'] ?? null,
                 );
-
-                $guardedStream = $timeout->enforce($streamGenerator);
-
-                // Layer 10: Structured Output Validator — validate tool calls before yielding.
-                $structuredValidator = app(StructuredOutputValidator::class);
-                $guardedStream = $structuredValidator->validate($guardedStream);
-
-                return response()->stream(function () use ($guardedStream) {
-                    foreach ($guardedStream as $event) {
-                        echo "event: {$event['event']}\n";
-                        echo "data: " . json_encode($event['data'], JSON_UNESCAPED_UNICODE) . "\n\n";
-                        if (ob_get_level() > 0) {
-                            ob_flush();
-                        }
-                        flush();
-                    }
-                }, 200, [
-                    'Content-Type' => 'text/event-stream',
-                    'Cache-Control' => 'no-cache',
-                    'X-Accel-Buffering' => 'no',
-                ]);
             } catch (\Throwable $e) {
-                return $this->streamErrorResponse([
+                return response()->json([
+                    'status' => 'error',
                     'message' => $e->getMessage(),
-                    'type' => 'stream_error',
-                ]);
+                    'type' => 'tool_error',
+                ], 500);
             }
         }
 
         // Layer 7: FAQ fallback — return static answer if matched.
-            $faqFallback = app(FaqFallback::class);
-            $faqMatch = $faqFallback->match($request);
-            if ($faqMatch !== null) {
-                return $this->streamStaticResponse($faqMatch['answer']);
-            }
+        $faqFallback = app(FaqFallback::class);
+        $faqMatch = $faqFallback->match($request);
+        if ($faqMatch !== null) {
+            return $this->streamStaticResponse($faqMatch['answer']);
+        }
 
         return $this->chatService->complete(
             messages: $validated['messages'],
@@ -328,7 +316,7 @@ class ChatController extends Controller
             $this->progressTracker->start();
 
             // Dispatch the job to the queue
-            \App\Jobs\JobVisionCrawlJob::dispatch();
+            JobVisionCrawlJob::dispatch();
 
             // Release the lock immediately - the job will acquire its own lock if needed
             $lock->release();
@@ -352,8 +340,7 @@ class ChatController extends Controller
     /**
      * List the authenticated user's chat conversations.
      *
-     * @param Request $request
-     * @return JsonResponse
+     * @param  Request  $request
      */
     public function getCollectStatus(): JsonResponse
     {
@@ -371,8 +358,6 @@ class ChatController extends Controller
      * and employees that are synced into the HR tables). Also reports the most
      * recent sync timestamp so the user can spot a stale dataset and trigger a
      * re-sync.
-     *
-     * @return JsonResponse
      */
     public function stats(): JsonResponse
     {
@@ -411,7 +396,7 @@ class ChatController extends Controller
                     'employees_active' => $employeeActive,
                     'departments' => $departmentCount,
                 ],
-                'last_sync_at' => $lastSync ? \Illuminate\Support\Carbon::parse($lastSync)->toIso8601String() : null,
+                'last_sync_at' => $lastSync ? Carbon::parse($lastSync)->toIso8601String() : null,
             ],
         ]);
     }
@@ -470,9 +455,6 @@ class ChatController extends Controller
 
     /**
      * Get the persisted message history of a single conversation.
-     *
-     * @param Request $request
-     * @return JsonResponse
      */
     public function conversationMessages(Request $request, string $conversationId): JsonResponse
     {
@@ -521,7 +503,7 @@ class ChatController extends Controller
     {
         return response()->stream(function () use ($data) {
             echo "event: error\n";
-            echo "data: " . json_encode($data, JSON_UNESCAPED_UNICODE) . "\n\n";
+            echo 'data: '.json_encode($data, JSON_UNESCAPED_UNICODE)."\n\n";
         }, 200, [
             'Content-Type' => 'text/event-stream',
             'Cache-Control' => 'no-cache',
@@ -536,7 +518,7 @@ class ChatController extends Controller
     {
         return response()->stream(function () use ($answer) {
             echo "event: assistant_message\n";
-            echo "data: " . json_encode(['content' => $answer], JSON_UNESCAPED_UNICODE) . "\n\n";
+            echo 'data: '.json_encode(['content' => $answer], JSON_UNESCAPED_UNICODE)."\n\n";
             echo "event: done\n";
             echo "data: [DONE]\n\n";
         }, 200, [
@@ -551,9 +533,6 @@ class ChatController extends Controller
      *
      * Accepts the 2nd.prmpt.hlp payload shape:
      *   { model, messages, temperature, max_tokens, collection_id, top_k }
-     *
-     * @param Request $request
-     * @return JsonResponse
      */
     public function query(Request $request): JsonResponse
     {

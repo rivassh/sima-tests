@@ -77,34 +77,26 @@ return [
     | Tool Calling
     |--------------------------------------------------------------------------
     |
-    | The chat path can expose native LLM tools. When `tools.enabled` is on,
-    | the registered tools from the ToolRegistry are sent to the LLM with
-    | every request; the LLM may then request a tool call, which the server
-    | executes and feeds back for a final answer.
-    |
-    | A caller may still pass its own `tools` array in the request body,
-    | which overrides the server-side set.
-    |
-    */
-
-    /*
-    |--------------------------------------------------------------------------
-    | Tool Calling
-    |--------------------------------------------------------------------------
-    |
     | Native LLM tool calling. Disabled by default to preserve the existing
     | production behaviour; set CHAT_TOOLS_ENABLED=true (or AI_TOOLS_ENABLED=true)
     | to opt in. When disabled, resolveTools() returns an empty array and the
     | existing no-tool provider path is used unchanged.
     |
+    | Caller-supplied tool definitions are ignored unless allow_client_tools is
+    | explicitly enabled. Even then, execution is restricted to tools registered
+    | in ToolRegistry; the server never executes arbitrary model-selected code.
+    |
     */
 
     'tools' => [
         'enabled' => filter_var(env('AI_TOOLS_ENABLED', env('CHAT_TOOLS_ENABLED', false)), FILTER_VALIDATE_BOOLEAN),
+        // Only use the server-side registry. Client-provided definitions are
+        // opt-in and still cannot expand the executable tool set.
+        'allow_client_tools' => filter_var(env('CHAT_TOOLS_ALLOW_CLIENT_TOOLS', false), FILTER_VALIDATE_BOOLEAN),
         // Maximum number of tool execution round-trips per user turn.
-        'max_rounds' => (int) env('CHAT_TOOLS_MAX_ROUNDS', 3),
+        'max_rounds' => max(1, (int) env('CHAT_TOOLS_MAX_ROUNDS', 3)),
         // Maximum number of validation-correction attempts for malformed args.
-        'max_validation_attempts' => (int) env('CHAT_TOOLS_MAX_VALIDATION_ATTEMPTS', 2),
+        'max_validation_attempts' => max(0, (int) env('CHAT_TOOLS_MAX_VALIDATION_ATTEMPTS', 2)),
         // Read/write classification used for observability and safety.
         'default_write_classification' => env('CHAT_TOOLS_DEFAULT_CLASSIFICATION', 'write'),
     ],

@@ -65,7 +65,7 @@ class ChatObservability
      * Sanitize a payload so it never contains raw prompts, PII, credentials,
      * raw tool arguments, or raw tool results.
      *
-     * @param array<string, mixed> $payload
+     * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
     public function sanitize(array $payload): array
@@ -96,8 +96,9 @@ class ChatObservability
             $str = (string) $value;
 
             // Never log raw prompts, raw tool arguments, or raw tool results.
+            // Truncated raw values are still raw data, so drop them entirely.
             if (in_array($key, ['prompt', 'messages', 'arguments', 'args', 'result', 'content', 'raw'], true)) {
-                return $this->truncate($str, 200);
+                return '[redacted]';
             }
 
             if ($redact && $this->looksSensitive($str)) {

@@ -31,4 +31,18 @@ interface ConversationRepositoryInterface
      * @return array<int, array{role: string, content: string}>
      */
     public function recentMessages(int $conversationId, int $limit): array;
+
+    /**
+     * Return the persisted, non-sensitive tool/conversation context.
+     *
+     * @return array<string, mixed>
+     */
+    public function getContext(int $conversationId): array;
+
+    /**
+     * Merge non-sensitive context into a conversation.
+     *
+     * @param  array<string, mixed>  $context
+     */
+    public function saveContext(int $conversationId, array $context): void;
 }

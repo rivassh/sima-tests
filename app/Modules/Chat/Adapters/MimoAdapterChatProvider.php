@@ -4,6 +4,7 @@ namespace App\Modules\Chat\Adapters;
 
 use App\Modules\Chat\Contracts\ChatProviderInterface;
 use App\Modules\Chat\Tools\InfrastructureException;
+use App\Modules\Chat\Tools\ProviderRequestException;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -12,10 +13,10 @@ use Illuminate\Support\Facades\Http;
  * This provider mirrors the existing MimoAdapterClient but provides a clean
  * contract for OpenAI-style chat completions.
  */
-
 class MimoAdapterChatProvider implements ChatProviderInterface
 {
     protected string $baseUrl;
+
     protected string $apiKey;
 
     public function __construct(string $baseUrl = 'http://localhost:8000', string $apiKey = '')
@@ -43,7 +44,7 @@ class MimoAdapterChatProvider implements ChatProviderInterface
             $response = $this->postChatCompletions($payload);
 
             if ($response->failed()) {
-                throw new InfrastructureException($this->formatHttpError($response));
+                $this->throwForFailedResponse($response);
             }
 
             return $response->json();
@@ -72,7 +73,7 @@ class MimoAdapterChatProvider implements ChatProviderInterface
         $response = $this->postChatCompletions($payload);
 
         if ($response->failed()) {
-            throw new InfrastructureException($this->formatHttpError($response));
+            $this->throwForFailedResponse($response);
         }
 
         $data = $response->json();
@@ -109,6 +110,7 @@ class MimoAdapterChatProvider implements ChatProviderInterface
             $request = $request->retry($retries, 500, function ($exception, $request) {
                 $response = method_exists($exception, 'response') ? $exception->response : null;
                 $status = $response ? $response->status() : null;
+
                 return $status === null || $status >= 500 || $status === 429;
             }, throw: false);
         }
@@ -116,8 +118,22 @@ class MimoAdapterChatProvider implements ChatProviderInterface
         try {
             return $request->post("{$this->baseUrl}/chat/completions", $payload);
         } catch (\Throwable $e) {
-            throw new InfrastructureException('Chat upstream request failed: ' . $e->getMessage(), 0, $e);
+            throw new InfrastructureException('Chat upstream request failed: '.$e->getMessage(), 0, $e);
         }
+    }
+
+    protected function throwForFailedResponse($response): never
+    {
+        $status = $response->status();
+
+        // Only 5xx is an infrastructure failure eligible for fallback.
+        // 4xx (auth, validation, rate limit, bad request) is a provider
+        // request error and must propagate without fallback.
+        if ($status >= 500) {
+            throw new InfrastructureException($this->formatHttpError($response));
+        }
+
+        throw new ProviderRequestException($this->formatHttpError($response));
     }
 
     protected function formatHttpError($response): string
@@ -138,5 +154,4 @@ class MimoAdapterChatProvider implements ChatProviderInterface
 
         return trim("Chat request failed: {$status} - {$body}");
     }
-
 }

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Chat\Tools;
 
+use Opis\JsonSchema\Errors\ValidationError;
 use Opis\JsonSchema\Validator;
 
 /**
@@ -18,20 +19,20 @@ class ToolSchemaValidator
 
     public function __construct(?Validator $validator = null)
     {
-        $this->validator = $validator ?? new Validator();
+        $this->validator = $validator ?? new Validator;
     }
 
     /**
      * Validate decoded arguments against a tool's strict JSON Schema.
      *
-     * @param array<string, mixed> $schema
-     * @param array<string, mixed> $arguments
+     * @param  array<string, mixed>  $schema
+     * @param  array<string, mixed>  $arguments
      * @return array<int, string> Empty array means valid.
      */
     public function validate(array $schema, array $arguments): array
     {
         $schemaObj = $this->toObject($schema);
-        $argsObj = $this->toObject($arguments);
+        $argsObj = $arguments === [] ? new \stdClass : $this->toObject($arguments);
 
         if (! $schemaObj instanceof \stdClass) {
             return ['Tool schema is not a valid JSON object.'];
@@ -45,7 +46,7 @@ class ToolSchemaValidator
 
         $error = $result->error();
 
-        if (! $error instanceof \Opis\JsonSchema\Errors\ValidationError) {
+        if (! $error instanceof ValidationError) {
             return ['Unknown validation error'];
         }
 
@@ -59,13 +60,13 @@ class ToolSchemaValidator
      * not enforce `additionalProperties: false`, the orchestrator refuses
      * any argument the tool did not explicitly declare.
      *
-     * @param array<string, mixed> $schema
-     * @param array<string, mixed> $arguments
+     * @param  array<string, mixed>  $schema
+     * @param  array<string, mixed>  $arguments
      * @return array<int, string>
      */
     public function rejectUnexpectedKeys(array $schema, array $arguments): array
     {
-        $allowed = array_keys($schema['properties'] ?? []);
+        $allowed = array_keys((array) ($schema['properties'] ?? []));
         $errors = [];
 
         foreach (array_keys($arguments) as $key) {
@@ -77,7 +78,7 @@ class ToolSchemaValidator
         return $errors;
     }
 
-    protected function flatten(\Opis\JsonSchema\Errors\ValidationError $error): array
+    protected function flatten(ValidationError $error): array
     {
         $messages = [$error->message()];
 

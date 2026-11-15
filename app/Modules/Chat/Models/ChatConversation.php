@@ -13,6 +13,7 @@ use Illuminate\Support\Str;
  * @property string $slug_id
  * @property string|null $user_id
  * @property string|null $title
+ * @property array|null $context
  */
 class ChatConversation extends Model
 {
@@ -23,10 +24,12 @@ class ChatConversation extends Model
     protected $fillable = [
         'user_id',
         'title',
+        'context',
     ];
 
     protected $casts = [
         'user_id' => 'string',
+        'context' => 'array',
     ];
 
     protected static function booted(): void

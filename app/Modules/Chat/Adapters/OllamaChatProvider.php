@@ -4,7 +4,7 @@ namespace App\Modules\Chat\Adapters;
 
 use App\Modules\Chat\Contracts\ChatProviderInterface;
 use App\Modules\Chat\Tools\InfrastructureException;
-use Exception;
+use App\Modules\Chat\Tools\ProviderRequestException;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -22,9 +22,13 @@ use Illuminate\Support\Facades\Http;
 class OllamaChatProvider implements ChatProviderInterface
 {
     protected string $baseUrl;
+
     protected string $apiKey;
+
     protected string $model;
+
     protected int $timeout;
+
     protected int $connectTimeout;
 
     public function __construct(
@@ -90,11 +94,17 @@ class OllamaChatProvider implements ChatProviderInterface
         try {
             $response = $request->post("{$this->baseUrl}/api/chat", $payload);
         } catch (\Throwable $e) {
-            throw new InfrastructureException('Ollama upstream request failed: ' . $e->getMessage(), $e);
+            throw new InfrastructureException('Ollama upstream request failed: '.$e->getMessage(), $e);
         }
 
         if ($response->failed()) {
-            throw new InfrastructureException($this->formatHttpError($response));
+            $status = $response->status();
+
+            if ($status >= 500) {
+                throw new InfrastructureException($this->formatHttpError($response));
+            }
+
+            throw new ProviderRequestException($this->formatHttpError($response));
         }
 
         $data = $response->json();

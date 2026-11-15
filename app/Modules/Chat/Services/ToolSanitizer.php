@@ -20,12 +20,13 @@ class ToolSanitizer
         'auth_token', 'bearer', 'access_token', 'refresh_token',
         'phone', 'mobile', 'email', 'national_id', 'passport',
         'credit_card', 'ssn', 'dob', 'date_of_birth',
+        'full_name', 'candidate_name', 'name',
     ];
 
     /**
      * Sanitize a tool result payload for model consumption.
      *
-     * @param array<string, mixed> $result
+     * @param  array<string, mixed>  $result
      * @return array<string, mixed>
      */
     public function sanitize(array $result): array
@@ -57,6 +58,7 @@ class ToolSanitizer
                 $keyStr = (string) $key;
                 if ($this->isSensitiveKey($keyStr)) {
                     $out[$keyStr] = '[redacted]';
+
                     continue;
                 }
                 $out[$keyStr] = $this->sanitizeRecursive($item);

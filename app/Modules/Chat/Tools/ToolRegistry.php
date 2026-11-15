@@ -3,10 +3,6 @@
 namespace App\Modules\Chat\Tools;
 
 use App\Modules\Chat\Contracts\ToolInterface;
-use App\Modules\Chat\Tools\ToolAuthorizationException;
-use App\Modules\Chat\Tools\ToolSchemaValidator;
-use App\Modules\Chat\Tools\ToolValidationException;
-use App\Modules\Chat\Tools\UnknownToolException;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Support\Facades\Log;
 
@@ -46,6 +42,14 @@ class ToolRegistry
     protected array $tools = [];
 
     /**
+     * Tools explicitly disabled for this process. Disabled tools are neither
+     * exported to the model nor executable.
+     *
+     * @var array<int, string>
+     */
+    protected array $disabled = [];
+
+    /**
      * Register a tool with its ToolInterface implementation.
      */
     public function registerTool(ToolInterface $tool): void
@@ -58,13 +62,18 @@ class ToolRegistry
      * an OpenAI-style definition array. Existing callers (ChatServiceProvider)
      * keep working unchanged.
      *
-     * @param callable(array<string,mixed>): mixed $handler
-     * @param array<string, mixed> $definition The `function` object: name, description, parameters.
+     * @param  callable(array<string,mixed>): mixed  $handler
+     * @param  array<string, mixed>  $definition  The `function` object: name, description, parameters.
      */
     public function register(string $name, callable $handler, array $definition): void
     {
-        $schema = $definition['parameters'] ?? ['type' => 'object', 'properties' => new \stdClass()];
-        $isWrite = (bool) config('chat.tools.default_write_classification', 'write') === 'write';
+        $schema = $definition['parameters'] ?? ['type' => 'object', 'properties' => new \stdClass];
+        $classification = $definition['is_write']
+            ?? $definition['classification']
+            ?? config('chat.tools.default_write_classification', 'write');
+        $isWrite = is_bool($classification)
+            ? $classification
+            : (string) $classification === 'write';
 
         $this->tools[$name] = new CallableToolAdapter(
             name: $name,
@@ -84,6 +93,22 @@ class ToolRegistry
     }
 
     /**
+     * Whether the tool is registered and currently enabled.
+     */
+    public function isEnabled(string $name): bool
+    {
+        return $this->has($name) && ! array_key_exists($name, $this->disabled);
+    }
+
+    /**
+     * Disable a tool for this process without removing its registration.
+     */
+    public function disable(string $name): void
+    {
+        $this->disabled[$name] = true;
+    }
+
+    /**
      * Resolve a tool by name.
      *
      * @throws UnknownToolException When the tool is not registered.
@@ -100,7 +125,7 @@ class ToolRegistry
     /**
      * Validate decoded arguments against the tool's strict JSON Schema.
      *
-     * @param array<string, mixed> $arguments
+     * @param  array<string, mixed>  $arguments
      * @return array<int, string> Empty array means valid.
      */
     public function validateArguments(string $name, array $arguments): array
@@ -124,17 +149,20 @@ class ToolRegistry
     /**
      * Verify authorization for the given tool in the current context.
      *
-     * The default implementation is a no-op (allow) so that existing tools
-     * keep working without a policy change. Tools that need authorization
-     * may override this by registering a custom authorization callable
-     * via authorize().
+     * Tools that need tenant/ownership/role checks implement authorize() and
+     * return false or throw ToolAuthorizationException when access is denied.
+     * The context is supplied by the orchestrator (authenticated user id, etc.).
      */
     public function authorize(string $name, mixed $context = null): void
     {
         $tool = $this->get($name);
 
         if (method_exists($tool, 'authorize')) {
-            $tool->authorize($context);
+            $authorized = $tool->authorize($context);
+
+            if ($authorized === false) {
+                throw new ToolAuthorizationException($name);
+            }
         }
     }
 
@@ -147,15 +175,19 @@ class ToolRegistry
      *   3. Verify authorization.
      *   4. Execute inside Laravel.
      *
-     * @param array<string, mixed> $arguments
-     * @return mixed
+     * @param  array<string, mixed>  $arguments
+     * @param  mixed  $context  Authorization context (authenticated user, tenant, role).
      *
-     * @throws UnknownToolException When the tool is not registered.
+     * @throws UnknownToolException When the tool is not registered or disabled.
      * @throws ToolValidationException When arguments fail schema validation.
      * @throws ToolAuthorizationException When the context is not authorized.
      */
-    public function call(string $name, array $arguments): mixed
+    public function call(string $name, array $arguments, mixed $context = null): mixed
     {
+        if (! $this->isEnabled($name)) {
+            throw new UnknownToolException($name, $this->names());
+        }
+
         $tool = $this->get($name);
 
         $errors = $this->validateArguments($name, $arguments);
@@ -163,7 +195,7 @@ class ToolRegistry
             throw new ToolValidationException($name, $errors);
         }
 
-        $this->authorize($name, null);
+        $this->authorize($name, $context);
 
         try {
             return $tool->execute($arguments);
@@ -179,16 +211,27 @@ class ToolRegistry
     }
 
     /**
-     * The list of OpenAI tool definitions for every registered tool.
+     * The list of OpenAI tool definitions for every enabled and authorized tool.
      * This is what gets sent to the LLM inside the `tools` array.
      *
+     * @param  mixed  $context  Authorization context (authenticated user, tenant, role).
      * @return array<int, array<string, mixed>>
      */
-    public function definitions(): array
+    public function definitions(mixed $context = null): array
     {
         $out = [];
 
         foreach ($this->tools as $name => $tool) {
+            if (! $this->isEnabled($name)) {
+                continue;
+            }
+
+            try {
+                $this->authorize($name, $context);
+            } catch (ToolAuthorizationException) {
+                continue;
+            }
+
             $out[] = [
                 'type' => 'function',
                 'function' => [

@@ -31,8 +31,8 @@ class ConversationHistoryService
     /**
      * Build the message array that will be sent to the LLM.
      *
-     * @param array $clientMessages Messages sent by the client.
-     * @param array $storedMessages Turns previously persisted for this conversation.
+     * @param  array  $clientMessages  Messages sent by the client.
+     * @param  array  $storedMessages  Turns previously persisted for this conversation.
      * @return array Merged messages, oldest first.
      */
     public function merge(array $clientMessages, array $storedMessages): array
@@ -100,6 +100,14 @@ class ConversationHistoryService
     public function recentMessages(int $conversationId): array
     {
         return $this->repository->recentMessages($conversationId, (int) config('chat.history.max_turns', 20));
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    public function saveContext(int $conversationId, array $context): void
+    {
+        $this->repository->saveContext($conversationId, $context);
     }
 
     private function fingerprint(string $role, string $content): string

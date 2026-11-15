@@ -5,6 +5,7 @@ namespace App\Modules\Chat\Repositories;
 use App\Modules\Chat\Contracts\ConversationRepositoryInterface;
 use App\Modules\Chat\Models\ChatConversation;
 use App\Modules\Chat\Models\ChatMessage;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -79,6 +80,59 @@ class DatabaseConversationRepository implements ConversationRepositoryInterface
             ]);
 
             return [];
+        }
+    }
+
+    public function getContext(int $conversationId): array
+    {
+        try {
+            $context = ChatConversation::whereKey($conversationId)->first()?->context;
+
+            return is_array($context) ? $context : [];
+        } catch (\Throwable $e) {
+            Log::warning('Failed to read conversation context', [
+                'conversation_id' => $conversationId,
+                'error' => $e->getMessage(),
+            ]);
+
+            return [];
+        }
+    }
+
+    public function saveContext(int $conversationId, array $context): void
+    {
+        if ($context === []) {
+            return;
+        }
+
+        try {
+            $save = function () use ($conversationId, $context): void {
+                $conversation = ChatConversation::whereKey($conversationId)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($conversation === null) {
+                    return;
+                }
+
+                $conversation->context = array_merge($conversation->context ?? [], $context);
+                $conversation->save();
+            };
+
+            // Tests (and callers already inside a transaction) may already hold
+            // a transaction; SQLite does not support nested BEGIN.
+            if (DB::transactionLevel() > 0) {
+                $save();
+            } else {
+                DB::transaction($save);
+            }
+        } catch (\Throwable $e) {
+            // Tool state is an optimization for continuity; a persistence
+            // failure must not break the user-facing answer.
+            Log::warning('Failed to save conversation context', [
+                'conversation_id' => $conversationId,
+                'error' => $e->getMessage(),
+            ]);
         }
     }
 }

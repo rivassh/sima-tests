@@ -52,7 +52,7 @@ trait ToolTrait
         $params = $def['parameters'] ?? [];
 
         if (! is_array($params) || $params === []) {
-            return ['type' => 'object', 'properties' => new \stdClass()];
+            return ['type' => 'object', 'properties' => new \stdClass];
         }
 
         return $params;
@@ -67,20 +67,30 @@ trait ToolTrait
      */
     public function isWrite(): bool
     {
-        return (bool) config('chat.tools.default_write_classification', 'write') === 'write';
+        return (string) config('chat.tools.default_write_classification', 'write') === 'write';
+    }
+
+    /**
+     * Default authorization hook. Tools that need tenant, ownership or role
+     * checks override this and return false (or throw
+     * ToolAuthorizationException) when the context is not permitted.
+     */
+    public function authorize(mixed $context = null): bool
+    {
+        return true;
     }
 
     /**
      * Execute the tool with the validated arguments.
      *
-     * @param array<string, mixed> $arguments
+     * @param  array<string, mixed>  $arguments
      * @return array<string, mixed>
      */
     public function execute(array $arguments): array
     {
         if (! method_exists($this, '__invoke')) {
             throw new \RuntimeException(
-                get_class($this) . ' implements ToolTrait but does not define __invoke().'
+                get_class($this).' implements ToolTrait but does not define __invoke().'
             );
         }
 

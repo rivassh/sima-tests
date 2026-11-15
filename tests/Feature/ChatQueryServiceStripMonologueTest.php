@@ -9,7 +9,7 @@ use ReflectionClass;
 use Tests\TestCase;
 
 /**
- * Unit tests for ChatQueryService::stripMonologue() — TASK-079 evidence.
+ * Unit tests for ChatQueryService::sanitizeAssistantContent() — TASK-079 evidence.
  *
  * Verifies that raw internal monologue/thinking/reasoning content stripped from
  * LLM responses is correctly removed before any response leaves the service.
@@ -17,22 +17,22 @@ use Tests\TestCase;
 class ChatQueryServiceStripMonologueTest extends TestCase
 {
     /** @var \ReflectionMethod */
-    protected $stripMonologueMethod;
+    protected $sanitizeAssistantContentMethod;
 
     protected function setUp(): void
     {
         parent::setUp();
         $reflection = new ReflectionClass(ChatQueryService::class);
-        $method = $reflection->getMethod('stripMonologue');
+        $method = $reflection->getMethod('sanitizeAssistantContent');
         $method->setAccessible(true);
-        $this->stripMonologueMethod = $method;
+        $this->sanitizeAssistantContentMethod = $method;
     }
 
     public function test_strips_think_tags_no_space(): void
     {
         // Use chr(60) for '<' to avoid space issue in source
-        $input = "Here is the answer" . chr(60) . "think>hidden" . chr(60) . "/think> done";
-        $expected = "Here is the answerhidden done";
+        $input = 'Here is the answer'.chr(60).'think>hidden'.chr(60).'/think> done';
+        $expected = 'Here is the answerhidden done';
 
         $result = $this->invokeStripMonologue($input);
 
@@ -41,7 +41,7 @@ class ChatQueryServiceStripMonologueTest extends TestCase
 
     public function test_think_tag_with_space_not_stripped(): void
     {
-        $input = "Here is the answer< think>hidden< /think> done";
+        $input = 'Here is the answer< think>hidden< /think> done';
         $expected = $input;
 
         $result = $this->invokeStripMonologue($input);
@@ -51,8 +51,8 @@ class ChatQueryServiceStripMonologueTest extends TestCase
 
     public function test_strips_bold_think_annotations(): void
     {
-        $input = "Plain text **think: this is internal** more text";
-        $expected = "Plain text  more text";
+        $input = 'Plain text **think: this is internal** more text';
+        $expected = 'Plain text  more text';
 
         $result = $this->invokeStripMonologue($input);
 
@@ -61,8 +61,8 @@ class ChatQueryServiceStripMonologueTest extends TestCase
 
     public function test_strips_reasoning_keyword(): void
     {
-        $input = "The reasoning behind this.";
-        $expected = "The  behind this.";
+        $input = 'The reasoning behind this.';
+        $expected = 'The  behind this.';
 
         $result = $this->invokeStripMonologue($input);
 
@@ -71,8 +71,8 @@ class ChatQueryServiceStripMonologueTest extends TestCase
 
     public function test_strips_thinking_keyword(): void
     {
-        $input = "We are thinking about it.";
-        $expected = "We are  about it.";
+        $input = 'We are thinking about it.';
+        $expected = 'We are  about it.';
 
         $result = $this->invokeStripMonologue($input);
 
@@ -81,8 +81,8 @@ class ChatQueryServiceStripMonologueTest extends TestCase
 
     public function test_strips_internal_keyword(): void
     {
-        $input = "This is an internal thought.";
-        $expected = "This is an  thought.";
+        $input = 'This is an internal thought.';
+        $expected = 'This is an  thought.';
 
         $result = $this->invokeStripMonologue($input);
 
@@ -91,8 +91,8 @@ class ChatQueryServiceStripMonologueTest extends TestCase
 
     public function test_strips_monologue_keyword_case_insensitive(): void
     {
-        $input = "Internal MONOLOGUE and external info.";
-        $expected = "and external info.";
+        $input = 'Internal MONOLOGUE and external info.';
+        $expected = 'and external info.';
 
         $result = $this->invokeStripMonologue($input);
 
@@ -101,8 +101,8 @@ class ChatQueryServiceStripMonologueTest extends TestCase
 
     public function test_strips_step_keyword(): void
     {
-        $input = "Step 1 complete now.";
-        $expected = "1 complete now.";
+        $input = 'Step 1 complete now.';
+        $expected = '1 complete now.';
 
         $result = $this->invokeStripMonologue($input);
 
@@ -111,8 +111,8 @@ class ChatQueryServiceStripMonologueTest extends TestCase
 
     public function test_strips_phase_keyword(): void
     {
-        $input = "Phase 1 complete now.";
-        $expected = "1 complete now.";
+        $input = 'Phase 1 complete now.';
+        $expected = '1 complete now.';
 
         $result = $this->invokeStripMonologue($input);
 
@@ -121,8 +121,8 @@ class ChatQueryServiceStripMonologueTest extends TestCase
 
     public function test_strips_round_keyword(): void
     {
-        $input = "Round 1 complete now.";
-        $expected = "1 complete now.";
+        $input = 'Round 1 complete now.';
+        $expected = '1 complete now.';
 
         $result = $this->invokeStripMonologue($input);
 
@@ -131,7 +131,7 @@ class ChatQueryServiceStripMonologueTest extends TestCase
 
     public function test_returns_clean_content_unchanged_when_no_monologue_present(): void
     {
-        $input = "This is a clean answer with no keywords.";
+        $input = 'This is a clean answer with no keywords.';
 
         $result = $this->invokeStripMonologue($input);
 
@@ -140,9 +140,9 @@ class ChatQueryServiceStripMonologueTest extends TestCase
 
     public function test_handles_empty_string(): void
     {
-        $result = $this->invokeStripMonologue("");
+        $result = $this->invokeStripMonologue('');
 
-        $this->assertEquals("", $result);
+        $this->assertEquals('', $result);
     }
 
     private function invokeStripMonologue(string $content): string
@@ -150,6 +150,6 @@ class ChatQueryServiceStripMonologueTest extends TestCase
         $reflection = new ReflectionClass(ChatQueryService::class);
         $instance = $reflection->newInstanceWithoutConstructor();
 
-        return ($this->stripMonologueMethod)->invoke($instance, $content);
+        return $this->sanitizeAssistantContentMethod->invoke($instance, $content);
     }
 }
