@@ -3,7 +3,7 @@
 namespace App\Modules\Chat\Adapters;
 
 use App\Modules\Chat\Contracts\ChatProviderInterface;
-use Exception;
+use App\Modules\Chat\Tools\InfrastructureException;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -43,7 +43,7 @@ class MimoAdapterChatProvider implements ChatProviderInterface
             $response = $this->postChatCompletions($payload);
 
             if ($response->failed()) {
-                throw new Exception($this->formatHttpError($response));
+                throw new InfrastructureException($this->formatHttpError($response));
             }
 
             return $response->json();
@@ -72,7 +72,7 @@ class MimoAdapterChatProvider implements ChatProviderInterface
         $response = $this->postChatCompletions($payload);
 
         if ($response->failed()) {
-            throw new Exception($this->formatHttpError($response));
+            throw new InfrastructureException($this->formatHttpError($response));
         }
 
         $data = $response->json();
@@ -116,7 +116,7 @@ class MimoAdapterChatProvider implements ChatProviderInterface
         try {
             return $request->post("{$this->baseUrl}/chat/completions", $payload);
         } catch (\Throwable $e) {
-            throw new Exception('Chat upstream request failed: ' . $e->getMessage(), 0, $e);
+            throw new InfrastructureException('Chat upstream request failed: ' . $e->getMessage(), 0, $e);
         }
     }
 

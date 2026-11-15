@@ -2,7 +2,9 @@
 
 namespace App\Modules\Chat\Tools;
 
+use App\Modules\Chat\Contracts\ToolInterface;
 use App\Modules\Chat\Services\PromptBuilder;
+use App\Modules\Chat\Tools\ToolTrait;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -14,11 +16,23 @@ use Throwable;
  * relevant chunks from the configured collection and returns them so the
  * LLM can incorporate the grounding in its next turn.
  */
-class RetrieveContextTool
+class RetrieveContextTool implements ToolInterface
 {
+    use ToolTrait;
+
     public function __construct(
         protected PromptBuilder $promptBuilder,
     ) {
+    }
+
+    public function name(): string
+    {
+        return 'retrieve_context';
+    }
+
+    public function isWrite(): bool
+    {
+        return false;
     }
 
     /**

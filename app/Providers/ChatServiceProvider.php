@@ -3,6 +3,11 @@
 namespace App\Providers;
 
 use App\Modules\Chat\Adapters\MimoAdapterChatProvider;
+use App\Modules\Chat\Adapters\OllamaChatProvider;
+use App\Modules\Chat\Adapters\FallbackChatProvider;
+use App\Modules\Chat\Services\ChatObservability;
+use App\Modules\Chat\Services\ToolSanitizer;
+use App\Modules\Chat\Tools\ToolSchemaValidator;
 use App\Modules\Chat\Contracts\ChatProviderInterface;
 use App\Modules\Chat\Contracts\CollectionRegistryInterface;
 use App\Modules\Chat\Contracts\ConversationRepositoryInterface;
@@ -36,11 +41,27 @@ class ChatServiceProvider extends ServiceProvider
      */
     public function register()
     {
-        // LLM Provider
+        // LLM Provider — primary Mimo adapter, wrapped with an infrastructure
+        // fallback to the local Ollama provider (HTTP 5xx, connection failure,
+        // network timeout, transport failure only).
         $this->app->bind(ChatProviderInterface::class, function ($app) {
-            return new MimoAdapterChatProvider(
+            $primary = new MimoAdapterChatProvider(
                 baseUrl: config('llm.base_url', env('LLM_BASE_URL', 'http://localhost:8000')),
                 apiKey: config('llm.api_key', env('LLM_API_KEY', '')),
+            );
+
+            $fallback = new OllamaChatProvider(
+                baseUrl: config('chat.fallback.ollama.base_url', config('services.ollama.base_url', 'http://localhost:11434')),
+                apiKey: config('chat.fallback.ollama.api_key', config('services.ollama.api_key', '')),
+                model: config('chat.fallback.ollama.model', 'llama3.1:8b'),
+                timeout: (int) config('chat.fallback.ollama.timeout', 120),
+                connectTimeout: (int) config('chat.fallback.ollama.connect_timeout', 10),
+            );
+
+            return new FallbackChatProvider(
+                primary: $primary,
+                fallback: $fallback,
+                enabled: (bool) config('chat.fallback.enabled', true)
             );
         });
 
@@ -79,18 +100,37 @@ class ChatServiceProvider extends ServiceProvider
             return new JobProfileRegistry();
         });
 
-        // Tool registry (singleton so tools persist across the request)
+        // Tool registry (singleton so tools persist across the request).
+        // Existing tools are registered via their ToolInterface implementations
+        // so the orchestrator can treat every tool uniformly.
         $this->app->singleton(ToolRegistry::class, function ($app) {
-            $registry = new ToolRegistry();
+            $registry = new ToolRegistry($app->make(\Illuminate\Contracts\Config\Repository::class));
+
             $candidatesTool = new CandidatesTool();
-            $registry->register('candidates', $candidatesTool, $candidatesTool->definition());
+            $registry->registerTool($candidatesTool);
             $screenTool = $app->make(ScreenCandidateTool::class);
-            $registry->register('screen_candidate', $screenTool, $screenTool->definition());
+            $registry->registerTool($screenTool);
             $renderTool = new RenderDynamicUiTool();
-            $registry->register('render_dynamic_ui', $renderTool, $renderTool->definition());
+            $registry->registerTool($renderTool);
             $retrieveTool = new RetrieveContextTool($app->make(PromptBuilder::class));
-            $registry->register('retrieve_context', $retrieveTool, $retrieveTool->definition());
+            $registry->registerTool($retrieveTool);
+
             return $registry;
+        });
+
+        // ToolSchemaValidator — strict JSON-Schema validation for tool args.
+        $this->app->bind(ToolSchemaValidator::class, function ($app) {
+            return new ToolSchemaValidator();
+        });
+
+        // ChatObservability — provider-neutral structured metrics.
+        $this->app->bind(ChatObservability::class, function ($app) {
+            return new ChatObservability();
+        });
+
+        // ToolSanitizer — sanitizes tool results before sending them to the model.
+        $this->app->bind(ToolSanitizer::class, function ($app) {
+            return new ToolSanitizer();
         });
 
         // Chat Query Service (orchestrator)
@@ -102,6 +142,8 @@ class ChatServiceProvider extends ServiceProvider
                 retriever: $app->make(RagRetrieverInterface::class),
                 history: $app->make(ConversationHistoryService::class),
                 toolRegistry: $app->make(ToolRegistry::class),
+                observability: $app->make(ChatObservability::class),
+                sanitizer: $app->make(ToolSanitizer::class),
             );
         });
 

@@ -87,9 +87,70 @@ return [
     |
     */
 
+    /*
+    |--------------------------------------------------------------------------
+    | Tool Calling
+    |--------------------------------------------------------------------------
+    |
+    | Native LLM tool calling. Disabled by default to preserve the existing
+    | production behaviour; set CHAT_TOOLS_ENABLED=true (or AI_TOOLS_ENABLED=true)
+    | to opt in. When disabled, resolveTools() returns an empty array and the
+    | existing no-tool provider path is used unchanged.
+    |
+    */
+
     'tools' => [
-        'enabled' => filter_var(env('CHAT_TOOLS_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
-        'max_rounds' => (int) env('CHAT_TOOLS_MAX_ROUNDS', 5),
+        'enabled' => filter_var(env('AI_TOOLS_ENABLED', env('CHAT_TOOLS_ENABLED', false)), FILTER_VALIDATE_BOOLEAN),
+        // Maximum number of tool execution round-trips per user turn.
+        'max_rounds' => (int) env('CHAT_TOOLS_MAX_ROUNDS', 3),
+        // Maximum number of validation-correction attempts for malformed args.
+        'max_validation_attempts' => (int) env('CHAT_TOOLS_MAX_VALIDATION_ATTEMPTS', 2),
+        // Read/write classification used for observability and safety.
+        'default_write_classification' => env('CHAT_TOOLS_DEFAULT_CLASSIFICATION', 'write'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Provider Fallback
+    |--------------------------------------------------------------------------
+    |
+    | When the primary provider fails with an infrastructure error (HTTP 5xx,
+    | connection failure, network timeout, transport failure), the request is
+    | retried against the configured fallback provider. Fallback is NEVER
+    | triggered for schema validation failures, malformed tool calls, unknown
+    | tools, authorization failures, or application/domain exceptions.
+    |
+    */
+
+    'fallback' => [
+        'enabled' => env('CHAT_FALLBACK_ENABLED', true),
+        'provider' => env('CHAT_FALLBACK_PROVIDER', 'ollama'),
+        'ollama' => [
+            'base_url' => env('OLLAMA_BASE_URL', config('services.ollama.base_url', 'http://localhost:11434')),
+            'api_key' => env('OLLAMA_API_KEY', config('services.ollama.api_key', '')),
+            'model' => env('OLLAMA_MODEL', 'llama3.1:8b'),
+            'timeout' => (int) env('OLLAMA_TIMEOUT', 120),
+            'connect_timeout' => (int) env('OLLAMA_CONNECT_TIMEOUT', 10),
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Observability
+    |--------------------------------------------------------------------------
+    |
+    | Provider-neutral structured metrics emitted for every chat turn. Raw
+    | prompts, PII, credentials, tool arguments and tool results are NEVER
+    | logged. Observability failures must never break the chat flow.
+    |
+    */
+
+    'observability' => [
+        'enabled' => env('CHAT_OBSERVABILITY_ENABLED', true),
+        'log_tool_events' => env('CHAT_OBSERVABILITY_LOG_TOOL_EVENTS', true),
+        'log_provider_events' => env('CHAT_OBSERVABILITY_LOG_PROVIDER_EVENTS', true),
+        'log_learning_events' => env('CHAT_OBSERVABILITY_LOG_LEARNING_EVENTS', true),
+        'redact_pii' => env('CHAT_OBSERVABILITY_REDACT_PII', true),
     ],
 
     /*

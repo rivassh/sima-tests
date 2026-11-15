@@ -2,6 +2,8 @@
 
 namespace App\Modules\Chat\Tools;
 
+use App\Modules\Chat\Contracts\ToolInterface;
+use App\Modules\Chat\Tools\ToolTrait;
 use App\Models\Candidate;
 
 /**
@@ -11,8 +13,20 @@ use App\Models\Candidate;
  * a ranked list of matching candidates with real UUIDs and scores.
  * No text parsing of UUIDs needed — structured output only.
  */
-class CandidatesTool
+class CandidatesTool implements ToolInterface
 {
+    use ToolTrait;
+
+    public function name(): string
+    {
+        return 'candidates';
+    }
+
+    public function isWrite(): bool
+    {
+        return false;
+    }
+
     public function definition(): array
     {
         return [

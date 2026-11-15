@@ -2,6 +2,8 @@
 
 namespace App\Modules\Chat\Tools;
 
+use App\Modules\Chat\Contracts\ToolInterface;
+use App\Modules\Chat\Tools\ToolTrait;
 use App\Models\Candidate;
 
 /**
@@ -12,8 +14,20 @@ use App\Models\Candidate;
  * The tool resolves the referenced domain data from the database and returns
  * a self-contained JSON payload the frontend can render directly.
  */
-class RenderDynamicUiTool
+class RenderDynamicUiTool implements ToolInterface
 {
+    use ToolTrait;
+
+    public function name(): string
+    {
+        return 'render_dynamic_ui';
+    }
+
+    public function isWrite(): bool
+    {
+        return false;
+    }
+
     /**
      * The OpenAI function-tool definition for this tool.
      *

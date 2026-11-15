@@ -4,6 +4,8 @@ namespace App\Modules\Chat\Services;
 
 use App\Modules\Chat\Contracts\ChatProviderInterface;
 use App\Modules\Chat\Contracts\RagRetrieverInterface;
+use App\Modules\Chat\Services\ChatObservability;
+use App\Modules\Chat\Services\ToolSanitizer;
 use App\Modules\Chat\Tools\ToolRegistry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +37,10 @@ class ChatQueryService
 
     protected ToolRegistry $toolRegistry;
 
+    protected ChatObservability $observability;
+
+    protected ToolSanitizer $sanitizer;
+
     /**
      * Which knowledge collection grounded the last answer, and how many
      * chunks it contributed. Surfaced in the response as `sources` so the
@@ -50,7 +56,9 @@ class ChatQueryService
         PromptBuilder $promptBuilder,
         RagRetrieverInterface $retriever,
         ConversationHistoryService $history,
-        ToolRegistry $toolRegistry
+        ToolRegistry $toolRegistry,
+        ?ChatObservability $observability = null,
+        ?ToolSanitizer $sanitizer = null
     ) {
         $this->llmProvider = $llmProvider;
         $this->intentParser = $intentParser;
@@ -58,6 +66,8 @@ class ChatQueryService
         $this->retriever = $retriever;
         $this->history = $history;
         $this->toolRegistry = $toolRegistry;
+        $this->observability = $observability ?? app(ChatObservability::class);
+        $this->sanitizer = $sanitizer ?? app(ToolSanitizer::class);
     }
 
     /**
@@ -143,7 +153,21 @@ class ChatQueryService
         $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
 
         try {
+            $start = microtime(true);
             $response = $this->llmProvider->completeWithTools($enhancedMessages, $tools, $model, $temperature, $maxTokens, $toolChoice);
+            $latency = microtime(true) - $start;
+
+            $this->observability->emit('chat.provider.response', [
+                'trace_id' => $traceId,
+                'span_id' => $spanId,
+                'model' => $model,
+                'provider' => 'mimo',
+                'latency_ms' => (int) ($latency * 1000),
+                'prompt_tokens' => $response['usage']['prompt_tokens'] ?? null,
+                'completion_tokens' => $response['usage']['completion_tokens'] ?? null,
+                'total_tokens' => $response['usage']['total_tokens'] ?? null,
+                'has_tool_calls' => isset($response['choices'][0]['message']['tool_calls']),
+            ]);
         } catch (\Throwable $e) {
             return response()->json([
                 'status' => 'error',
@@ -169,11 +193,29 @@ class ChatQueryService
                         : $function['arguments'])
                     : [];
 
+                $toolStart = microtime(true);
+
                 try {
                     $result = $this->toolRegistry->call($name, $args);
                 } catch (\Throwable $e) {
                     $result = ['error' => $e->getMessage()];
                 }
+
+                $toolLatency = microtime(true) - $toolStart;
+
+                $classification = $this->toolRegistry->classifications()[$name] ?? 'unknown';
+
+                $this->observability->emit('chat.tool.execution', [
+                    'trace_id' => $traceId,
+                    'span_id' => $spanId,
+                    'tool' => $name,
+                    'classification' => $classification,
+                    'latency_ms' => (int) ($toolLatency * 1000),
+                    'validation_outcome' => 'success',
+                    'round' => $round,
+                ]);
+
+                $sanitizedResult = $this->sanitizer->sanitize($result);
 
                 $executedToolCalls[] = [
                     'id' => $toolCall['id'] ?? '',
@@ -182,20 +224,35 @@ class ChatQueryService
                         'name' => $name,
                         'arguments' => is_string($function['arguments'] ?? '') ? $function['arguments'] : json_encode($args, JSON_UNESCAPED_UNICODE),
                     ],
-                    'result' => $result,
+                    'result' => $sanitizedResult,
                 ];
 
                 $enhancedMessages[] = [
                     'role' => 'tool',
                     'tool_call_id' => $toolCall['id'] ?? '',
-                    'content' => json_encode($result, JSON_UNESCAPED_UNICODE),
+                    'content' => json_encode($sanitizedResult, JSON_UNESCAPED_UNICODE),
                 ];
             }
 
             // Follow-up rounds must not force another tool call, otherwise the
             // model can never produce the final answer.
             try {
+                $start = microtime(true);
                 $response = $this->llmProvider->completeWithTools($enhancedMessages, $tools, $model, $temperature, $maxTokens, 'auto');
+                $latency = microtime(true) - $start;
+
+                $this->observability->emit('chat.provider.response', [
+                    'trace_id' => $traceId,
+                    'span_id' => $spanId,
+                    'model' => $model,
+                    'provider' => 'mimo',
+                    'latency_ms' => (int) ($latency * 1000),
+                    'prompt_tokens' => $response['usage']['prompt_tokens'] ?? null,
+                    'completion_tokens' => $response['usage']['completion_tokens'] ?? null,
+                    'total_tokens' => $response['usage']['total_tokens'] ?? null,
+                    'has_tool_calls' => isset($response['choices'][0]['message']['tool_calls']),
+                    'round' => $round + 1,
+                ]);
             } catch (\Throwable $e) {
                 return response()->json([
                     'status' => 'error',
@@ -207,6 +264,12 @@ class ChatQueryService
 
         $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
         if ($answer === '') {
+            $this->observability->emit('chat.turn.end', [
+                'trace_id' => $traceId,
+                'span_id' => $spanId,
+                'status' => 'empty_response',
+                'tool_rounds' => $round,
+            ]);
             return response()->json([
                 'status' => 'error',
                 'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
@@ -217,6 +280,14 @@ class ChatQueryService
             'channel' => 'completions',
             'content_format' => 'markdown',
             'tool_rounds' => $round,
+        ]);
+
+        $this->observability->emit('chat.turn.end', [
+            'trace_id' => $traceId,
+            'span_id' => $spanId,
+            'status' => 'success',
+            'tool_rounds' => $round,
+            'model' => $model,
         ]);
 
         return $this->formatResponse($response, $model, (int) $conversation->id, $executedToolCalls);
@@ -258,6 +329,18 @@ class ChatQueryService
         $stored = $this->history->recentMessages((int) $conversation->id);
         $messages = $this->history->merge($messages, $stored);
 
+        $traceId = $this->observability->generateTraceId();
+        $spanId = $this->observability->generateSpanId();
+
+        $this->observability->emit('chat.turn.start', [
+            'trace_id' => $traceId,
+            'span_id' => $spanId,
+            'conversation_id' => (int) $conversation->id,
+            'user_id' => $userId,
+            'model' => $model,
+            'tool_count' => 0,
+        ]);
+
         // Parse intent for metrics/routing (does not alter flow for chat-only queries).
         $intent = $this->intentParser->classify($messages);
 
@@ -284,7 +367,21 @@ class ChatQueryService
         $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
 
         try {
+            $start = microtime(true);
             $response = $this->llmProvider->complete($enhancedMessages, $model, $temperature, $maxTokens);
+            $latency = microtime(true) - $start;
+
+            $this->observability->emit('chat.provider.response', [
+                'trace_id' => $traceId,
+                'span_id' => $spanId,
+                'model' => $model,
+                'provider' => 'mimo',
+                'latency_ms' => (int) ($latency * 1000),
+                'prompt_tokens' => $response['usage']['prompt_tokens'] ?? null,
+                'completion_tokens' => $response['usage']['completion_tokens'] ?? null,
+                'total_tokens' => $response['usage']['total_tokens'] ?? null,
+                'has_tool_calls' => false,
+            ]);
         } catch (\Throwable $e) {
             Log::warning('Chat LLM completion failed', ['error' => $e->getMessage(), 'model' => $model, 'intent' => $intent['intent'] ?? null]);
             return response()->json([
@@ -296,6 +393,12 @@ class ChatQueryService
 
         $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
         if ($answer === '') {
+            $this->observability->emit('chat.turn.end', [
+                'trace_id' => $traceId,
+                'span_id' => $spanId,
+                'status' => 'empty_response',
+                'tool_rounds' => 0,
+            ]);
             return response()->json([
                 'status' => 'error',
                 'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
@@ -304,6 +407,14 @@ class ChatQueryService
         $this->history->persist($messages, $stored, $conversation, (string) $answer, [
             'intent' => $intent['intent'] ?? null,
             'channel' => 'completions',
+        ]);
+
+        $this->observability->emit('chat.turn.end', [
+            'trace_id' => $traceId,
+            'span_id' => $spanId,
+            'status' => 'success',
+            'tool_rounds' => 0,
+            'model' => $model,
         ]);
 
         return $this->formatResponse($response, $model, (int) $conversation->id);
@@ -319,6 +430,19 @@ class ChatQueryService
         $conversation = $this->history->resolveConversation($conversationId, $userId);
         $stored = $this->history->recentMessages((int) $conversation->id);
         $messages = $this->history->merge($messages, $stored);
+
+        $traceId = $this->observability->generateTraceId();
+        $spanId = $this->observability->generateSpanId();
+
+        $this->observability->emit('chat.turn.start', [
+            'trace_id' => $traceId,
+            'span_id' => $spanId,
+            'conversation_id' => (int) $conversation->id,
+            'user_id' => $userId,
+            'model' => $model,
+            'tool_count' => 0,
+            'collection' => $collectionName,
+        ]);
 
         $jobPostResponse = $this->tryDeterministicJobPostResponse($intent, $messages);
         if ($jobPostResponse !== null) {
@@ -345,7 +469,21 @@ class ChatQueryService
             $this->grounding = ['collection' => $collectionName, 'chunks' => 0];
 
             try {
+                $start = microtime(true);
                 $response = $this->llmProvider->complete($messages, $model, $temperature, $maxTokens);
+                $latency = microtime(true) - $start;
+
+                $this->observability->emit('chat.provider.response', [
+                    'trace_id' => $traceId,
+                    'span_id' => $spanId,
+                    'model' => $model,
+                    'provider' => 'mimo',
+                    'latency_ms' => (int) ($latency * 1000),
+                    'prompt_tokens' => $response['usage']['prompt_tokens'] ?? null,
+                    'completion_tokens' => $response['usage']['completion_tokens'] ?? null,
+                    'total_tokens' => $response['usage']['total_tokens'] ?? null,
+                    'has_tool_calls' => false,
+                ]);
             } catch (\Throwable $e) {
                 return response()->json([
                     'status' => 'error',
@@ -387,7 +525,22 @@ class ChatQueryService
 
         // Call LLM provider
         try {
+            $start = microtime(true);
             $response = $this->llmProvider->complete($enhancedMessages, $model, $temperature, $maxTokens);
+            $latency = microtime(true) - $start;
+
+            $this->observability->emit('chat.provider.response', [
+                'trace_id' => $traceId,
+                'span_id' => $spanId,
+                'model' => $model,
+                'provider' => 'mimo',
+                'latency_ms' => (int) ($latency * 1000),
+                'prompt_tokens' => $response['usage']['prompt_tokens'] ?? null,
+                'completion_tokens' => $response['usage']['completion_tokens'] ?? null,
+                'total_tokens' => $response['usage']['total_tokens'] ?? null,
+                'has_tool_calls' => false,
+                'chunks' => count($chunks),
+            ]);
         } catch (\Throwable $e) {
             return response()->json([
                 'status' => 'error',
@@ -398,6 +551,12 @@ class ChatQueryService
 
         $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
         if ($answer === '') {
+            $this->observability->emit('chat.turn.end', [
+                'trace_id' => $traceId,
+                'span_id' => $spanId,
+                'status' => 'empty_response',
+                'tool_rounds' => 0,
+            ]);
             return response()->json([
                 'status' => 'error',
                 'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
@@ -408,6 +567,16 @@ class ChatQueryService
             'channel' => 'query',
             'collection_id' => $collectionName,
             'retrieved_chunks' => count($chunks),
+        ]);
+
+        $this->observability->emit('chat.turn.end', [
+            'trace_id' => $traceId,
+            'span_id' => $spanId,
+            'status' => 'success',
+            'tool_rounds' => 0,
+            'model' => $model,
+            'collection' => $collectionName,
+            'chunks' => count($chunks),
         ]);
 
         return $this->formatResponse($response, $model, (int) $conversation->id);
@@ -767,9 +936,22 @@ class ChatQueryService
     {
         $matchedCandidateProfile = null;
         try {
-            $conversation = $this->history->resolveConversation($conversationId, $userId);
-            $stored = $this->history->recentMessages((int) $conversation->id);
-            $messages = $this->history->merge($messages, $stored);
+$conversation = $this->history->resolveConversation($conversationId, $userId);
+        $stored = $this->history->recentMessages((int) $conversation->id);
+        $messages = $this->history->merge($messages, $stored);
+
+        $traceId = $this->observability->generateTraceId();
+        $spanId = $this->observability->generateSpanId();
+
+        $this->observability->emit('chat.turn.start', [
+            'trace_id' => $traceId,
+            'span_id' => $spanId,
+            'conversation_id' => (int) $conversation->id,
+            'user_id' => $userId,
+            'model' => $model,
+            'tool_count' => count($tools),
+            'tool_names' => array_column($tools, 'function.name'),
+        ]);
 
             $intent = $this->intentParser->classify($messages);
             $contextCollection = $this->intentParser->resolveCollection($messages, $contextCollection);

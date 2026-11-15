@@ -2,6 +2,8 @@
 
 namespace App\Modules\Chat\Tools;
 
+use App\Modules\Chat\Contracts\ToolInterface;
+use App\Modules\Chat\Tools\ToolTrait;
 use App\Models\Candidate;
 use App\Services\AI\Agents\CandidateScreeningAgent;
 use App\Services\AI\Contracts\LLMClientInterface;
@@ -13,8 +15,10 @@ use App\Services\Talent\CandidateSourceFactory;
  * Allows the LLM to actively screen candidates found via RAG
  * against the user's specific requirements.
  */
-class ScreenCandidateTool
+class ScreenCandidateTool implements ToolInterface
 {
+    use ToolTrait;
+
     protected CandidateScreeningAgent $agent;
 
     public function __construct(
@@ -22,6 +26,16 @@ class ScreenCandidateTool
         CandidateSourceFactory $sourceFactory
     ) {
         $this->agent = new CandidateScreeningAgent($mimoAdapter, $sourceFactory);
+    }
+
+    public function name(): string
+    {
+        return 'screen_candidate';
+    }
+
+    public function isWrite(): bool
+    {
+        return false;
     }
 
     public function definition(): array
@@ -110,7 +124,7 @@ class ScreenCandidateTool
                 'technical_score' => $result['assessment_data']['technical_score'] ?? 0,
                 'cultural_score' => $result['assessment_data']['cultural_score'] ?? 0,
                 'overall_score' => $result['assessment_data']['overall_score'] ?? 0,
-'shortlisted' => $result['assessment_data']['shortlisted'] ?? false,
+                'shortlisted' => $result['assessment_data']['shortlisted'] ?? false,
                 'reasoning' => $result['assessment_data']['reasoning'] ?? [],
             ];
         } catch (\Throwable $e) {

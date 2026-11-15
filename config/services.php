@@ -52,4 +52,22 @@ return [
         'stream_endpoint' => env('LINKEDIN_STREAM_ENDPOINT', 'https://www.linkedin.com/flagship-web/rsc-action/actions/server-stream-request'),
         'page_size' => env('LINKEDIN_PAGE_SIZE', 20),
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Local Ollama fallback provider
+    |--------------------------------------------------------------------------
+    |
+    | Used as the infrastructure-fallback provider when the primary Mimo
+    | adapter is unreachable (HTTP 5xx, connection failure, network timeout,
+    | transport failure). URLs and credentials are never hardcoded here; they
+    | come from environment variables and the services config.
+    |
+    */
+
+    'ollama' => [
+        'base_url' => env('OLLAMA_BASE_URL', 'http://localhost:11434'),
+        'api_key' => env('OLLAMA_API_KEY', ''),
+        'model' => env('OLLAMA_MODEL', 'llama3.1:8b'),
+    ],
 ];
