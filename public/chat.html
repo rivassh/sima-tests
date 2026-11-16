@@ -424,12 +424,24 @@ async function handleSSEStream(response) {
 }
 
 function handleSSEEvent(event, data) {
+    // Hard guard: never render any reasoning-like field, even if a malicious
+    // or buggy upstream payload carries one.
+    const reasoningKeys = ['reasoning', 'reasoning_content', 'thought', 'thoughts', 'internal_thought', 'analysis', 'chain_of_thought', 'cot'];
+    for (const rk of reasoningKeys) {
+        if (data.hasOwnProperty(rk)) {
+            console.warn('Refusing to render reasoning field in SSE event:', rk);
+            return;
+        }
+    }
+
     switch (event) {
         case 'tool_execution_start':
-            chatDiv.appendChild(renderToolCall(data.tool, data.args));
+            // Only allowlisted tool labels may be shown; raw tool names,
+            // arguments, and sensitive result bodies are never rendered.
+            chatDiv.appendChild(renderToolCall(data.tool_label || data.tool || 'مرحله', null));
             break;
         case 'tool_execution_end':
-            chatDiv.appendChild(renderToolResult(data.tool, data.result));
+            chatDiv.appendChild(renderToolResult(data.tool_label || data.tool || 'مرحله', data.result));
             break;
         case 'assistant_message':
             if (data.content?.trim()) {
@@ -448,15 +460,30 @@ function handleSSEEvent(event, data) {
             showTyping(false);
             const statusDiv = document.createElement('div');
             statusDiv.className = 'typing';
+            // Canonical, server-defined progress steps. Labels are derived
+            // only from known pipeline phases and allowlisted metadata; the
+            // server `message` is used verbatim when present. No model
+            // reasoning/thought text is ever rendered here.
             const steps = {
-                'retrieving context': 'در حال جستجوی داده‌ها...',
-                'context ready': data.chunks + ' قطعه یافت شد',
-                'analyzing request': 'در حال تحلیل درخواست' + (data.message ? ': ' + data.message : ''),
-                'thinking': 'در حال تفکر...',
+                'reviewing': 'در حال بررسی درخواست...',
+                'retrieving_context': 'در حال جستجو در منابع مرتبط...',
+                'context_ready': function(d) { return (d.chunks != null ? d.chunks + ' قطعه یافت شد' : 'اطلاعات مرتبط آماده شد'); },
+                'tool_running': function(d) { return 'در حال انجام: ' + (d.tool_label || d.tool || 'مرحله'); },
+                'tool_done': function(d) { return 'مرحله تکمیل شد' + (d.tool_label ? ' (' + d.tool_label + ')' : ''); },
+                'synthesizing': 'در حال آماده‌سازی پاسخ...',
                 'finalizing': 'در حال نوشتن پاسخ...',
-                'executing tool': 'در حال اجرای ' + (data.tool ? data.tool : '') + '...',
             };
-            statusDiv.textContent = steps[data.step] || data.message || 'در حال پردازش...';
+            // Hard guard: never render any reasoning-like field even if a
+            // malicious or buggy upstream payload carries one.
+            const reasoningKeys = ['reasoning', 'reasoning_content', 'thought', 'thoughts', 'internal_thought', 'analysis', 'chain_of_thought', 'cot'];
+            for (const rk of reasoningKeys) {
+                if (data.hasOwnProperty(rk)) {
+                    console.warn('Refusing to render reasoning field in status event:', rk);
+                    return;
+                }
+            }
+            const stepFn = steps[data.step];
+            statusDiv.textContent = typeof stepFn === 'function' ? stepFn(data) : (stepFn || data.message || 'در حال پردازش...');
             // Replace existing typing indicator or insert new status bubble
             const existing = document.getElementById('status-' + data.step);
             if (existing) {

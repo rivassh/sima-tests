@@ -47,7 +47,7 @@ class MimoAdapterChatProvider implements ChatProviderInterface
                 $this->throwForFailedResponse($response);
             }
 
-            return $response->json();
+            return $this->dropReasoningFields($response->json());
         }
 
         return $this->completeWithTools($messages, $tools, $model, $temperature, $maxTokens);
@@ -76,7 +76,7 @@ class MimoAdapterChatProvider implements ChatProviderInterface
             $this->throwForFailedResponse($response);
         }
 
-        $data = $response->json();
+        $data = $this->dropReasoningFields($response->json());
 
         // Pass through tool_calls / finish_reason / role from upstream
         // so the caller can detect a tool-request and handle it downstream.
@@ -153,5 +153,73 @@ class MimoAdapterChatProvider implements ChatProviderInterface
         }
 
         return trim("Chat request failed: {$status} - {$body}");
+    }
+
+    /**
+     * Strip any reasoning-like fields from a decoded upstream response before
+     * returning it to the caller.
+     *
+     * Defense-in-depth: if the adapter ever starts emitting a separate
+     * reasoning channel (reasoning_content / thought / delta.reasoning_content)
+     * or embedding <think> tags in content, drop them here so they cannot
+     * reach the chat service, SSE stream, or persisted messages.
+     *
+     * @param  mixed  $data  Decoded JSON payload (expected array).
+     * @return mixed
+     */
+    protected function dropReasoningFields(mixed $data): mixed
+    {
+        if (! is_array($data)) {
+            return $data;
+        }
+
+        $forbidden = ['reasoning', 'reasoning_content', 'reasoning_details', 'thought', 'thoughts', 'internal_thought', 'analysis', 'chain_of_thought', 'cot'];
+
+        // Top-level reasoning fields.
+        foreach ($forbidden as $field) {
+            unset($data[$field]);
+        }
+
+        // Per-message reasoning fields (non-streaming choices[0].message).
+        if (isset($data['choices']) && is_array($data['choices'])) {
+            foreach ($data['choices'] as $index => $choice) {
+                if (! is_array($choice)) {
+                    continue;
+                }
+
+                if (isset($choice['message']) && is_array($choice['message'])) {
+                    foreach ($forbidden as $field) {
+                        unset($data['choices'][$index]['message'][$field]);
+                    }
+                }
+
+                // Streaming delta payloads: choices[0].delta.reasoning_content.
+                if (isset($choice['delta']) && is_array($choice['delta'])) {
+                    foreach ($forbidden as $field) {
+                        unset($data['choices'][$index]['delta'][$field]);
+                    }
+                }
+            }
+        }
+
+        // Strip embedded <think> blocks from message content so a model that
+        // embeds CoT in `content` cannot leak it downstream. The chat
+        // service's sanitizer also performs this, but defense-in-depth at
+        // the provider boundary is preferred.
+        $content = $data['choices'][0]['message']['content'] ?? $data['choices'][0]['delta']['content'] ?? null;
+        if (is_string($content) && $content !== '') {
+            $stripped = preg_replace('/<(think|analysis|internal)>.*?(?:<\/\1>|$)/isu', '', $content) ?? $content;
+            $stripped = preg_replace('/\*\*think:\s*.*?\*\*/isu', '', $stripped) ?? $stripped;
+            if ($stripped !== $content) {
+                if (isset($data['choices'][0]['message'])) {
+                    $data['choices'][0]['message']['content'] = $stripped;
+                }
+                if (isset($data['choices'][0]['delta'])) {
+                    $data['choices'][0]['delta']['content'] = $stripped;
+                }
+            }
+        }
+
+        return $data;
     }
 }

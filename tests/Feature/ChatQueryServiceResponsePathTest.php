@@ -142,7 +142,7 @@ class ChatQueryServiceResponsePathTest extends TestCase
 
     public function test_completeWithCollection_no_query_strips_monologue(): void
     {
-        $cotContent = "Reasoning about the answer. The reasoning is internal.";
+        $cotContent = "Reasoning about the answer. The actual answer is 42.";
 
         $this->mockProvider->expects($this->once())
             ->method('complete')
@@ -167,7 +167,7 @@ class ChatQueryServiceResponsePathTest extends TestCase
 
     public function test_completeWithCollection_with_context_strips_monologue(): void
     {
-        $cotContent = "Thinking... Step 1 complete. Phase 2 done. Round 3 final.";
+        $cotContent = "Thinking... Step 1 complete. Phase 2 done. The actual answer is 42.";
 
         $retriever = $this->createMock(RagRetrieverInterface::class);
         $retriever->method('retrieve')->willReturn([
@@ -214,7 +214,7 @@ class ChatQueryServiceResponsePathTest extends TestCase
         $this->assertStringNotContainsString('Round', $assistantContent);
     }
 
-    public function test_completeWithToolsStreaming_strips_monologue_and_removes_thinking_status(): void
+    public function test_completeWithToolsStreaming_strips_monologue_and_emits_canonical_safe_statuses(): void
     {
         $cotContent = "Internal monologue: step 1, phase 2. Final answer here.";
 
@@ -233,7 +233,7 @@ class ChatQueryServiceResponsePathTest extends TestCase
 
         $this->toolRegistry->register('test_tool', fn(array $args) => ['ok' => true], [
             'description' => 'Test tool',
-            'parameters' => ['type' => 'object', 'properties' => []],
+            'parameters' => ['type' => 'object', 'properties' => new \stdClass],
         ]);
 
         $generator = $this->service->completeWithToolsStreaming(
@@ -266,12 +266,36 @@ class ChatQueryServiceResponsePathTest extends TestCase
         $this->assertStringNotContainsString('phase 2', $content);
         $this->assertStringNotContainsString('monologue', $content);
 
-        $statusSteps = array_column($statusEvents, 'data');
-        $thinkingStep = array_filter($statusSteps, fn($d) => ($d['step'] ?? '') === 'thinking');
+        // No forbidden reasoning fields in any event payload.
+        $forbidden = ['reasoning', 'reasoning_content', 'thought', 'thoughts', 'internal_thought', 'analysis', 'chain_of_thought', 'cot'];
+        foreach ($events as $event) {
+            foreach ($forbidden as $field) {
+                $this->assertArrayNotHasKey($field, $event['data'] ?? [], "Forbidden reasoning field '{$field}' must never appear in SSE data.");
+            }
+        }
+
+        // Canonical safe statuses must be emitted in order.
+        $statusSteps = array_map(fn ($e) => $e['data']['step'], $statusEvents);
+        $this->assertContains('reviewing', $statusSteps, 'canonical reviewing status must be emitted');
+        $this->assertContains('tool_running', $statusSteps, 'canonical tool_running status must be emitted');
+        $this->assertContains('tool_done', $statusSteps, 'canonical tool_done status must be emitted');
+        $this->assertContains('synthesizing', $statusSteps, 'canonical synthesizing status must be emitted');
+        $this->assertContains('finalizing', $statusSteps, 'canonical finalizing status must be emitted');
+
+        // Tool status must carry an allowlisted label, never raw args/sensitive data.
+        $toolRunning = array_filter($statusEvents, fn ($e) => ($e['data']['step'] ?? '') === 'tool_running');
+        $this->assertNotEmpty($toolRunning, 'tool_running status must be emitted for the executed tool');
+        foreach ($toolRunning as $status) {
+            $this->assertArrayHasKey('tool_label', $status['data']['meta'] ?? [], 'tool_running status must carry an allowlisted tool_label');
+            $this->assertArrayNotHasKey('args', $status['data'] ?? [], 'tool_running status must never carry raw tool args');
+        }
+
+        // Legacy 'thinking' loading-dot status must never be emitted.
+        $thinkingStep = array_filter($statusSteps, fn ($d) => $d === 'thinking');
         $this->assertEmpty($thinkingStep, 'thinking status event (loading dots) must be removed');
     }
 
-    public function test_completeStream_strips_monologue_and_removes_thinking_status(): void
+    public function test_completeStream_strips_monologue_and_emits_canonical_safe_statuses(): void
     {
         $cotContent = "Monologue: internal thinking. The actual answer.";
 
@@ -303,7 +327,21 @@ class ChatQueryServiceResponsePathTest extends TestCase
         $content = $assistantEvent['data']['content'];
         $this->assertStringNotContainsString('thinking', $content);
 
-        $statusSteps = array_column($statusEvents, 'data');
+        // No forbidden reasoning fields in any event payload.
+        $forbidden = ['reasoning', 'reasoning_content', 'thought', 'thoughts', 'internal_thought', 'analysis', 'chain_of_thought', 'cot'];
+        foreach ($events as $event) {
+            foreach ($forbidden as $field) {
+                $this->assertArrayNotHasKey($field, $event['data'] ?? [], "Forbidden reasoning field '{$field}' must never appear in SSE data.");
+            }
+        }
+
+        // Canonical safe statuses must be emitted in order.
+        $statusSteps = array_map(fn ($e) => $e['data']['step'], $statusEvents);
+        $this->assertContains('reviewing', $statusSteps, 'canonical reviewing status must be emitted');
+        $this->assertContains('synthesizing', $statusSteps, 'canonical synthesizing status must be emitted');
+        $this->assertContains('finalizing', $statusSteps, 'canonical finalizing status must be emitted');
+
+        // Legacy 'thinking' loading-dot status must never be emitted.
         $thinkingStep = array_filter($statusSteps, fn($d) => ($d['step'] ?? '') === 'thinking');
         $this->assertEmpty($thinkingStep, 'thinking status event (loading dots) must be removed');
     }

@@ -14,8 +14,37 @@ All notable changes to this project will be documented in this file.
   `chat_conversations.context` column is an additive, nullable JSON field with a
   safe Eloquent cast and reversible migration
   (`database/migrations/2026_11_15_000000_add_context_to_chat_conversations_table.php:1`).
+- **Canonical progress-status vocabulary and reasoning hardening.** Added
+  `App\...\Chat\...\Services\ProgressStatus` as the single source of truth for
+  chat progress SSE events. Status text is server-defined and derived only from
+  known pipeline phases and allowlisted tool labels — never from model output,
+  reasoning, or free-form LLM text — so no chain-of-thought can leak through a
+  "progress" label (`app/Modules/Chat/Services/ProgressStatus.php:1`). Added unit
+  coverage for the vocabulary and the sanitizer (`tests/Feature/ProgressStatusTest.php:1`,
+  `tests/Feature/ChatQueryServiceStripMonologueTest.php:1`).
 
 ### Changed
+
+- **Chat progress statuses are canonical and reasoning-proof.** The orchestrator
+  now emits only steps declared in `ProgressStatus::STEPS` (`reviewing`,
+  `retrieving_context`, `context_ready`, `tool_running`, `tool_done`,
+  `synthesizing`, `finalizing`) via the `statusEvent()` helper. Legacy
+  non-canonical steps (`analyzing`, `context`, `preparing_answer`,
+  `preparing_candidate_search`, `executing tool`) are removed. Tool progress
+  events carry an allowlisted `tool_label` and never raw tool names, arguments,
+  or sensitive result bodies. Both the public `chat.html` and the Blade
+  `chat.blade.php` frontends were updated to the canonical map and now drop any
+  reasoning-like field (`reasoning`, `reasoning_content`, `thought`, `analysis`,
+  `chain_of_thought`, `cot`, …) from any SSE payload before rendering
+  (`app/Modules/Chat/Services/ChatQueryService.php:1188`,
+  `public/chat.html:426`, `resources/views/chat.blade.php:1042`).
+- **Upstream reasoning fields are dropped at the provider boundary.**
+  `MimoAdapterChatProvider::complete()` now runs its response through
+  `dropReasoningFields()` before returning, stripping top-level, per-message,
+  and streaming-delta reasoning fields plus embedded
+  `` content. Reasoning is never forwarded to the chat service, the SSE
+  stream, or persisted messages
+  (`app/Modules/Chat/Adapters/MimoAdapterChatProvider.php:139`).
 
 - **Tool calling is flag-authoritative.** Caller-supplied tool definitions no
   longer bypass `chat.tools.enabled`; when the flag is off, the existing no-tool

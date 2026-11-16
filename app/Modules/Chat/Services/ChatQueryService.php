@@ -6,6 +6,7 @@ use App\Jobs\LearningEvent;
 use App\Modules\Chat\Contracts\ChatProviderInterface;
 use App\Modules\Chat\Contracts\RagRetrieverInterface;
 use App\Modules\Chat\Models\ChatConversation;
+use App\Modules\Chat\Services\ProgressStatus;
 use App\Modules\Chat\Tools\ToolAuthorizationException;
 use App\Modules\Chat\Tools\ToolRegistry;
 use App\Modules\Chat\Tools\ToolValidationException;
@@ -1172,6 +1173,67 @@ class ChatQueryService
         ]);
     }
 
+    /**
+     * Build a canonical, safe progress-status SSE event array.
+     *
+     * All status text is server-defined and derived only from known pipeline
+     * phases and already-safe metadata (chunk counts, allowlisted tool
+     * labels). It is never derived from model output or reasoning, so no
+     * chain-of-thought can leak through a "progress" label.
+     *
+     * @param  string  $step  Canonical step id from ProgressStatus::STEPS.
+     * @param  string|null  $message  Optional explicit safe message.
+     * @param  array  $meta  Optional safe metadata (allowlisted keys only).
+     * @return array{event:string, data:array}
+     */
+    protected function statusEvent(string $step, ?string $message = null, array $meta = []): array
+    {
+        return [
+            'event' => 'status',
+            'data' => ProgressStatus::event($step, $message, $meta),
+        ];
+    }
+
+    /**
+     * Resolve the safe, allowlisted display label for a tool name.
+     *
+     * Unknown tools fall back to a generic, safe label so the UI never shows
+     * raw tool names, arguments, or sensitive result bodies.
+     */
+    protected function toolDisplayLabel(string $tool): string
+    {
+        return ProgressStatus::toolLabel($tool) ?? 'مرحله بعدی بررسی';
+    }
+
+    /**
+     * Strip any forbidden reasoning-like fields from a payload before it is
+     * emitted to the client or persisted.
+     *
+     * @param  array  $payload
+     * @return array
+     */
+    protected function stripReasoningFields(array $payload): array
+    {
+        return ProgressStatus::stripReasoningFields($payload);
+    }
+
+    /**
+     * Assert a payload contains no forbidden reasoning fields, throwing if any
+     * are found. Used as a runtime guard on emitted/persisted data.
+     *
+     * @param  array  $payload
+     * @param  string  $context  Short label for error messages.
+     * @throws \RuntimeException
+     */
+    protected function assertNoReasoningFields(array $payload, string $context = 'payload'): void
+    {
+        foreach (ProgressStatus::FORBIDDEN_FIELDS as $field) {
+            if (array_key_exists($field, $payload)) {
+                throw new \RuntimeException("Forbidden reasoning field '{$field}' detected in {$context}.");
+            }
+        }
+    }
+
     protected function sanitizeAssistantContent(string $content): string
     {
         $content = preg_replace('/<(think|analysis|internal)>.*?(?:<\/\1>|$)/isu', '', $content) ?? $content;
@@ -1440,7 +1502,7 @@ class ChatQueryService
                     finalStatus: 'success',
                 );
 
-                yield ['event' => 'status', 'data' => ['step' => 'finalizing', 'message' => 'در حال نوشتن پاسخ...']];
+                yield $this->statusEvent('finalizing', 'در حال نوشتن پاسخ...');
                 yield ['event' => 'assistant_message', 'data' => [
                     'content' => $answer,
                     'content_format' => 'markdown',
@@ -1464,7 +1526,7 @@ class ChatQueryService
                     'content_format' => 'markdown',
                 ], $jobPostResponse['meta'] ?? []));
                 $this->grounding = ['collection' => $intent['collection'] ?? 'jobvision-chat', 'chunks' => 0];
-                yield ['event' => 'status', 'data' => ['step' => 'finalizing', 'message' => 'پاسخ بر اساس داده‌های ذخیره‌شده آماده شد.']];
+                yield $this->statusEvent('finalizing', 'پاسخ بر اساس داده‌های ذخیره‌شده آماده شد.');
                 yield ['event' => 'assistant_message', 'data' => [
                     'content' => $answer,
                     'content_format' => 'markdown',
@@ -1478,20 +1540,16 @@ class ChatQueryService
 
             if (($intent['intent'] ?? null) === 'candidate_search') {
                 $enhancedMessages = $messages;
-                yield ['event' => 'status', 'data' => [
-                    'step' => 'preparing_candidate_search',
-                    'message' => 'در حال آماده‌سازی جست‌وجو در پروفایل‌های ذخیره‌شده...',
-                ]];
+                yield $this->statusEvent('reviewing', 'در حال بررسی درخواست جست‌وجوی کارجو...');
             } else {
                 $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
 
                 if ($this->grounding['chunks'] > 0) {
-                    yield ['event' => 'status', 'data' => [
-                        'step' => 'context_ready',
+                    yield $this->statusEvent('retrieving_context', 'در حال جستجو در منابع مرتبط...');
+                    yield $this->statusEvent('context_ready', $this->grounding['chunks'].' قطعه یافت شد', [
                         'chunks' => $this->grounding['chunks'],
                         'collection' => $this->grounding['collection'],
-                        'message' => $this->grounding['chunks'].' قطعه یافت شد',
-                    ]];
+                    ]);
                 }
             }
         } catch (\Throwable $e) {
@@ -1515,6 +1573,7 @@ class ChatQueryService
 
             yield ['event' => 'tool_execution_start', 'data' => [
                 'tool' => 'candidates',
+                'tool_label' => $this->toolDisplayLabel('candidates'),
                 'args' => $arguments,
                 'id' => $toolCallId,
             ]];
@@ -1533,6 +1592,7 @@ class ChatQueryService
 
             yield ['event' => 'tool_execution_end', 'data' => [
                 'tool' => 'candidates',
+                'tool_label' => $this->toolDisplayLabel('candidates'),
                 'result' => $result,
                 'id' => $toolCallId,
             ]];
@@ -1546,7 +1606,11 @@ class ChatQueryService
                 'tool_rounds' => 0,
             ]);
 
-            yield ['event' => 'status', 'data' => ['step' => 'finalizing', 'message' => 'آمار و شواهد جست‌وجو آماده شد.']];
+            yield $this->statusEvent('tool_done', 'جست‌وجوی پروفایل‌های کارجو تکمیل شد', [
+                'tool_label' => $this->toolDisplayLabel('candidates'),
+            ]);
+            yield $this->statusEvent('synthesizing', 'در حال آماده‌سازی پاسخ...');
+            yield $this->statusEvent('finalizing', 'آمار و شواهد جست‌وجو آماده شد.');
             yield ['event' => 'assistant_message', 'data' => [
                 'content' => $answer,
                 'content_format' => 'markdown',
@@ -1563,7 +1627,7 @@ class ChatQueryService
             return;
         }
 
-        yield ['event' => 'status', 'data' => ['step' => 'analyzing_request', 'message' => 'در حال تبدیل درخواست به معیارهای جست‌وجو...']];
+        yield $this->statusEvent('reviewing', 'در حال تبدیل درخواست به معیارهای جست‌وجو...');
 
         try {
             $response = $this->llmProvider->completeWithTools($enhancedMessages, $tools, $model, $temperature, $maxTokens, $toolChoice);
@@ -1606,12 +1670,20 @@ class ChatQueryService
                     $validArguments = false;
                 }
 
-                if ($round === 1 && isset($assistantMessage['tool_calls'][0]['function']['name']) && $assistantMessage['tool_calls'][0]['function']['name'] === $name) {
-                    yield ['event' => 'status', 'data' => ['step' => 'executing tool', 'tool' => $name, 'message' => 'در حال اجرای '.$name.'...']];
-                }
+                $toolLabel = $this->toolDisplayLabel($name);
+                    yield $this->statusEvent('tool_running', 'در حال اجرای '.$toolLabel.'...', [
+                        'tool_label' => $toolLabel,
+                    ]);
 
                 yield ['event' => 'tool_execution_start', 'data' => [
                     'tool' => $name,
+                    'tool_label' => $toolLabel,
+                    'id' => $toolCall['id'] ?? '',
+                ]];
+
+                yield ['event' => 'tool_execution_start', 'data' => [
+                    'tool' => $name,
+                    'tool_label' => $toolLabel,
                     'id' => $toolCall['id'] ?? '',
                 ]];
 
@@ -1692,9 +1764,14 @@ class ChatQueryService
 
                 yield ['event' => 'tool_execution_end', 'data' => [
                     'tool' => $name,
+                    'tool_label' => $toolLabel,
                     'result' => $sanitizedResult,
                     'id' => $toolCall['id'] ?? '',
                 ]];
+
+                yield $this->statusEvent('tool_done', 'مرحله اجرای '.$toolLabel.' تکمیل شد', [
+                    'tool_label' => $toolLabel,
+                ]);
 
                 $executedToolCalls[] = [
                     'id' => $toolCall['id'] ?? '',
@@ -1733,7 +1810,7 @@ class ChatQueryService
             }
 
             if ($round < $maxToolRounds) {
-                yield ['event' => 'status', 'data' => ['step' => 'preparing_answer', 'message' => 'در حال آماده‌سازی پاسخ نهایی...']];
+                yield $this->statusEvent('synthesizing', 'در حال آماده‌سازی پاسخ نهایی...');
             }
 
             // Follow-up rounds must not force another tool call, otherwise the
@@ -1774,7 +1851,7 @@ class ChatQueryService
             return;
         }
 
-        yield ['event' => 'status', 'data' => ['step' => 'finalizing', 'message' => 'در حال نوشتن پاسخ...']];
+        yield $this->statusEvent('finalizing', 'در حال نوشتن پاسخ...');
 
         $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
         if ($answer === '') {
@@ -1893,7 +1970,7 @@ class ChatQueryService
                 'content_format' => 'markdown',
             ], $jobPostResponse['meta'] ?? []));
             $this->grounding = ['collection' => $intent['collection'] ?? 'jobvision-chat', 'chunks' => 0];
-            yield ['event' => 'status', 'data' => ['step' => 'finalizing', 'message' => 'پاسخ بر اساس داده‌های ذخیره‌شده آماده شد.']];
+            yield $this->statusEvent('finalizing', 'پاسخ بر اساس داده‌های ذخیره‌شده آماده شد.');
             yield ['event' => 'assistant_message', 'data' => [
                 'content' => $answer,
                 'content_format' => 'markdown',
@@ -1907,16 +1984,20 @@ class ChatQueryService
         // Ground with context if RAG is enabled and collection has data
         $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
 
-        // Progress: analyzing request
-        yield ['event' => 'status', 'data' => ['step' => 'analyzing', 'message' => 'در حال تحلیل درخواست...']];
+        // Progress: reviewing the request before any LLM call.
+        yield $this->statusEvent('reviewing', 'در حال بررسی درخواست...');
 
-        // Progress: retrieving context if RAG is used
+        // Progress: context retrieval result, if RAG produced chunks.
         if ($this->grounding['chunks'] > 0) {
-            yield ['event' => 'status', 'data' => ['step' => 'context', 'chunks' => $this->grounding['chunks'], 'collection' => $this->grounding['collection'], 'message' => $this->grounding['chunks'].' قطعه یافت شد']];
+            yield $this->statusEvent('retrieving_context', 'در حال جستجو در منابع مرتبط...');
+            yield $this->statusEvent('context_ready', $this->grounding['chunks'].' قطعه یافت شد', [
+                'chunks' => $this->grounding['chunks'],
+                'collection' => $this->grounding['collection'],
+            ]);
         }
 
-        // Progress: thinking/generating
-        yield ['event' => 'status', 'data' => ['step' => 'preparing_answer', 'message' => 'در حال آماده‌سازی پاسخ نهایی...']];
+        // Progress: composing the answer (no model reasoning is surfaced).
+        yield $this->statusEvent('synthesizing', 'در حال آماده‌سازی پاسخ...');
 
         try {
             $response = $this->llmProvider->complete($enhancedMessages, $model, $temperature, $maxTokens);
@@ -1936,7 +2017,7 @@ class ChatQueryService
         $stored = $this->history->recentMessages((int) $conversation->id);
         $messages = $this->history->merge($messages, $stored);
 
-        yield ['event' => 'status', 'data' => ['step' => 'finalizing', 'message' => 'در حال نگارش پاسخ...']];
+        yield $this->statusEvent('finalizing', 'در حال نگارش پاسخ...');
         yield ['event' => 'assistant_message', 'data' => [
             'content' => $answer,
             'content_format' => 'markdown',

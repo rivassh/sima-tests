@@ -461,7 +461,7 @@
 <script src="/js/vendor/marked.min.js"></script>
 <script src="/js/vendor/purify.min.js"></script>
 <script>
-    const ENDPOINT = '/api/v1/chat/completions';
+    const ENDPOINT = '/api/v2/chat/completions';
     const COLLECTION_ENDPOINT = '/api/v1/chat/collect';
     const COLLECT_STATUS_ENDPOINT = '/api/v1/chat/collect/status';
     const STATS_ENDPOINT = '/api/v1/chat/stats';
@@ -678,9 +678,10 @@
             if (menuWrap) menuWrap.classList.remove('hidden');
             loadStats();
         } else {
-            sendEl.disabled = true;
-            inputEl.disabled = true;
-            inputEl.placeholder = 'ابتدا وارد حساب کاربری شوید...';
+            // Allow chat without auth (v2 endpoint doesn't require it)
+            sendEl.disabled = false;
+            inputEl.disabled = false;
+            inputEl.placeholder = 'پیام خود را بنویسید... (اختیاری: برای آمارها و همگام‌سازی، وارد شوید)';
             setAuthStatus('');
             if (clearBtn) { clearBtn.textContent = 'ورود'; clearBtn.dataset.mode = 'login'; clearBtn.classList.remove('hidden'); }
             if (menuWrap) menuWrap.classList.add('hidden');
@@ -1034,9 +1035,30 @@
             }
 
             if (event === 'status') {
-                const message = data.step === 'preparing_answer' || data.step === 'thinking'
-                    ? 'در حال آماده‌سازی پاسخ نهایی...'
-                    : data.message;
+                // Canonical, server-defined progress steps. Labels derive only
+                // from known pipeline phases and allowlisted metadata; the
+                // server `message` is used verbatim when present. No model
+                // reasoning/thought text is ever rendered here.
+                const steps = {
+                    'reviewing': 'در حال بررسی درخواست...',
+                    'retrieving_context': 'در حال جستجو در منابع مرتبط...',
+                    'context_ready': (d.chunks != null ? d.chunks + ' قطعه یافت شد' : 'اطلاعات مرتبط آماده شد'),
+                    'tool_running': 'در حال انجام: ' + (d.tool_label || d.tool || 'مرحله'),
+                    'tool_done': 'مرحله تکمیل شد' + (d.tool_label ? ' (' + d.tool_label + ')' : ''),
+                    'synthesizing': 'در حال آماده‌سازی پاسخ...',
+                    'finalizing': 'در حال نوشتن پاسخ...',
+                };
+                // Hard guard: never render any reasoning-like field even if a
+                // malicious or buggy upstream payload carries one.
+                const reasoningKeys = ['reasoning', 'reasoning_content', 'thought', 'thoughts', 'internal_thought', 'analysis', 'chain_of_thought', 'cot'];
+                for (const rk of reasoningKeys) {
+                    if (data.hasOwnProperty(rk)) {
+                        console.warn('Refusing to render reasoning field in status event:', rk);
+                        return;
+                    }
+                }
+                const stepFn = steps[data.step];
+                const message = typeof stepFn === 'function' ? stepFn(data) : (stepFn || data.message || 'در حال پردازش...');
                 updateProgressIndicator(typing, message);
             } else if (event === 'tool_execution_start') {
                 const messages = {
@@ -1060,6 +1082,13 @@
                     updateProgressIndicator(typing, `${data.result.matched_count} مورد دارای نشانهٔ اولیه است؛ در حال بررسی شواهد...`);
                 }
             } else if (event === 'assistant_message') {
+                // Guard: assistant_message must never carry reasoning-like fields.
+                const reasoningKeys = ['reasoning', 'reasoning_content', 'thought', 'thoughts', 'internal_thought', 'analysis', 'chain_of_thought', 'cot'];
+                for (const rk of reasoningKeys) {
+                    if (data.hasOwnProperty(rk)) {
+                        throw new Error('پاسخ حاوی اطلاعات داخلی غیرمجاز است.');
+                    }
+                }
                 answer = data.content || '';
                 answerFormat = data.content_format || 'markdown';
             } else if (event === 'error') {
