@@ -21,29 +21,16 @@ services:
         mem_limit: 640m
         volumes:
             - './:/var/www/websites/sima:cached'
-            - './.env:/var/www/websites/sima/.env:ro'
+#            - './.env:/var/www/websites/sima/.env:ro'
         restart: unless-stopped
         networks:
             - sima-dev
-        environment:
-            - APP_NAME=ســـیــمـا
-            - APP_ENV=local
-            - APP_DEBUG=true
-            - APP_URL=http://localhost:8015
-            - DB_CONNECTION=pgsql
-            - DB_HOST=sima-db
-            - DB_PORT=5432
-            - DB_DATABASE=sima
-            - DB_USERNAME=sima
-            - DB_PASSWORD=secret
-            - CACHE_STORE=database
-            - QUEUE_CONNECTION=database
-            - SESSION_DRIVER=file
         ports:
-            - "8089:9000"
+            - "8016:8000"
         depends_on:
-            - sima-db
+            - sima-db-dev
         profiles: ["app"]
+        entrypoint: sh -c "php artisan serve --host=0.0.0.0"
 
     sima-nginx:
         image: nginx:alpine
@@ -86,14 +73,14 @@ services:
             - QUEUE_CONNECTION=sync
         command: ["tail", "-f", "/dev/null"]
         depends_on:
-            - sima-db
+            - sima-db-dev
         profiles: ["app", "test"]
 
     # ----------------------------------------------------------------------
     # Optional: PostgreSQL with pgvector for AI/embeddings
     # Enable with: docker compose -f docker-compose.dev.yml --profile db up -d
     # ----------------------------------------------------------------------
-    sima-db:
+    sima-db-dev:
         image: pgvector/pgvector:pg16
         container_name: sima-db-dev
         restart: unless-stopped
@@ -150,14 +137,15 @@ services:
         ports:
             - '8087:80'
         environment:
-            - PMA_HOST=sima-db
+            - PMA_HOST=sima-db-dev
+
             - PMA_PORT=5432
             - POSTGRES_USER=sima
             - POSTGRES_PASSWORD=secret
         networks:
             - sima-dev
         depends_on:
-            - sima-db
+            - sima-db-dev
 
 networks:
     sima-dev:

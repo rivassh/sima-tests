@@ -69,11 +69,16 @@ class RetrieveContextTool implements ToolInterface
 
         $context = $this->promptBuilder->formatContext($chunks);
 
-        $sources = array_map(function (array $chunk) {
+        $sources = array_map(function ($chunk) {
+            // Chunks may be arrays or stdClass objects from the retriever
+            $collection = is_array($chunk) ? ($chunk['collection'] ?? 'unknown') : ($chunk->collection ?? 'unknown');
+            $score = is_array($chunk) ? ($chunk['score'] ?? 0) : ($chunk->score ?? 0);
+            $content = is_array($chunk) ? ($chunk['content'] ?? $chunk['text'] ?? '') : ($chunk->content ?? $chunk->text ?? '');
+            
             return [
-                'collection' => $chunk['collection'] ?? 'unknown',
-                'score' => (float) ($chunk['score'] ?? 0),
-                'excerpt' => substr($chunk['content'] ?? $chunk['text'] ?? '', 0, 500),
+                'collection' => $collection,
+                'score' => (float) $score,
+                'excerpt' => substr($content, 0, 500),
             ];
         }, $chunks);
 

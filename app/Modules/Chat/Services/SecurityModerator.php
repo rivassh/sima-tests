@@ -34,8 +34,8 @@ class SecurityModerator
      */
     protected const PII_PATTERNS = [
         '/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/i',
-        '/(\+?98|0)?9\d{9}/i',
-        '/[0-9]{5,10}/',
+        '/(\+?98|0)?9\d{9}/i',  // Iranian mobile numbers
+        '/\b\d{13,16}\b/i',      // Credit card-like numbers (13-16 digits)
     ];
 
     /**

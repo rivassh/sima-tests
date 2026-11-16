@@ -188,10 +188,137 @@
         box-shadow: var(--widget-shadow);
         white-space: normal;
     }
-    .msg.assistant .bubble a { color: var(--brand); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
-    .msg.assistant .bubble a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 2px; }
 
-    .typing { display: inline-flex; gap: .25rem; padding: .2rem 0; }
+    /* Collapsible widget accordion */
+    .msg .bubble.widget .widget-collapsible {
+        border: 1px solid var(--widget-border);
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--surface);
+    }
+    .msg .bubble.widget .widget-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.75rem 1rem;
+        background: var(--widget-bg);
+        border-bottom: 1px solid var(--widget-border);
+        cursor: pointer;
+        user-select: none;
+        transition: background-color 0.15s ease;
+    }
+    .msg .bubble.widget .widget-header:hover {
+        background: var(--muted);
+    }
+    .msg .bubble.widget .widget-header:focus-visible {
+        outline: 2px solid var(--brand);
+        outline-offset: -2px;
+    }
+    .msg .bubble.widget .widget-title {
+        font-weight: 600;
+        color: var(--text);
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    .msg .bubble.widget .widget-toggle {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--surface);
+        color: var(--text);
+        transition: transform 0.2s ease, background-color 0.15s ease;
+    }
+    .msg .bubble.widget .widget-toggle svg {
+        width: 16px;
+        height: 16px;
+        stroke: currentColor;
+    }
+    .msg .bubble.widget .widget-collapsible.collapsed .widget-toggle {
+        transform: rotate(-90deg);
+    }
+    .msg .bubble.widget .widget-content {
+        padding: 1rem;
+        overflow: hidden;
+        transition: max-height 0.3s ease-out, opacity 0.2s ease, padding 0.3s ease;
+    }
+    .msg .bubble.widget .widget-collapsible.collapsed .widget-content {
+        max-height: 0;
+        padding-top: 0;
+        padding-bottom: 0;
+        opacity: 0;
+        pointer-events: none;
+    }
+    .msg .bubble.widget .widget-summary {
+        font-size: 0.875rem;
+        color: var(--muted);
+        margin-top: 0.25rem;
+    }
+
+    /* Screening result widget */
+    .msg .bubble.widget .screening-widget {
+        border: 1px solid var(--widget-border);
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--surface);
+    }
+    .msg .bubble.widget .screening-header {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        padding: 0.75rem 1rem;
+        background: var(--widget-bg);
+        border-bottom: 1px solid var(--widget-border);
+    }
+    .msg .bubble.widget .screening-name {
+        font-weight: 600;
+        color: var(--text);
+        font-size: 1rem;
+    }
+    .msg .bubble.widget .screening-scores {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+    .msg .bubble.widget .screening-scores .score {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.25rem 0.5rem;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        font-size: 0.8rem;
+        color: var(--text);
+    }
+    .msg .bubble.widget .screening-scores .score.technical { border-color: #3b82f6; color: #3b82f6; }
+    .msg .bubble.widget .screening-scores .score.cultural { border-color: #8b5cf6; color: #8b5cf6; }
+    .msg .bubble.widget .screening-scores .score.overall { border-color: #10b981; color: #10b981; font-weight: 600; }
+    .msg .bubble.widget .screening-scores .score.shortlisted { border-color: #f59e0b; color: #f59e0b; }
+    .msg .bubble.widget .screening-reasoning-wrapper {
+        padding: 1rem;
+    }
+    .msg .bubble.widget .screening-reasoning {
+        margin: 0;
+        padding-right: 1.5rem;
+        font-size: 0.875rem;
+        color: var(--text);
+    }
+    .msg .bubble.widget .screening-reasoning li {
+        margin-bottom: 0.25rem;
+        line-height: 1.5;
+    }
+    .msg .bubble.widget .screening-no-reasoning {
+        margin: 0;
+        color: var(--muted);
+        font-style: italic;
+        font-size: 0.875rem;
+    }
+    .msg.assistant .copy-btn:hover { background: var(--brand-soft); border-color: var(--brand); }
+    .msg.assistant .copy-btn svg { width: 14px; height: 14px; }
     .typing span {
         width: 7px; height: 7px; border-radius: 50%;
         background: var(--muted);
@@ -861,8 +988,55 @@
 
         const bubble = document.createElement('div');
         bubble.className = role === 'assistant' ? 'bubble widget' : 'bubble';
+
         if (role === 'assistant') {
-            bubble.innerHTML = renderResponseContent(content || '', format);
+            const renderedContent = renderResponseContent(content || '', format);
+
+            // Detect if content is a widget (structured content with lists, buttons, etc.)
+            const isWidget = /<(ol|ul|li|button|table|details)/i.test(renderedContent);
+
+            if (isWidget) {
+                // Wrap widget content in collapsible accordion
+                const summary = extractWidgetSummary(renderedContent);
+                bubble.innerHTML = `
+                    <div class="widget-collapsible" data-collapsed="true">
+                        <div class="widget-header" tabindex="0" role="button" aria-expanded="false" aria-controls="widget-content-${Date.now()}">
+                            <div>
+                                <div class="widget-title">${summary.title}</div>
+                                <div class="widget-summary">${summary.description}</div>
+                            </div>
+                            <button class="widget-toggle" aria-label="باز و بسته کردن">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                            </button>
+                        </div>
+                        <div id="widget-content-${Date.now()}" class="widget-content" role="region" aria-hidden="true">
+                            ${renderedContent}
+                        </div>
+                    </div>
+                `;
+
+                // Add click handler for collapsible
+                const collapsible = bubble.querySelector('.widget-collapsible');
+                const header = collapsible.querySelector('.widget-header');
+                const content = collapsible.querySelector('.widget-content');
+                const toggleBtn = collapsible.querySelector('.widget-toggle');
+
+                const toggle = () => {
+                    const isCollapsed = collapsible.classList.toggle('collapsed');
+                    header.setAttribute('aria-expanded', !isCollapsed);
+                    content.setAttribute('aria-hidden', isCollapsed);
+                };
+
+                header.addEventListener('click', toggle);
+                header.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        toggle();
+                    }
+                });
+            } else {
+                bubble.innerHTML = renderedContent;
+            }
         } else {
             bubble.textContent = content;
         }
@@ -960,6 +1134,32 @@
         return renderer(content ?? '');
     }
 
+    /**
+     * Extract a brief summary from widget content for the collapsible header.
+     * @param {string} html - Rendered HTML content.
+     * @returns {title: string, description: string} - Object with title and description
+     */
+    function extractWidgetSummary(html) {
+        const temp = document.createElement('div');
+        temp.innerHTML = html;
+
+        // Try to find a meaningful title
+        let title = 'جزئیات درخواست';
+        const h1 = temp.querySelector('h1, h2, h3, h4, strong, b');
+        if (h1 && h1.textContent.trim()) {
+            title = h1.textContent.trim().slice(0, 60);
+        }
+
+        // Try to find a description from first paragraph or list item
+        let description = 'برای مشاهده جزئیات باز کنید';
+        const firstP = temp.querySelector('p, li, td');
+        if (firstP && firstP.textContent.trim()) {
+            description = firstP.textContent.trim().slice(0, 120);
+        }
+
+        return { title, description };
+    }
+
     registerResponseRenderer('markdown', renderMarkdown);
     registerResponseRenderer('plain_text', content => {
         const text = typeof content === 'string' ? content : JSON.stringify(content);
@@ -971,6 +1171,8 @@
             "'": '\''
         }[character]));
     });
+    // Screening widget renderer - passes through pre-rendered HTML
+    registerResponseRenderer('screening', content => content);
 
     function addTypingIndicator(message) {
         const wrapper = document.createElement('div');
@@ -1008,6 +1210,45 @@
         }
     }
 
+    /**
+     * Render screening result as a collapsible widget.
+     * @param {Object} result - Screening result from screen_candidate tool.
+     * @returns {string|null} HTML string or null if result is invalid.
+     */
+    function renderScreeningWidget(result) {
+        if (!result || !result.success) {
+            return null;
+        }
+
+        const name = result.full_name || 'نامشخص';
+        const technicalScore = result.technical_score ?? 0;
+        const culturalScore = result.cultural_score ?? 0;
+        const overallScore = result.overall_score ?? 0;
+        const shortlisted = result.shortlisted ? '✓' : '✗';
+        const reasoning = Array.isArray(result.reasoning) ? result.reasoning : [];
+
+        const reasoningHtml = reasoning.length > 0
+            ? '<ul class="screening-reasoning">' + reasoning.map(r => `<li>${r}</li>`).join('') + '</ul>'
+            : '<p class="screening-no-reasoning">دلیل‌سازی موجود نیست</p>';
+
+        return `
+            <div class="screening-widget">
+                <div class="screening-header">
+                    <div class="screening-name">${name}</div>
+                    <div class="screening-scores">
+                        <span class="score technical">فنی: ${technicalScore}</span>
+                        <span class="score cultural">فرهنگی: ${culturalScore}</span>
+                        <span class="score overall">کلی: ${overallScore}</span>
+                        <span class="score shortlisted">لیست کوتاه: ${shortlisted}</span>
+                    </div>
+                </div>
+                <div class="screening-reasoning-wrapper">
+                    ${reasoningHtml}
+                </div>
+            </div>
+        `;
+    }
+
     async function readChatStream(response, typing) {
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
@@ -1042,9 +1283,9 @@
                 const steps = {
                     'reviewing': 'در حال بررسی درخواست...',
                     'retrieving_context': 'در حال جستجو در منابع مرتبط...',
-                    'context_ready': (d.chunks != null ? d.chunks + ' قطعه یافت شد' : 'اطلاعات مرتبط آماده شد'),
-                    'tool_running': 'در حال انجام: ' + (d.tool_label || d.tool || 'مرحله'),
-                    'tool_done': 'مرحله تکمیل شد' + (d.tool_label ? ' (' + d.tool_label + ')' : ''),
+                    'context_ready': (data.chunks != null ? data.chunks + ' قطعه یافت شد' : 'اطلاعات مرتبط آماده شد'),
+                    'tool_running': 'در حال انجام: ' + (data.tool_label || data.tool || 'مرحله'),
+                    'tool_done': 'مرحله تکمیل شد' + (data.tool_label ? ' (' + data.tool_label + ')' : ''),
                     'synthesizing': 'در حال آماده‌سازی پاسخ...',
                     'finalizing': 'در حال نوشتن پاسخ...',
                 };
@@ -1080,6 +1321,12 @@
                     );
                 } else if (data.tool === 'candidates' && data.result?.matched_count !== undefined) {
                     updateProgressIndicator(typing, `${data.result.matched_count} مورد دارای نشانهٔ اولیه است؛ در حال بررسی شواهد...`);
+                } else if (data.tool === 'screen_candidate' && data.result) {
+                    // Render screening result as a widget
+                    const screeningWidget = renderScreeningWidget(data.result);
+                    if (screeningWidget) {
+                        addMessage('assistant', screeningWidget, 'screening');
+                    }
                 }
             } else if (event === 'assistant_message') {
                 // Guard: assistant_message must never carry reasoning-like fields.
