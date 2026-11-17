@@ -17,6 +17,7 @@ use App\Modules\Chat\Rag\HybridRetrieval;
 use App\Modules\Chat\Rag\VectorRetrieval;
 use App\Modules\Chat\Repositories\DatabaseConversationRepository;
 use App\Modules\Chat\Repositories\DocumentChunkRepository;
+use App\Modules\Chat\Repositories\PromptRepository;
 use App\Modules\Chat\Services\ChatObservability;
 use App\Modules\Chat\Services\ChatQueryService;
 use App\Modules\Chat\Services\CollectionIndexer;
@@ -24,6 +25,7 @@ use App\Modules\Chat\Services\ConversationHistoryService;
 use App\Modules\Chat\Services\Embedding\HashingEmbeddingProvider;
 use App\Modules\Chat\Services\IntentParser;
 use App\Modules\Chat\Services\JobProfileRegistry;
+use App\Modules\Chat\Services\LLMClassifier;
 use App\Modules\Chat\Services\PromptBuilder;
 use App\Modules\Chat\Services\ToolSanitizer;
 use App\Modules\Chat\Tools\CandidatesTool;
@@ -89,16 +91,34 @@ class ChatServiceProvider extends ServiceProvider
         // RagRetrieverInterface → concrete implementation (DatabaseRetrieval avoids circular dep with HybridRetrieval)
         $this->app->bind(RagRetrieverInterface::class, DatabaseRetrieval::class);
 
-        // Prompt builder — takes RagRetrieverInterface
-        $this->app->bind(PromptBuilder::class, function ($app) {
-            return new PromptBuilder($app->make(RagRetrieverInterface::class), config('chat.faithfulness_threshold', 0.75));
-        });
-
         // Intent parser
         $this->app->bind(IntentParser::class, function ($app) {
             return new IntentParser;
         });
 
+        // Prompt repository — database-stored prompt templates with a short
+        // cache TTL so a DB outage degrades gracefully.
+        $this->app->bind(PromptRepository::class, function ($app) {
+            return new PromptRepository((int) config('chat.prompts.cache_ttl', 300));
+        });
+
+        // LLM intent classifier — low-temperature JSON classification with
+        // deterministic fallback.
+        $this->app->bind(LLMClassifier::class, function ($app) {
+            return new LLMClassifier(
+                $app->make(ChatProviderInterface::class),
+                $app->make(PromptRepository::class),
+                $app->make(IntentParser::class)
+            );
+        });
+
+        // Prompt builder — takes RagRetrieverInterface and PromptRepository
+        $this->app->bind(PromptBuilder::class, function ($app) {
+            return new PromptBuilder(
+                $app->make(RagRetrieverInterface::class),
+                $app->make(PromptRepository::class)
+            );
+        });
         // Job profile registry
         $this->app->bind(JobProfileRegistry::class, function () {
             return new JobProfileRegistry;
@@ -159,6 +179,7 @@ class ChatServiceProvider extends ServiceProvider
             return new ChatQueryService(
                 llmProvider: $app->make(ChatProviderInterface::class),
                 intentParser: $app->make(IntentParser::class),
+                llmClassifier: $app->make(LLMClassifier::class),
                 promptBuilder: $app->make(PromptBuilder::class),
                 retriever: $app->make(RagRetrieverInterface::class),
                 history: $app->make(ConversationHistoryService::class),

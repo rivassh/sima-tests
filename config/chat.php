@@ -182,4 +182,37 @@ return [
         'enabled' => env('CHAT_EMBEDDING_ENABLED', true),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | LLM Intent Classifier
+    |--------------------------------------------------------------------------
+    |
+    | When enabled, every chat turn is classified by a dedicated LLM call
+    | (low temperature, JSON output) before RAG/tooling. Deterministic
+    | IntentParser is used as a fallback when the classifier is disabled,
+    | unavailable, or returns low confidence.
+    */
+
+    'classifier' => [
+        'enabled' => filter_var(env('CHAT_CLASSIFIER_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'model' => env('CHAT_CLASSIFIER_MODEL', 'youse'),
+        'confidence_threshold' => (float) env('CHAT_CLASSIFIER_THRESHOLD', 0.7),
+        'fallback_to_deterministic' => filter_var(env('CHAT_CLASSIFIER_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Prompt Templates
+    |--------------------------------------------------------------------------
+    |
+    | Slugs of the database-stored prompt templates used to assemble the
+    | system prompt at runtime.
+    */
+
+    'prompts' => [
+        'base_slug' => env('CHAT_PROMPT_BASE_SLUG', 'base.persona'),
+        'classifier_slug' => env('CHAT_PROMPT_CLASSIFIER_SLUG', 'classifier.intent'),
+        'cache_ttl' => (int) env('CHAT_PROMPT_CACHE_TTL', 300),
+    ],
+
 ];

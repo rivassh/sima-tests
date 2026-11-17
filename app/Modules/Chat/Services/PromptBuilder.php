@@ -3,6 +3,8 @@
 namespace App\Modules\Chat\Services;
 
 use App\Modules\Chat\Contracts\RagRetrieverInterface;
+use App\Modules\Chat\Repositories\PromptRepository;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Builds RAG-grounded system prompts for chat queries.
@@ -11,24 +13,31 @@ use App\Modules\Chat\Contracts\RagRetrieverInterface;
  * 1. Retrieve chunks for the collection
  * 2. Validate context confidence (faithfulness threshold)
  * 3. Inject context between "--- Context from Knowledge Base ---" markers
+ *
+ * Additionally assembles the full system prompt from database-stored base
+ * and topic prompt templates, rendered with runtime variables.
  */
 class PromptBuilder
 {
     protected RagRetrieverInterface $retriever;
+
+    protected PromptRepository $prompts;
+
     protected float $faithfulnessThreshold;
 
-    public function __construct(RagRetrieverInterface $retriever)
+    public function __construct(RagRetrieverInterface $retriever, ?PromptRepository $prompts = null)
     {
         $this->retriever = $retriever;
+        $this->prompts = $prompts ?? app(PromptRepository::class);
         $this->faithfulnessThreshold = (float) config('chat.faithfulness_threshold', 0.75);
     }
 
     /**
      * Retrieve context chunks for a query.
      *
-     * @param string $collectionName Collection identifier.
-     * @param string $query User query.
-     * @param int $topK Number of chunks to retrieve.
+     * @param  string  $collectionName  Collection identifier.
+     * @param  string  $query  User query.
+     * @param  int  $topK  Number of chunks to retrieve.
      * @return array Retrieved chunks.
      */
     public function retrieveContext(string $collectionName, string $query, int $topK): array
@@ -39,7 +48,7 @@ class PromptBuilder
     /**
      * Format retrieved chunks into the RAG context block.
      *
-     * @param array $chunks Retrieved chunks.
+     * @param  array  $chunks  Retrieved chunks.
      * @return string Formatted context block, or empty string if no valid context.
      */
     public function formatContext(array $chunks): string
@@ -54,21 +63,21 @@ class PromptBuilder
             if (! is_string($content) || trim($content) === '') {
                 continue;
             }
-            $textContent .= "\n---\n" . $content;
+            $textContent .= "\n---\n".$content;
         }
 
         return "--- Context from Knowledge Base ---\n"
-            . ($textContent ?: 'No relevant data found.')
-            . "\n--- End Context ---\n\n"
-            . "Tools available: candidates, screen_candidate. Use 'candidates' with job_requirements to get ranked matches, then use 'screen_candidate' on matched candidates for detailed scoring.\n"
-            . "IMPORTANT: You must ground all your answers strictly in the context provided above. Do NOT use external knowledge or make assumptions. If the context does not contain enough information to answer the question, state that the information is not available and do not fabricate a response.\n"
-            . "PRIVACY RULE: Candidate personal data (full names, phone numbers, emails, addresses) is NOT available in the data. Never reveal or fabricate candidate names. When asked for candidate names, respond that this information is not available in the data. Use candidate IDs and skills for identification.";
+            .($textContent ?: 'No relevant data found.')
+            ."\n--- End Context ---\n\n"
+            ."Tools available: candidates, screen_candidate. Use 'candidates' with job_requirements to get ranked matches, then use 'screen_candidate' on matched candidates for detailed scoring.\n"
+            ."IMPORTANT: You must ground all your answers strictly in the context provided above. Do NOT use external knowledge or make assumptions. If the context does not contain enough information to answer the question, state that the information is not available and do not fabricate a response.\n"
+            .'PRIVACY RULE: Candidate personal data (full names, phone numbers, emails, addresses) is NOT available in the data. Never reveal or fabricate candidate names. When asked for candidate names, respond that this information is not available in the data. Use candidate IDs and skills for identification.';
     }
 
     /**
      * Validate that retrieved chunks meet the faithfulness threshold.
      *
-     * @param array $chunks Retrieved chunks.
+     * @param  array  $chunks  Retrieved chunks.
      * @return bool True when context is trustworthy.
      */
     public function validateContextConfidence(array $chunks): bool
@@ -88,7 +97,7 @@ class PromptBuilder
             }
         }
 
-        return !$hasDistance;
+        return ! $hasDistance;
     }
 
     /**
@@ -97,8 +106,8 @@ class PromptBuilder
      * Prepends context to the first system message; when no system message
      * exists, prepends it to the first user message.
      *
-     * @param array $messages Original messages.
-     * @param string $ragContext Formatted context block.
+     * @param  array  $messages  Original messages.
+     * @param  string  $ragContext  Formatted context block.
      * @return array Enhanced messages.
      */
     public function injectContext(array $messages, string $ragContext): array
@@ -111,21 +120,82 @@ class PromptBuilder
         $systemFound = false;
 
         foreach ($messages as $msg) {
-            if (($msg['role'] ?? '') === 'system' && !$systemFound) {
+            if (($msg['role'] ?? '') === 'system' && ! $systemFound) {
                 $systemFound = true;
                 $enhanced[] = [
                     'role' => 'system',
-                    'content' => ($msg['content'] ?? '') . "\n\n" . $ragContext,
+                    'content' => ($msg['content'] ?? '')."\n\n".$ragContext,
                 ];
             } else {
                 $enhanced[] = $msg;
             }
         }
 
-        if (!$systemFound && !empty($enhanced)) {
-            $enhanced[0]['content'] = $ragContext . "\n\n" . ($enhanced[0]['content'] ?? '');
+        if (! $systemFound && ! empty($enhanced)) {
+            $enhanced[0]['content'] = $ragContext."\n\n".($enhanced[0]['content'] ?? '');
         }
 
         return $enhanced;
+    }
+
+    /**
+     * Assemble the full system prompt from the active base persona template
+     * and the topic-specific template for the detected intent, rendered with
+     * runtime variables.
+     *
+     * @param  array<string, mixed>  $variables  Template values keyed by placeholder name (e.g. {{current_date}})
+     */
+    public function buildSystemPrompt(string $intent, array $variables = []): string
+    {
+        $merged = array_merge([
+            'current_date' => now()->toDateString(),
+            'user_language' => 'fa',
+            'conversation_summary' => '',
+            'available_tools' => '',
+        ], $variables);
+
+        $parts = [];
+
+        try {
+            $base = $this->prompts->getActiveBasePrompt();
+            if ($base !== null) {
+                $parts[] = $this->renderTemplate($base->content, $merged);
+            }
+
+            $topic = $this->prompts->getActiveTopicPrompt($intent);
+            if ($topic !== null) {
+                $parts[] = $this->renderTemplate($topic->content, $merged);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Failed to assemble system prompt from database', [
+                'intent' => $intent,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        if ($parts === []) {
+            return '';
+        }
+
+        return implode("\n\n---\n\n", $parts);
+    }
+
+    /**
+     * Render `{{variable}}` placeholders in a template. Only scalar values
+     * are interpolated so DB-stored templates cannot execute arbitrary code.
+     */
+    public function renderTemplate(string $content, array $variables): string
+    {
+        foreach ($variables as $key => $value) {
+            if (! is_string($key) || $key === '' || strpbrk($key, '{} ') !== false || str_contains($key, "\n")) {
+                continue;
+            }
+            if (! is_string($value) && ! is_int($value) && ! is_float($value) && ! is_bool($value)) {
+                continue;
+            }
+            $content = str_replace('{{'.$key.'}}', (string) $value, $content);
+        }
+
+        return $content;
     }
 }

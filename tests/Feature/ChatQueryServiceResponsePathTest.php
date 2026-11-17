@@ -8,10 +8,11 @@ use App\Modules\Chat\Contracts\ChatProviderInterface;
 use App\Modules\Chat\Contracts\ConversationRepositoryInterface;
 use App\Modules\Chat\Contracts\RagRetrieverInterface;
 use App\Modules\Chat\Models\ChatConversation;
-use App\Modules\Chat\Models\ChatMessage;
+use App\Modules\Chat\Repositories\PromptRepository;
 use App\Modules\Chat\Services\ChatQueryService;
 use App\Modules\Chat\Services\ConversationHistoryService;
 use App\Modules\Chat\Services\IntentParser;
+use App\Modules\Chat\Services\LLMClassifier;
 use App\Modules\Chat\Services\PromptBuilder;
 use App\Modules\Chat\Tools\ToolRegistry;
 use Tests\TestCase;
@@ -28,9 +29,13 @@ use Tests\TestCase;
 class ChatQueryServiceResponsePathTest extends TestCase
 {
     protected ChatProviderInterface $mockProvider;
+
     protected ConversationRepositoryInterface $mockRepo;
+
     protected ConversationHistoryService $history;
+
     protected ToolRegistry $toolRegistry;
+
     protected ChatQueryService $service;
 
     protected function setUp(): void
@@ -40,23 +45,42 @@ class ChatQueryServiceResponsePathTest extends TestCase
         $this->mockRepo = $this->createMock(ConversationRepositoryInterface::class);
         $this->mockProvider = $this->createMock(ChatProviderInterface::class);
 
-        $intentParser = new IntentParser();
+        $intentParser = new IntentParser;
         $retriever = $this->createMock(RagRetrieverInterface::class);
         $promptBuilder = new PromptBuilder($retriever);
+        $llmClassifier = new LLMClassifier(
+            $this->mockProvider,
+            new PromptRepository(300),
+            $intentParser
+        );
 
-        $conversation = new ChatConversation();
+        $conversation = new ChatConversation;
         $conversation->id = 1;
         $conversation->user_id = 'test-user';
 
         $this->mockRepo->method('resolveConversation')->willReturn($conversation);
         $this->mockRepo->method('recentMessages')->willReturn([]);
 
+        // Default provider response for the LLM classifier call (valid JSON
+        // intent). Individual tests that drive the real LLM path override
+        // this with `expects(...)->method('complete')->willReturn(...)`.
+        $this->mockProvider->method('complete')->willReturn([
+            'choices' => [[
+                'message' => ['content' => json_encode([
+                    'intent' => 'chat', 'confidence' => 0.95, 'reasoning' => 'test',
+                    'suggested_tools' => [], 'extracted_params' => [],
+                ])],
+                'finish_reason' => 'stop',
+            ]],
+        ]);
+
         $this->history = new ConversationHistoryService($this->mockRepo);
-        $this->toolRegistry = new ToolRegistry();
+        $this->toolRegistry = new ToolRegistry;
 
         $this->service = new ChatQueryService(
             $this->mockProvider,
             $intentParser,
+            $llmClassifier,
             $promptBuilder,
             $retriever,
             $this->history,
@@ -90,7 +114,7 @@ class ChatQueryServiceResponsePathTest extends TestCase
         ];
     }
 
-    public function test_completeWithTools_strips_monologue_via_formatResponse(): void
+    public function test_complete_with_tools_strips_monologue_via_format_response(): void
     {
         $cotContent = "Here is the answer\n<internal>done";
 
@@ -116,11 +140,11 @@ class ChatQueryServiceResponsePathTest extends TestCase
         $this->assertStringNotContainsString('internal', $assistantContent);
     }
 
-    public function test_complete_strips_monologue_via_formatResponse(): void
+    public function test_complete_strips_monologue_via_format_response(): void
     {
-        $cotContent = "**think: this is internal** Clean answer";
+        $cotContent = '**think: this is internal** Clean answer';
 
-        $this->mockProvider->expects($this->once())
+        $this->mockProvider->expects($this->atLeastOnce())
             ->method('complete')
             ->willReturn($this->cotResponse($cotContent));
 
@@ -140,11 +164,11 @@ class ChatQueryServiceResponsePathTest extends TestCase
         $this->assertStringNotContainsString('this is internal', $assistantContent);
     }
 
-    public function test_completeWithCollection_no_query_strips_monologue(): void
+    public function test_complete_with_collection_no_query_strips_monologue(): void
     {
-        $cotContent = "Reasoning about the answer. The actual answer is 42.";
+        $cotContent = 'Reasoning about the answer. The actual answer is 42.';
 
-        $this->mockProvider->expects($this->once())
+        $this->mockProvider->expects($this->atLeastOnce())
             ->method('complete')
             ->willReturn($this->cotResponse($cotContent));
 
@@ -165,9 +189,9 @@ class ChatQueryServiceResponsePathTest extends TestCase
         $this->assertStringNotContainsString('Reasoning', $assistantContent);
     }
 
-    public function test_completeWithCollection_with_context_strips_monologue(): void
+    public function test_complete_with_collection_with_context_strips_monologue(): void
     {
-        $cotContent = "Thinking... Step 1 complete. Phase 2 done. The actual answer is 42.";
+        $cotContent = 'Thinking... Step 1 complete. Phase 2 done. The actual answer is 42.';
 
         $retriever = $this->createMock(RagRetrieverInterface::class);
         $retriever->method('retrieve')->willReturn([
@@ -177,20 +201,26 @@ class ChatQueryServiceResponsePathTest extends TestCase
 
         $promptBuilder = new PromptBuilder($retriever);
         $repo = $this->createMock(ConversationRepositoryInterface::class);
-        $repo->method('resolveConversation')->willReturn(new ChatConversation());
+        $repo->method('resolveConversation')->willReturn(new ChatConversation);
         $repo->method('recentMessages')->willReturn([]);
         $history = new ConversationHistoryService($repo);
+        $llmClassifier = new LLMClassifier(
+            $this->mockProvider,
+            new PromptRepository(300),
+            new IntentParser
+        );
 
         $service = new ChatQueryService(
             $this->mockProvider,
-            new IntentParser(),
+            new IntentParser,
+            $llmClassifier,
             $promptBuilder,
             $retriever,
             $history,
-            new ToolRegistry()
+            new ToolRegistry
         );
 
-        $this->mockProvider->expects($this->once())
+        $this->mockProvider->expects($this->atLeastOnce())
             ->method('complete')
             ->willReturn($this->cotResponse($cotContent));
 
@@ -214,9 +244,9 @@ class ChatQueryServiceResponsePathTest extends TestCase
         $this->assertStringNotContainsString('Round', $assistantContent);
     }
 
-    public function test_completeWithToolsStreaming_strips_monologue_and_emits_canonical_safe_statuses(): void
+    public function test_complete_with_tools_streaming_strips_monologue_and_emits_canonical_safe_statuses(): void
     {
-        $cotContent = "Internal monologue: step 1, phase 2. Final answer here.";
+        $cotContent = 'Internal monologue: step 1, phase 2. Final answer here.';
 
         $callCount = 0;
         $this->mockProvider->expects($this->exactly(2))
@@ -225,13 +255,14 @@ class ChatQueryServiceResponsePathTest extends TestCase
                 $callCount++;
                 if ($callCount === 1) {
                     return $this->cotToolResponse('', [
-                        ['id' => 'call_1', 'type' => 'function', 'function' => ['name' => 'test_tool', 'arguments' => '{}']]
+                        ['id' => 'call_1', 'type' => 'function', 'function' => ['name' => 'test_tool', 'arguments' => '{}']],
                     ]);
                 }
+
                 return $this->cotResponse($cotContent);
             });
 
-        $this->toolRegistry->register('test_tool', fn(array $args) => ['ok' => true], [
+        $this->toolRegistry->register('test_tool', fn (array $args) => ['ok' => true], [
             'description' => 'Test tool',
             'parameters' => ['type' => 'object', 'properties' => new \stdClass],
         ]);
@@ -295,11 +326,11 @@ class ChatQueryServiceResponsePathTest extends TestCase
         $this->assertEmpty($thinkingStep, 'thinking status event (loading dots) must be removed');
     }
 
-    public function test_completeStream_strips_monologue_and_emits_canonical_safe_statuses(): void
+    public function test_complete_stream_strips_monologue_and_emits_canonical_safe_statuses(): void
     {
-        $cotContent = "Monologue: internal thinking. The actual answer.";
+        $cotContent = 'Monologue: internal thinking. The actual answer.';
 
-        $this->mockProvider->expects($this->once())
+        $this->mockProvider->expects($this->atLeastOnce())
             ->method('complete')
             ->willReturn($this->cotResponse($cotContent));
 
@@ -342,25 +373,25 @@ class ChatQueryServiceResponsePathTest extends TestCase
         $this->assertContains('finalizing', $statusSteps, 'canonical finalizing status must be emitted');
 
         // Legacy 'thinking' loading-dot status must never be emitted.
-        $thinkingStep = array_filter($statusSteps, fn($d) => ($d['step'] ?? '') === 'thinking');
+        $thinkingStep = array_filter($statusSteps, fn ($d) => ($d['step'] ?? '') === 'thinking');
         $this->assertEmpty($thinkingStep, 'thinking status event (loading dots) must be removed');
     }
 
-    public function test_formatResponse_strips_monologue_with_tool_calls(): void
+    public function test_format_response_strips_monologue_with_tool_calls(): void
     {
         $reflection = new \ReflectionClass($this->service);
         $method = $reflection->getMethod('formatResponse');
         $method->setAccessible(true);
 
-        $cotContent = "Reasoning: step 1. Answer: done.";
+        $cotContent = 'Reasoning: step 1. Answer: done.';
 
         $rawResponse = $this->cotResponse($cotContent);
         $rawResponse['choices'][0]['message']['tool_calls'] = [
-            ['id' => 'call_1', 'type' => 'function', 'function' => ['name' => 'test', 'arguments' => '{}']]
+            ['id' => 'call_1', 'type' => 'function', 'function' => ['name' => 'test', 'arguments' => '{}']],
         ];
 
         $response = $method->invoke($this->service, $rawResponse, 'test-model', 1, [
-            ['id' => 'call_1', 'type' => 'function', 'function' => ['name' => 'test', 'arguments' => '{}'], 'result' => ['ok' => true]]
+            ['id' => 'call_1', 'type' => 'function', 'function' => ['name' => 'test', 'arguments' => '{}'], 'result' => ['ok' => true]],
         ]);
 
         $this->assertEquals(200, $response->getStatusCode());

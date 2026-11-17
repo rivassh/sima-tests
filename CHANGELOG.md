@@ -5,7 +5,46 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- **Modular prompt architecture.** Replaced the frontend-owned hardcoded
+  `SYSTEM_PROMPT` with a database-driven, intent-aware prompt system. New
+  `prompts` table (+ migration, `Prompt` model, `PromptRepository`) stores
+  versioned base/topic/classifier templates seeded with the current persona and
+  intent-specific instructions (`database/migrations/...create_prompts_table.php`,
+  `app/Modules/Chat/Models/Prompt.php`,
+  `app/Modules/Chat/Repositories/PromptRepository.php`,
+  `database/seeders/PromptSeeder.php`). Added `LLMClassifier` service for
+  low-temperature JSON intent classification with deterministic `IntentParser`
+  fallback (`app/Modules/Chat/Services/LLMClassifier.php`), and extended
+  `PromptBuilder` with `buildSystemPrompt()` to assemble base + topic templates
+  server-side (`app/Modules/Chat/Services/PromptBuilder.php`). `ChatQueryService`
+  now classifies intent via the LLM classifier and injects the assembled system
+  prompt in both `complete()` and `completeWithTools()`; the frontend
+  `SYSTEM_PROMPT` was removed from `resources/views/chat.blade.php` and the
+  client now sends only messages. Added `classifier` and `prompts` config
+  sections to `config/chat.php`. Binds for `PromptRepository`, `LLMClassifier`,
+  and updated `PromptBuilder` added to `ChatServiceProvider`.
+  Files: [app/Modules/Chat/Services/ChatQueryService.php],
+  [resources/views/chat.blade.php], [config/chat.php],
+  [app/Providers/ChatServiceProvider.php].
 
+- **HR candidates Kanban board (`/hr/kanban`).** Added a read-only Kanban board
+  that groups candidates into the five pipeline columns (applied / reviewed /
+  shortlisted / rejected / hired) using the existing `GET /api/v1/hr/candidates`
+  endpoint, so recruiters can scan the whole pipeline instead of a paginated
+  table. The board walks every page (`per_page=100`, `include_rejected=1`),
+  renders cards with name/email/phone, the first four skills, experience,
+  source and created date, and follows the existing RTL + Alpine.js conventions
+  of the HR views. Files: [routes/web.php:45](routes/web.php),
+  [resources/views/hr/kanban.blade.php:1](resources/views/hr/kanban.blade.php),
+  [resources/views/partials/top-menu.blade.php:9](resources/views/partials/top-menu.blade.php).
+- **Opt-in `include_rejected` for the candidates index API.** The
+  `CandidateController@index` base query always excluded `rejected` (and
+  `archived`) candidates, so a `rejected` pipeline column could never be
+  populated. Added a backward-compatible `include_rejected` boolean that, when
+  set, keeps `archived` excluded but includes `rejected`. Default behaviour is
+  unchanged, so the existing table view and other API consumers are unaffected.
+  Files: [app/Modules/HR/Http/Controllers/API/CandidateController.php:26](app/Modules/HR/Http/Controllers/API/CandidateController.php),
+  [app/Http/Requests/IndexCandidatesRequest.php:22](app/Http/Requests/IndexCandidatesRequest.php).
 - **Tool-loop hardening (forced synthesis + duplicate-call detection).** When
   the model exhausts the round budget or repeats the same tool call in
   consecutive rounds without producing a final answer, `ChatQueryService` now
@@ -201,11 +240,16 @@ All notable changes to this project will be documented in this file.
   `/api/v2/chat/completions` (`resources/views/chat.blade.php:823`). The mock now
   matches `v2`, so the suite exercises the real SSE contract instead of a live
   LLM response (`tests/e2e/tests/chat-markdown-rendering.spec.ts:30`).
-- **Tool loop validation and observability.** The orchestrator now bounds
-  validation-correction attempts, returns terminal validation/authorization
-  errors without provider fallback, emits real trace/span identifiers, records
-  validation outcomes, and dispatches sanitized `LearningEvent` metadata
-  (`app/Modules/Chat/Services/ChatQueryService.php:94`).
+- **Tool loop prevention for deterministic job intents.** When
+  `tryDeterministicJobPostResponse` returns null for a job-related intent
+  (`job_count`, `job_latest`, `job_description`, `active_jobs`, etc.), the
+  tool-calling path (`completeWithTools` / `completeWithToolsStreaming`) now
+  falls back to a plain provider completion without tools instead of entering a
+  `vector_search` loop that exhausts the round budget and returns
+  "Tool execution exceeded the configured maximum number of rounds." Added
+  `isJobIntent()` guard and   `completeWithoutToolsTurn()` /
+  `completeWithoutToolsTurnStreaming()` helpers
+  (`app/Modules/Chat/Services/ChatQueryService.php`).
 - **Streaming tool privacy.** Streaming tool arguments and results are
   sanitized before they reach the client or the model; raw argument/result
   values are redacted rather than truncated in observability

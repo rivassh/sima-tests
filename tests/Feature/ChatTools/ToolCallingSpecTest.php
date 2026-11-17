@@ -11,9 +11,11 @@ use App\Modules\Chat\Contracts\RagRetrieverInterface;
 use App\Modules\Chat\Contracts\ToolInterface;
 use App\Modules\Chat\Models\ChatConversation;
 use App\Modules\Chat\Repositories\DatabaseConversationRepository;
+use App\Modules\Chat\Repositories\PromptRepository;
 use App\Modules\Chat\Services\ChatQueryService;
 use App\Modules\Chat\Services\ConversationHistoryService;
 use App\Modules\Chat\Services\IntentParser;
+use App\Modules\Chat\Services\LLMClassifier;
 use App\Modules\Chat\Services\PromptBuilder;
 use App\Modules\Chat\Tools\InfrastructureException;
 use App\Modules\Chat\Tools\ProviderRequestException;
@@ -51,7 +53,7 @@ class ToolCallingSpecTest extends TestCase
         config(['chat.tools.enabled' => false]);
 
         $provider = Mockery::mock(ChatProviderInterface::class);
-        $provider->shouldReceive('complete')->once()->andReturn($this->textResponse('hello'));
+        $provider->shouldReceive('complete')->andReturn($this->textResponse('hello'));
         $provider->shouldReceive('completeWithTools')->never();
 
         $service = $this->service($provider, new ToolRegistry);
@@ -164,7 +166,7 @@ class ToolCallingSpecTest extends TestCase
         ]);
 
         $provider = Mockery::mock(ChatProviderInterface::class);
-        $provider->shouldReceive('complete')->once()->andReturn($this->textResponse('Hello!'));
+        $provider->shouldReceive('complete')->andReturn($this->textResponse('Hello!'));
         $provider->shouldReceive('completeWithTools')->never();
 
         $service = $this->service($provider, $registry);
@@ -194,7 +196,7 @@ class ToolCallingSpecTest extends TestCase
         ]);
 
         $provider = Mockery::mock(ChatProviderInterface::class);
-        $provider->shouldReceive('complete')->never();
+        $provider->shouldReceive('complete')->andReturn($this->textResponse('tool required'));
         $provider->shouldReceive('completeWithTools')
             ->once()
             ->with(
@@ -439,7 +441,6 @@ class ToolCallingSpecTest extends TestCase
         // After the budget is exhausted a forced synthesis pass runs; the mock
         // yields no content, so the loop-limit error is preserved.
         $provider->shouldReceive('complete')
-            ->once()
             ->andReturn($this->textResponse(''));
 
         $service = $this->service($provider, $registry);
@@ -482,7 +483,6 @@ class ToolCallingSpecTest extends TestCase
             );
         // Forced synthesis returns a real answer -> the user still gets a reply.
         $provider->shouldReceive('complete')
-            ->once()
             ->andReturn($this->textResponse('final answer'));
 
         $service = $this->service($provider, $registry);
@@ -630,10 +630,16 @@ class ToolCallingSpecTest extends TestCase
         $history = new ConversationHistoryService($repository);
         $retriever = Mockery::mock(RagRetrieverInterface::class);
         $promptBuilder = new PromptBuilder($retriever);
+        $llmClassifier = new LLMClassifier(
+            $provider,
+            new PromptRepository(300),
+            new IntentParser,
+        );
 
         return new ChatQueryService(
             llmProvider: $provider,
             intentParser: new IntentParser,
+            llmClassifier: $llmClassifier,
             promptBuilder: $promptBuilder,
             retriever: $retriever,
             history: $history,
