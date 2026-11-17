@@ -23,9 +23,15 @@ class CandidateController extends Controller
         $source = $request->validated('source');
         $perPage = (int) $request->validated('per_page', 20);
 
-        $query = Candidate::where(function ($query) {
+        // The kanban board needs the full pipeline, including rejected
+        // candidates. Default behaviour (table view) is unchanged: rejected
+        // and archived stay excluded unless `include_rejected` is requested.
+        $includeRejected = $request->boolean('include_rejected');
+        $excludedStatuses = $includeRejected ? ['archived'] : ['archived', 'rejected'];
+
+        $query = Candidate::where(function ($query) use ($excludedStatuses) {
             $query->whereNull('status')
-                ->orWhereNotIn('status', ['archived', 'rejected']);
+                ->orWhereNotIn('status', $excludedStatuses);
         });
 
         if ($candidateId !== null) {

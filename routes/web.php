@@ -7,13 +7,13 @@ Route::middleware('ensureOtp')->group(function () {
         return view('dashboard');
     });
 
-    Route::get('/chat', function () {
-        return view('chat');
-    })->name('chat');
-
     Route::get('/chat/history', function () {
         return view('chat-history');
     })->name('chat.history');
+
+    Route::get('/chat/{chat?}', function ($chat = null) {
+        return view('chat', ['chatId' => $chat]);
+    })->name('chat.show');
 
     Route::get('/profile', function () {
         return view('profile');
@@ -41,5 +41,9 @@ Route::middleware('ensureOtp')->group(function () {
         Route::get('candidates', function () {
             return view('hr.candidates');
         })->name('hr.candidates');
+
+        Route::get('kanban', function () {
+            return view('hr.kanban');
+        })->name('hr.kanban');
     });
 });

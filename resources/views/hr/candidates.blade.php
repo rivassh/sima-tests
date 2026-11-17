@@ -119,6 +119,7 @@
             <a href="/hr/departments">دپارتمان‌ها</a>
             <a href="/hr/users">کارمندان</a>
             <a href="/hr/candidates" class="active">کاندیدها</a>
+            <a href="/hr/kanban">کانبان</a>
         </nav>
     </div>
 </header>

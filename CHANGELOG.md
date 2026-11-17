@@ -117,6 +117,32 @@ All notable changes to this project will be documented in this file.
   Files: [app/Console/Commands/CreateTopicCommand.php:1],
   [tests/Feature/Console/CreateTopicCommandTest.php:1].
 
+- **`collections:create` artisan command.** New
+  `App\Console\Commands\CreateCollectionCommand` (`collections:create {name?}`)
+  that interactively prompts for collection fields (name, label, description,
+  source_type, source_table/source_dir, text_columns, display_columns,
+  label_column, doc_type, enabled) with sensible defaults, validates the name
+  against `config/collections.php` keys and the source table against the schema,
+  inserts/updates the `collections` DB row, and prints a `config/collections.php`
+  snippet instead of overwriting config automatically. Auto-registered through
+  `Console\Kernel` command discovery. Also adds the missing `source_dir` column
+  to the `collections` table (referenced by `CollectionRegistry` and
+  `CollectionIndexer` for files-backed collections but absent from the original
+  migration). Files:
+  [app/Console/Commands/CreateCollectionCommand.php:1],
+  [tests/Feature/Console/CreateCollectionCommandTest.php:1],
+  [database/migrations/2026_11_19_000000_add_source_dir_to_collections_table.php:1].
+
+- **Circular chat widget + generative UI on the HR Kanban board.** Added a
+  floating circular chat button on `/hr/kanban` that opens a chat panel with an
+  SSE consumer for the existing `POST /api/v1/chat/completions` endpoint. When
+  the user asks about candidates, the frontend calls the existing
+  `POST /api/v1/generative-ui/dashboard-schema` endpoint for `chat_table` /
+  `chat_card` widgets and renders matching candidates inside the board, with
+  card clicks opening the existing `GET /api/v1/hr/candidates/{id}` detail. No
+  new controllers, models, or migrations were added. Files:
+  [resources/views/hr/kanban.blade.php:1](resources/views/hr/kanban.blade.php).
+
 ### Changed
 
 - **`VectorRetrieval::search()` returns row identity.** The mapped result now

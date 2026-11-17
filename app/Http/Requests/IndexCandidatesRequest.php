@@ -20,6 +20,7 @@ class IndexCandidatesRequest extends FormRequest
             'source' => ['nullable', 'string', 'max:64'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
             'page' => ['nullable', 'integer', 'min:1'],
+            'include_rejected' => ['nullable', 'boolean'],
         ];
     }
 
