@@ -9,7 +9,7 @@
         <a href="/chat/history">سوابق گفتگو</a>
         <hr>
         <button class="item" type="button" id="simaOpenVersion">نسخه و تغییرات</button>
-        <a href="/api/v1/auth/logout">خروج</a>
+        <a href="#" id="simaLogoutLink">خروج</a>
         <div class="ver" id="simaVerLabel"></div>
     </div>
 </div>
@@ -108,6 +108,7 @@
       }
     } catch(e){ if (infoEl) infoEl.textContent = 'خطا در دریافت اطلاعات نسخه.'; }
   }
+  const logoutLink = document.getElementById('simaLogoutLink'); if (logoutLink) logoutLink.addEventListener('click', function(e){ e.preventDefault(); localStorage.removeItem(TOKEN_KEY); window.location.href = '/'; });
   const openBtn = document.getElementById('simaOpenVersion'); if (openBtn) openBtn.addEventListener('click', openVersion);
   const badgeBtn = document.getElementById('simaVersionBadge'); if (badgeBtn) badgeBtn.addEventListener('click', openVersion);
   const closeBtn = document.getElementById('simaCloseVersion'); if (closeBtn) closeBtn.addEventListener('click', function(){ overlay.classList.remove('open'); });

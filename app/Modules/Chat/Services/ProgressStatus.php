@@ -98,6 +98,7 @@ class ProgressStatus
     public const FORBIDDEN_FIELDS = [
         'reasoning',
         'reasoning_content',
+        'reasoning_details',
         'thought',
         'thoughts',
         'internal_thought',

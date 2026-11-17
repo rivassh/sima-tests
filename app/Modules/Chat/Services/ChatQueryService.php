@@ -1574,7 +1574,6 @@ class ChatQueryService
             yield ['event' => 'tool_execution_start', 'data' => [
                 'tool' => 'candidates',
                 'tool_label' => $this->toolDisplayLabel('candidates'),
-                'args' => $arguments,
                 'id' => $toolCallId,
             ]];
 
@@ -1674,12 +1673,6 @@ class ChatQueryService
                     yield $this->statusEvent('tool_running', 'در حال اجرای '.$toolLabel.'...', [
                         'tool_label' => $toolLabel,
                     ]);
-
-                yield ['event' => 'tool_execution_start', 'data' => [
-                    'tool' => $name,
-                    'tool_label' => $toolLabel,
-                    'id' => $toolCall['id'] ?? '',
-                ]];
 
                 yield ['event' => 'tool_execution_start', 'data' => [
                     'tool' => $name,

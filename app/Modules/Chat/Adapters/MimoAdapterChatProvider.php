@@ -3,6 +3,7 @@
 namespace App\Modules\Chat\Adapters;
 
 use App\Modules\Chat\Contracts\ChatProviderInterface;
+use App\Modules\Chat\Services\ProgressStatus;
 use App\Modules\Chat\Tools\InfrastructureException;
 use App\Modules\Chat\Tools\ProviderRequestException;
 use Illuminate\Support\Facades\Http;
@@ -173,7 +174,7 @@ class MimoAdapterChatProvider implements ChatProviderInterface
             return $data;
         }
 
-        $forbidden = ['reasoning', 'reasoning_content', 'reasoning_details', 'thought', 'thoughts', 'internal_thought', 'analysis', 'chain_of_thought', 'cot'];
+        $forbidden = ProgressStatus::FORBIDDEN_FIELDS;
 
         // Top-level reasoning fields.
         foreach ($forbidden as $field) {

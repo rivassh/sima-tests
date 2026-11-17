@@ -259,6 +259,238 @@
         margin-top: 0.25rem;
     }
 
+    /* Progress accordion specific styles */
+    .msg.progress .widget-collapsible.progress-accordion {
+        border-left: 3px solid var(--brand);
+    }
+
+    .progress-steps {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        padding: 0.5rem 0;
+    }
+
+    .progress-step {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+        padding: 0.5rem 0.75rem;
+        border-radius: 6px;
+        transition: all 0.2s ease;
+        font-size: 0.875rem;
+        line-height: 1.5;
+    }
+
+    .progress-step .step-icon {
+        flex-shrink: 0;
+        width: 1.25rem;
+        text-align: center;
+        font-size: 1rem;
+    }
+
+    .progress-step .step-text {
+        flex: 1;
+        color: var(--text);
+    }
+
+    .progress-step .tool-label {
+        color: var(--brand);
+        font-weight: 500;
+    }
+
+    .progress-step .meta {
+        color: var(--muted);
+        font-size: 0.75rem;
+    }
+
+    .progress-step.current {
+        background: var(--brand-soft);
+    }
+
+    .progress-step.current .step-text {
+        font-weight: 500;
+    }
+
+    .progress-step.done {
+        background: transparent;
+        opacity: 0.7;
+    }
+
+    .progress-step.done .step-text {
+        color: var(--muted);
+    }
+
+    /* Progress step detail styles */
+    .progress-step-detail {
+        margin-top: 0.75rem;
+        padding-top: 0.75rem;
+        border-top: 1px solid var(--border);
+        border-radius: 0 0 6px 6px;
+        background: var(--muted);
+        animation: slideDown 0.2s ease-out;
+    }
+
+    @keyframes slideDown {
+        from { opacity: 0; max-height: 0; }
+        to { opacity: 1; max-height: 500px; }
+    }
+
+    .progress-step-detail[open] {
+        max-height: 500px;
+    }
+
+    .step-detail-summary {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 0.75rem;
+        cursor: pointer;
+        user-select: none;
+        font-weight: 500;
+        color: var(--brand);
+        border-radius: 4px;
+        transition: background-color 0.15s ease;
+    }
+
+    .step-detail-summary:hover {
+        background: var(--brand-soft);
+    }
+
+    .step-detail-summary:focus-visible {
+        outline: 2px solid var(--brand);
+        outline-offset: -2px;
+    }
+
+    .detail-toggle-icon {
+        font-size: 0.75rem;
+        transition: transform 0.2s ease;
+    }
+
+    .progress-step-detail[open] .detail-toggle-icon {
+        transform: rotate(90deg);
+    }
+
+    .step-detail-content {
+        padding: 0.75rem;
+    }
+
+    .detail-section {
+        margin-bottom: 1rem;
+    }
+
+    .detail-section:last-child {
+        margin-bottom: 0;
+    }
+
+    .detail-section-title {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-bottom: 0.5rem;
+    }
+
+    .detail-json,
+    .detail-text {
+        margin: 0;
+        padding: 0.75rem;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        font-size: 0.7rem;
+        line-height: 1.5;
+        overflow-x: auto;
+        max-height: 300px;
+        overflow-y: auto;
+        color: var(--text);
+        font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+    }
+
+    .detail-text {
+        white-space: pre-wrap;
+        word-wrap: break-word;
+    }
+
+    /* Request/Response detail styles */
+    .progress-detail {
+        margin-bottom: 0.75rem;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        overflow: hidden;
+        background: var(--surface);
+    }
+
+    .progress-detail:last-of-type {
+        margin-bottom: 0.5rem;
+    }
+
+    .detail-summary {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.75rem 1rem;
+        cursor: pointer;
+        user-select: none;
+        background: var(--widget-bg);
+        border-bottom: 1px solid var(--border);
+        transition: background-color 0.15s ease;
+    }
+
+    .detail-summary:hover {
+        background: var(--muted);
+    }
+
+    .detail-summary:focus-visible {
+        outline: 2px solid var(--brand);
+        outline-offset: -2px;
+    }
+
+    .detail-icon {
+        font-size: 1.1rem;
+    }
+
+    .detail-title {
+        flex: 1;
+        font-weight: 600;
+        color: var(--text);
+    }
+
+    .detail-badge {
+        font-size: 0.7rem;
+        padding: 0.15rem 0.5rem;
+        background: var(--brand-soft);
+        color: var(--brand);
+        border-radius: 999px;
+        font-weight: 600;
+    }
+
+    .detail-content {
+        padding: 1rem;
+    }
+
+    .detail-row {
+        margin-bottom: 0.5rem;
+        font-size: 0.8rem;
+        color: var(--text);
+    }
+
+    .detail-row code {
+        font-size: 0.75rem;
+        background: var(--muted);
+        padding: 0.15rem 0.35rem;
+        border-radius: 3px;
+        font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+    }
+
+    .detail-json {
+        margin: 0;
+        font-size: 0.7rem;
+        line-height: 1.5;
+        max-height: 400px;
+    }
+
     /* Screening result widget */
     .msg .bubble.widget .screening-widget {
         border: 1px solid var(--widget-border);
@@ -1112,12 +1344,12 @@
         if (typeof parseFn !== 'function') {
             // Last-resort fallback: escape and render as plain text so the
             // assistant message is still visible instead of blank/broken.
-            return String(text || '').replace(/[&<>"']/g, c => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": '\'' }[c]));
+            return String(text || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         }
         try {
             return DOMPurify.sanitize(parseFn.call(markedLib, String(text)));
         } catch (e) {
-            return String(text || '').replace(/[&<>"']/g, c => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": '\'' }[c]));
+            return String(text || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         }
     }
 
@@ -1211,6 +1443,255 @@
     }
 
     /**
+     * Create a persistent progress accordion widget.
+     * @param {string} initialMessage - Initial message to show.
+     * @param {Object} options - Optional config: endpoint, model, requestPayload.
+     * @returns {Object} Progress widget elements { wrapper, content, requestEl, responseEl }.
+     */
+    function addProgressWidget(initialMessage, options = {}) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'msg progress';
+        wrapper.id = 'progress-widget-' + Date.now();
+
+        const label = document.createElement('div');
+        label.className = 'role';
+        label.textContent = 'وضعیت بررسی';
+
+        const bubble = document.createElement('div');
+        bubble.className = 'bubble widget';
+
+        // Build request/response detail sections
+        const endpoint = options.endpoint || ENDPOINT;
+        const model = options.model || MODEL;
+        const requestPayload = options.requestPayload || null;
+
+        const requestDetailsHtml = requestPayload ? `
+            <details class="progress-detail request-detail" open>
+                <summary class="detail-summary">
+                    <span class="detail-icon">📤</span>
+                    <span class="detail-title">درخواست ارسال شده به مدل</span>
+                    <span class="detail-badge">${model}</span>
+                </summary>
+                <div class="detail-content">
+                    <div class="detail-row"><strong>Endpoint:</strong> <code>${escapeHtml(endpoint)}</code></div>
+                    <div class="detail-row"><strong>Model:</strong> <code>${escapeHtml(model)}</code></div>
+                    <div class="detail-row"><strong>Payload:</strong></div>
+                    <pre class="detail-json">${escapeHtml(JSON.stringify(requestPayload, null, 2))}</pre>
+                </div>
+            </details>
+        ` : '';
+
+        // Accordion structure with steps container
+        bubble.innerHTML = `
+            <div class="widget-collapsible progress-accordion" data-collapsed="false">
+                <div class="widget-header" tabindex="0" role="button" aria-expanded="true">
+                    <div>
+                        <div class="widget-title">مراحل پردازش</div>
+                        <div class="widget-summary">${initialMessage}</div>
+                    </div>
+                    <button class="widget-toggle" aria-label="باز و بسته کردن">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </button>
+                </div>
+                <div class="widget-content progress-steps" role="region">
+                    ${requestDetailsHtml}
+                    <div class="progress-step current">
+                        <span class="step-icon">⟳</span>
+                        <span class="step-text">${initialMessage}</span>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        // Add click handler for collapsible
+        const collapsible = bubble.querySelector('.widget-collapsible');
+        const header = collapsible.querySelector('.widget-header');
+        const content = collapsible.querySelector('.widget-content');
+
+        const toggle = () => {
+            const isCollapsed = collapsible.classList.toggle('collapsed');
+            header.setAttribute('aria-expanded', !isCollapsed);
+            content.setAttribute('aria-hidden', isCollapsed);
+        };
+
+        header.addEventListener('click', toggle);
+        header.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                toggle();
+            }
+        });
+
+        // Add click handlers for nested detail summaries
+        content.addEventListener('click', (e) => {
+            const summary = e.target.closest('.detail-summary');
+            if (summary) {
+                const details = summary.parentElement;
+                details.toggleAttribute('open');
+            }
+        });
+
+        wrapper.appendChild(label);
+        wrapper.appendChild(bubble);
+        messagesEl.appendChild(wrapper);
+        scrollToEnd();
+
+        return {
+            wrapper,
+            content: collapsible.querySelector('.progress-steps'),
+            requestEl: collapsible.querySelector('.request-detail .detail-content'),
+            responseEl: null // Will be set when response arrives
+        };
+    }
+
+    /**
+     * Escape HTML for safe display.
+     */
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    /**
+     * Add a step to the progress accordion with optional collapsible details.
+     * @param {Object} progressContent - The progress-steps container.
+     * @param {string} step - Step identifier (reviewing, retrieving_context, etc.).
+     * @param {string} message - Human-readable message.
+     * @param {Object} metadata - Optional metadata (tool, tool_label, chunks, toolInput, toolOutput, rawResponse, searchStats, etc.).
+     */
+    function addStepToProgressWidget(progressContent, step, message, metadata = {}) {
+        const stepEl = document.createElement('div');
+        stepEl.className = 'progress-step';
+        stepEl.dataset.step = step;
+
+        const iconMap = {
+            'reviewing': '🔍',
+            'retrieving_context': '📚',
+            'context_ready': '✅',
+            'tool_running': '⚙️',
+            'tool_done': '✅',
+            'synthesizing': '🧠',
+            'finalizing': '✍️',
+        };
+
+        const icon = metadata.tool ? '🔧' : (iconMap[step] || '•');
+        const toolLabel = metadata.tool_label ? ` <span class="tool-label">(${metadata.tool_label})</span>` : '';
+        const metaInfo = metadata.chunks != null ? ` <span class="meta">(${metadata.chunks} chunks)</span>` : '';
+
+        // Build collapsible detail section if metadata has details
+        let detailHtml = '';
+        if (metadata.toolInput || metadata.toolOutput || metadata.rawResponse || metadata.searchStats) {
+            const detailId = 'detail-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+            let detailContent = '';
+
+            if (metadata.toolInput) {
+                detailContent += `
+                    <div class="detail-section">
+                        <div class="detail-section-title">ورودی ابزار (Tool Input)</div>
+                        <pre class="detail-json">${escapeHtml(JSON.stringify(metadata.toolInput, null, 2))}</pre>
+                    </div>
+                `;
+            }
+            if (metadata.toolOutput) {
+                detailContent += `
+                    <div class="detail-section">
+                        <div class="detail-section-title">خروجی ابزار (Tool Output)</div>
+                        <pre class="detail-json">${escapeHtml(JSON.stringify(metadata.toolOutput, null, 2))}</pre>
+                    </div>
+                `;
+            }
+            if (metadata.searchStats) {
+                detailContent += `
+                    <div class="detail-section">
+                        <div class="detail-section-title">آمار جستجو</div>
+                        <pre class="detail-json">${escapeHtml(JSON.stringify(metadata.searchStats, null, 2))}</pre>
+                    </div>
+                `;
+            }
+            if (metadata.rawResponse) {
+                detailContent += `
+                    <div class="detail-section">
+                        <div class="detail-section-title">پاسخ خام مدل (Raw Response)</div>
+                        <pre class="detail-json">${escapeHtml(typeof metadata.rawResponse === 'string' ? metadata.rawResponse : JSON.stringify(metadata.rawResponse, null, 2))}</pre>
+                    </div>
+                `;
+            }
+
+            if (detailContent) {
+                detailHtml = `
+                    <details class="progress-step-detail" id="${detailId}">
+                        <summary class="step-detail-summary">
+                            <span class="detail-toggle-icon">▸</span>
+                            <span>جزییات مرحله</span>
+                        </summary>
+                        <div class="step-detail-content">
+                            ${detailContent}
+                        </div>
+                    </details>
+                `;
+            }
+        }
+
+        stepEl.innerHTML = `
+            <span class="step-icon">${icon}</span>
+            <span class="step-text">${message}${toolLabel}${metaInfo}</span>
+            ${detailHtml}
+        `;
+
+        // Add click handler for step detail summary
+        if (detailHtml) {
+            const summary = stepEl.querySelector('.step-detail-summary');
+            const details = stepEl.querySelector('.progress-step-detail');
+            summary.addEventListener('click', (e) => {
+                e.stopPropagation();
+                details.toggleAttribute('open');
+                summary.querySelector('.detail-toggle-icon').textContent = details.open ? '▾' : '▸';
+            });
+        }
+
+        // Mark previous step as done
+        const prevCurrent = progressContent.querySelector('.progress-step.current');
+        if (prevCurrent) {
+            prevCurrent.classList.remove('current');
+            prevCurrent.classList.add('done');
+            prevCurrent.querySelector('.step-icon').textContent = '✓';
+        }
+
+        stepEl.classList.add('current');
+        progressContent.appendChild(stepEl);
+        scrollToEnd();
+    }
+
+    /**
+     * Finalize the progress widget - mark all steps complete.
+     * @param {Object} progressContent - The progress-steps container.
+     * @param {string} finalMessage - Final completion message.
+     */
+    function finalizeProgressWidget(progressContent, finalMessage = 'بررسی کامل شد') {
+        const currentStep = progressContent.querySelector('.progress-step.current');
+        if (currentStep) {
+            currentStep.classList.remove('current');
+            currentStep.classList.add('done');
+            currentStep.querySelector('.step-icon').textContent = '✓';
+        }
+
+        // Add final completion step
+        const finalStep = document.createElement('div');
+        finalStep.className = 'progress-step done';
+        finalStep.innerHTML = `<span class="step-icon">✓</span><span class="step-text">${finalMessage}</span>`;
+        progressContent.appendChild(finalStep);
+
+        // Update header summary
+        const header = progressContent.closest('.widget-collapsible').querySelector('.widget-summary');
+        if (header) header.textContent = finalMessage;
+
+        scrollToEnd();
+    }
+
+    /**
      * Render screening result as a collapsible widget.
      * @param {Object} result - Screening result from screen_candidate tool.
      * @returns {string|null} HTML string or null if result is invalid.
@@ -1255,6 +1736,7 @@
         let buffer = '';
         let answer = '';
         let answerFormat = 'markdown';
+        let rawResponseData = null; // Store full assistant_message event data
 
         const handleFrame = (frame) => {
             const lines = frame.split(/\r?\n/);
@@ -1291,7 +1773,7 @@
                 };
                 // Hard guard: never render any reasoning-like field even if a
                 // malicious or buggy upstream payload carries one.
-                const reasoningKeys = ['reasoning', 'reasoning_content', 'thought', 'thoughts', 'internal_thought', 'analysis', 'chain_of_thought', 'cot'];
+                const reasoningKeys = ['reasoning', 'reasoning_content', 'reasoning_details', 'thought', 'thoughts', 'internal_thought', 'analysis', 'chain_of_thought', 'cot'];
                 for (const rk of reasoningKeys) {
                     if (data.hasOwnProperty(rk)) {
                         console.warn('Refusing to render reasoning field in status event:', rk);
@@ -1300,14 +1782,17 @@
                 }
                 const stepFn = steps[data.step];
                 const message = typeof stepFn === 'function' ? stepFn(data) : (stepFn || data.message || 'در حال پردازش...');
-                updateProgressIndicator(typing, message);
+                addStepToProgressWidget(typing, data.step, message, data);
             } else if (event === 'tool_execution_start') {
                 const messages = {
                     candidates: 'در حال جست‌وجوی پروفایل‌های ذخیره‌شده...',
                     screen_candidate: 'در حال ارزیابی شواهد پروفایل‌ها با معیارهای شغل...',
                     retrieve_context: 'در حال بازیابی اطلاعات مرتبط...'
                 };
-                updateProgressIndicator(typing, messages[data.tool] || 'در حال اجرای مرحلهٔ بعدی بررسی...');
+                addStepToProgressWidget(typing, 'tool_running', messages[data.tool] || 'در حال اجرای مرحلهٔ بعدی بررسی...', {
+                    tool: data.tool,
+                    tool_label: data.tool_label,
+                });
             } else if (event === 'tool_execution_end') {
                 if (data.tool === 'candidates' && data.result?.search_stats) {
                     const stats = data.result.search_stats;
@@ -1315,22 +1800,25 @@
                         .map(([source, count]) => `${source}: ${count}`)
                         .join('، ');
                     const sourcePart = sources ? ` (${sources})` : '';
-                    updateProgressIndicator(
+                    addStepToProgressWidget(
                         typing,
-                        `${stats.searched_profiles} پروفایل از پایگاه ذخیره‌شده بررسی شد${sourcePart}؛ ${stats.matched_profiles} مورد نشانهٔ اولیه دارند. در حال بررسی شواهد...`
+                        'tool_done',
+                        `${stats.searched_profiles} پروفایل از پایگاه ذخیره‌شده بررسی شد${sourcePart}؛ ${stats.matched_profiles} مورد نشانهٔ اولیه دارند. در حال بررسی شواهد...`,
+                        { tool: data.tool, tool_label: data.tool_label, toolOutput: data.result, searchStats: stats }
                     );
                 } else if (data.tool === 'candidates' && data.result?.matched_count !== undefined) {
-                    updateProgressIndicator(typing, `${data.result.matched_count} مورد دارای نشانهٔ اولیه است؛ در حال بررسی شواهد...`);
+                    addStepToProgressWidget(typing, 'tool_done', `${data.result.matched_count} مورد دارای نشانهٔ اولیه است؛ در حال بررسی شواهد...`, { tool: data.tool, tool_label: data.tool_label, toolOutput: data.result });
                 } else if (data.tool === 'screen_candidate' && data.result) {
                     // Render screening result as a widget
                     const screeningWidget = renderScreeningWidget(data.result);
                     if (screeningWidget) {
                         addMessage('assistant', screeningWidget, 'screening');
                     }
+                    addStepToProgressWidget(typing, 'tool_done', 'ارزیابی کاندید تکمیل شد', { tool: data.tool, tool_label: data.tool_label, toolOutput: data.result });
                 }
             } else if (event === 'assistant_message') {
                 // Guard: assistant_message must never carry reasoning-like fields.
-                const reasoningKeys = ['reasoning', 'reasoning_content', 'thought', 'thoughts', 'internal_thought', 'analysis', 'chain_of_thought', 'cot'];
+                const reasoningKeys = ['reasoning', 'reasoning_content', 'reasoning_details', 'thought', 'thoughts', 'internal_thought', 'analysis', 'chain_of_thought', 'cot'];
                 for (const rk of reasoningKeys) {
                     if (data.hasOwnProperty(rk)) {
                         throw new Error('پاسخ حاوی اطلاعات داخلی غیرمجاز است.');
@@ -1338,6 +1826,7 @@
                 }
                 answer = data.content || '';
                 answerFormat = data.content_format || 'markdown';
+                rawResponseData = data; // Store full response data for detail view
             } else if (event === 'error') {
                 throw new Error(data.message || 'در پردازش درخواست خطایی رخ داد.');
             }
@@ -1368,7 +1857,61 @@
             reader.releaseLock();
         }
 
-        return { content: answer, format: answerFormat };
+        return { content: answer, format: answerFormat, rawResponse: rawResponseData };
+    }
+
+    /**
+     * Add response detail section to progress widget.
+     * @param {Object} progressWidget - The progress widget object returned by addProgressWidget.
+     * @param {Object} responseData - The final assistant_message event data.
+     */
+    function addResponseDetail(progressWidget, responseData) {
+        if (!progressWidget || !progressWidget.wrapper) return;
+
+        const stepsContainer = progressWidget.wrapper.querySelector('.progress-steps');
+        if (!stepsContainer) return;
+
+        // Remove existing response detail if any
+        const existing = stepsContainer.querySelector('.response-detail');
+        if (existing) existing.remove();
+
+        const detailId = 'response-detail-' + Date.now();
+        const rawResponse = responseData.raw_response || responseData.rawResponse || responseData;
+
+        const detailHtml = `
+            <details class="progress-detail response-detail" id="${detailId}" open>
+                <summary class="detail-summary">
+                    <span class="detail-icon">📥</span>
+                    <span class="detail-title">پاسخ مدل (Model Response)</span>
+                    <span class="detail-badge">${responseData.content_format || 'markdown'}</span>
+                </summary>
+                <div class="detail-content">
+                    <div class="detail-row"><strong>Content Length:</strong> ${(responseData.content || '').length} کاراکتر</div>
+                    <div class="detail-row"><strong>Format:</strong> <code>${responseData.content_format || 'markdown'}</code></div>
+                    <div class="detail-row"><strong>پاسخ کامل:</strong></div>
+                    <pre class="detail-text">${escapeHtml(responseData.content || '(خالی)')}</pre>
+                    <div class="detail-row"><strong>پاسخ خام (Raw):</strong></div>
+                    <pre class="detail-json">${escapeHtml(typeof rawResponse === 'string' ? rawResponse : JSON.stringify(rawResponse, null, 2))}</pre>
+                </div>
+            </details>
+        `;
+
+        // Insert before the first progress step (after request detail)
+        const firstStep = stepsContainer.querySelector('.progress-step');
+        if (firstStep) {
+            firstStep.insertAdjacentHTML('beforebegin', detailHtml);
+        } else {
+            stepsContainer.insertAdjacentHTML('afterbegin', detailHtml);
+        }
+
+        // Add click handler
+        const newDetail = stepsContainer.querySelector(`#${detailId}`);
+        if (newDetail) {
+            const summary = newDetail.querySelector('.detail-summary');
+            summary.addEventListener('click', () => {
+                newDetail.toggleAttribute('open');
+            });
+        }
     }
 
     async function sendMessage(text) {
@@ -1388,22 +1931,25 @@
         history.push({ role: 'user', content: text });
         addMessage('user', text);
         const isCandidateSearch = /کارجو|کاندید|candidate|رزومه|غربال|screen|hpht|مهندس مکانیک/iu.test(text);
-        const typing = addTypingIndicator(isCandidateSearch
+        const requestPayload = {
+            model: MODEL,
+            messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...history],
+            temperature: 0.3,
+            max_tokens: 1000,
+            stream: true,
+            tool_choice: isCandidateSearch ? 'required' : 'auto'
+        };
+        const progress = addProgressWidget(isCandidateSearch
             ? 'شرح شغل را به معیارهای ارزیابی تبدیل می‌کنم، پروفایل‌های کارجویان را جست‌وجو می‌کنم و شواهد هر معیار را بررسی می‌کنم...'
-            : 'در حال بررسی اطلاعات مرتبط و آماده‌سازی پاسخ...');
+            : 'در حال بررسی اطلاعات مرتبط و آماده‌سازی پاسخ...',
+            { endpoint: ENDPOINT, model: MODEL, requestPayload }
+        );
 
         try {
             const response = await fetch(ENDPOINT, {
                 method: 'POST',
                 headers: getAuthHeaders(),
-                body: JSON.stringify({
-                    model: MODEL,
-                    messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...history],
-                    temperature: 0.3,
-                    max_tokens: 1000,
-                    stream: true,
-                    tool_choice: isCandidateSearch ? 'required' : 'auto'
-                })
+                body: JSON.stringify(requestPayload)
             });
 
             if (!response.ok) {
@@ -1421,17 +1967,20 @@
                 throw new Error(detail);
             }
 
-            const answer = await readChatStream(response, typing);
+            const answer = await readChatStream(response, progress.content);
 
             if (!answer.content) {
                 throw new Error('پاسخی از سرور دریافت نشد.');
             }
 
-            typing.remove();
+            // Add response detail to progress widget
+            addResponseDetail(progress, answer);
+
+            finalizeProgressWidget(progress.content);
             addMessage('assistant', answer.content, answer.format);
             history.push({ role: 'assistant', content: answer.content });
         } catch (error) {
-            typing.remove();
+            finalizeProgressWidget(progress.content, 'خطا: ' + error.message);
             addMessage('error', 'خطا در ارتباط با دستیار: ' + error.message);
         } finally {
             sending = false;
@@ -1451,7 +2000,7 @@
         inputEl.disabled = true;
         addMessage('user', text);
 
-        const progress = addTypingIndicator('در حال دریافت آگهی‌ها و رزومه‌های JobVision؛ لطفاً تا پایان عملیات منتظر بمانید...');
+        const progress = addProgressWidget('در حال دریافت آگهی‌ها و رزومه‌های JobVision؛ لطفاً تا پایان عملیات منتظر بمانید...');
 
         const formatAnswer = (result) => [
             result.message,
@@ -1470,7 +2019,7 @@
             } else if (d.running) {
                 msg += '...';
             }
-            updateProgressIndicator(progress, msg);
+            addStepToProgressWidget(progress.content, 'tool_running', msg);
         };
 
         let finishedSnapshot = null;
@@ -1519,10 +2068,10 @@
                     clearInterval(pollId);
                     waitForTerminal(d).then((final) => {
                         if (final?.last_result) {
-                            progress.remove();
+                            finalizeProgressWidget(progress.content);
                             addMessage('assistant', formatAnswer(final.last_result));
                         } else if (final?.last_error) {
-                            progress.remove();
+                            finalizeProgressWidget(progress.content, 'خطا در دریافت داده');
                             addMessage('error', 'خطا در دریافت داده: ' + final.last_error);
                         }
                     });

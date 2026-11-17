@@ -69,6 +69,7 @@ class ProgressStatusTest extends TestCase
             'content' => 'visible',
             'reasoning' => 'secret',
             'reasoning_content' => 'secret',
+            'reasoning_details' => ['secret'],
             'thought' => 'secret',
             'thoughts' => ['secret'],
             'internal_thought' => 'secret',
@@ -95,6 +96,7 @@ class ProgressStatusTest extends TestCase
     {
         $this->assertTrue(ProgressStatus::isForbiddenField('Reasoning'));
         $this->assertTrue(ProgressStatus::isForbiddenField('REASONING_CONTENT'));
+        $this->assertTrue(ProgressStatus::isForbiddenField('REASONING_DETAILS'));
         $this->assertTrue(ProgressStatus::isForbiddenField('Thought'));
         $this->assertFalse(ProgressStatus::isForbiddenField('content'));
     }

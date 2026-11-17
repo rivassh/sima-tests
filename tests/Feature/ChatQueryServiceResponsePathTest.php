@@ -267,7 +267,7 @@ class ChatQueryServiceResponsePathTest extends TestCase
         $this->assertStringNotContainsString('monologue', $content);
 
         // No forbidden reasoning fields in any event payload.
-        $forbidden = ['reasoning', 'reasoning_content', 'thought', 'thoughts', 'internal_thought', 'analysis', 'chain_of_thought', 'cot'];
+        $forbidden = ['reasoning', 'reasoning_content', 'reasoning_details', 'thought', 'thoughts', 'internal_thought', 'analysis', 'chain_of_thought', 'cot'];
         foreach ($events as $event) {
             foreach ($forbidden as $field) {
                 $this->assertArrayNotHasKey($field, $event['data'] ?? [], "Forbidden reasoning field '{$field}' must never appear in SSE data.");
@@ -328,7 +328,7 @@ class ChatQueryServiceResponsePathTest extends TestCase
         $this->assertStringNotContainsString('thinking', $content);
 
         // No forbidden reasoning fields in any event payload.
-        $forbidden = ['reasoning', 'reasoning_content', 'thought', 'thoughts', 'internal_thought', 'analysis', 'chain_of_thought', 'cot'];
+        $forbidden = ['reasoning', 'reasoning_content', 'reasoning_details', 'thought', 'thoughts', 'internal_thought', 'analysis', 'chain_of_thought', 'cot'];
         foreach ($events as $event) {
             foreach ($forbidden as $field) {
                 $this->assertArrayNotHasKey($field, $event['data'] ?? [], "Forbidden reasoning field '{$field}' must never appear in SSE data.");

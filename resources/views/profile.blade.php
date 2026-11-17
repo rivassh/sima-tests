@@ -64,7 +64,7 @@
             <a href="/chat/history">سوابق گفتگو</a>
             <hr>
             <button class="item" type="button" id="openVersion">نسخه و تغییرات</button>
-            <a href="/api/v1/auth/logout">خروج</a>
+            <a href="#" id="simaLogoutLink">خروج</a>
             <div class="ver" id="verLabel"></div>
         </div>
     </div>
@@ -115,6 +115,8 @@
     const token = localStorage.getItem(TOKEN_KEY);
     const headers = { 'Accept': 'application/json', 'Content-Type': 'application/json' };
     if (token) headers['Authorization'] = 'Bearer ' + token;
+    const logoutLink = document.getElementById('simaLogoutLink');
+    if (logoutLink) logoutLink.addEventListener('click', (e) => { e.preventDefault(); localStorage.removeItem(TOKEN_KEY); window.location.href = '/'; });
     const msg = document.getElementById('msg');
 
     function showMsg(text, ok) {

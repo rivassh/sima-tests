@@ -6,6 +6,13 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- **Containerized Playwright e2e runner.** Added `docker-compose.e2e.yml`, which
+  joins the external `sima-dev_sima-dev` bridge network and runs the domain
+  Playwright suite from the `mcr.microsoft.com/playwright:v1.64.1-noble` image
+  (matching `@playwright/test` 1.64.1) against nginx at `http://sima-nginx:80`.
+  The runner gates on `GET /up` readiness before invoking Playwright and accepts
+  an optional `SPEC` env var to scope a single spec file
+  (`docker-compose.e2e.yml:1`).
 - **Tool calling specification tests and conversation state.** Added focused
   coverage for flag enforcement, registry resolution, callable-tool registration,
   malformed JSON, authorization rejection, fallback classification, max rounds,
@@ -25,6 +32,11 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- **E2E base URLs default to the nginx port.** The stale `localhost:8089`
+  default (a non-existent port) was corrected to `localhost:8015` in both the
+  Playwright config and the API spec so host-run tests target the real dev nginx
+  (`tests/e2e/playwright.config.ts:11`, `tests/e2e/tests/0-req-chat.spec.ts:3`).
+  Container runs override this via `BASE_URL=http://sima-nginx:80`.
 - **Chat progress statuses are canonical and reasoning-proof.** The orchestrator
   now emits only steps declared in `ProgressStatus::STEPS` (`reviewing`,
   `retrieving_context`, `context_ready`, `tool_running`, `tool_done`,
@@ -45,6 +57,27 @@ All notable changes to this project will be documented in this file.
   `` content. Reasoning is never forwarded to the chat service, the SSE
   stream, or persisted messages
   (`app/Modules/Chat/Adapters/MimoAdapterChatProvider.php:139`).
+  The `FORBIDDEN_FIELDS` constant in `ProgressStatus` now includes
+  `reasoning_details` and `MimoAdapterChatProvider` references that canonical
+  list instead of a hardcoded copy
+  (`app/Modules/Chat/Services/ProgressStatus.php:98`,
+  `app/Modules/Chat/Adapters/MimoAdapterChatProvider.php:177`).
+- **Duplicate `tool_execution_start` emission fixed.** The candidate-search
+  streaming path in `ChatQueryService` no longer emits a duplicate
+  `tool_execution_start` event, and no longer leaks raw tool `args` in the
+  event payload
+  (`app/Modules/Chat/Services/ChatQueryService.php:1574`).
+- **Frontend reasoning guard hardened.** Both JS guard arrays in
+  `chat.blade.php` (`status` event and `assistant_message` event handlers) now
+  include `reasoning_details`. The `addStepToProgressWidget` detail check no
+  longer checks for `metadata.reasoning`, and the JSDoc no longer mentions it
+  (`resources/views/chat.blade.php`).
+- **Logout link and `msg` declaration fixed.** `profile.blade.php` restored the
+  `msg` element reference used by `showMsg()`; `top-menu.blade.php` restored
+  the `simaOpenVersion` click listener accidentally replaced by the logout
+  link handler
+  (`resources/views/profile.blade.php`,
+  `resources/views/partials/top-menu.blade.php`).
 
 - **Tool calling is flag-authoritative.** Caller-supplied tool definitions no
   longer bypass `chat.tools.enabled`; when the flag is off, the existing no-tool
@@ -65,6 +98,11 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **Markdown-render e2e mock targeted the wrong endpoint.** The browser spec
+  intercepted `**/api/v1/chat/completions`, but the chat frontend posts to
+  `/api/v2/chat/completions` (`resources/views/chat.blade.php:823`). The mock now
+  matches `v2`, so the suite exercises the real SSE contract instead of a live
+  LLM response (`tests/e2e/tests/chat-markdown-rendering.spec.ts:30`).
 - **Tool loop validation and observability.** The orchestrator now bounds
   validation-correction attempts, returns terminal validation/authorization
   errors without provider fallback, emits real trace/span identifiers, records
@@ -155,6 +193,14 @@ All notable changes to this project will be documented in this file.
 
 ### Security
 
+- **Markdown fallback escaping was a no-op (XSS).** When `marked`/`DOMPurify`
+  failed to load, `renderMarkdown()` "escaped" text with a character map whose
+  values were the literal characters (`'<'` → `'<'`), so raw assistant HTML
+  (including `<img onerror>`, `<iframe>`, `<script>`) was injected via
+  `innerHTML`. The map now emits real HTML entities (`&lt;`, `&gt;`, `&amp;`,
+  `&quot;`, `&#39;`), so the fallback renders inert, visible text — closing the
+  injection path the e2e fallback tests assert against
+  (`resources/views/chat.blade.php:1347`, `:1352`).
 - **OTP Bypass Fix (9e2c3de)**: Enforced OTP login on all pages, fixed authentication bypass vulnerability.
 - **PII Detection Hardening**: Restricted numeric patterns to prevent false positives while maintaining credit-card-like detection.
 
