@@ -1,5 +1,9 @@
 <?php
 
+use App\Http\Middleware\ApiVersion;
+use App\Http\Middleware\ApiVersionMiddleware;
+use App\Http\Middleware\EnsureOtpAuthenticated;
+use App\Http\Middleware\SecurityHeadersMiddleware;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -14,6 +18,11 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    ->withCommands([
+        // Module-scoped console commands (e.g. chat:index, chat:evaluate) live
+        // outside app/Console/Commands so they ship with their module.
+        dirname(__DIR__).'/app/Modules/Chat/Console/Commands',
+    ])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'rateLimit' => RateLimitMiddleware::class,
@@ -21,10 +30,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,
             'rbac' => RBACMiddleware::class,
-            'apiVersion' => \App\Http\Middleware\ApiVersionMiddleware::class,
-            'api.version' => \App\Http\Middleware\ApiVersion::class,
-            'securityHeaders' => \App\Http\Middleware\SecurityHeadersMiddleware::class,
-            'ensureOtp' => \App\Http\Middleware\EnsureOtpAuthenticated::class,
+            'apiVersion' => ApiVersionMiddleware::class,
+            'api.version' => ApiVersion::class,
+            'securityHeaders' => SecurityHeadersMiddleware::class,
+            'ensureOtp' => EnsureOtpAuthenticated::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

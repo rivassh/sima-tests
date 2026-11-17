@@ -102,6 +102,44 @@ class VectorSearchToolsTest extends TestCase
         $this->assertSame('INVALID_ARGS', $result['error_code']);
     }
 
+    public function test_vector_search_returns_hint_when_no_chunks_indexed(): void
+    {
+        $vector = Mockery::mock(VectorRetrieval::class);
+        $vector->shouldReceive('search')->once()->andReturn([]);
+        $vector->shouldReceive('available')->andReturn(true);
+
+        $registry = Mockery::mock(CollectionRegistryInterface::class);
+        $registry->shouldReceive('has')->with('jobvision-chat')->andReturn(true);
+
+        $result = ($this->vectorTool($vector, $registry))([
+            'collection' => 'jobvision-chat',
+            'query' => 'anything',
+        ]);
+
+        $this->assertSame(0, $result['total_found']);
+        $this->assertArrayHasKey('hint', $result);
+        $this->assertStringContainsString('not been built', $result['hint']);
+    }
+
+    public function test_vector_search_has_no_hint_when_results_exist(): void
+    {
+        $vector = Mockery::mock(VectorRetrieval::class);
+        $vector->shouldReceive('search')->once()->andReturn([
+            $this->vectorRow('1', 'A role', 'content', 0.10),
+        ]);
+        $vector->shouldReceive('available')->andReturn(true);
+
+        $registry = Mockery::mock(CollectionRegistryInterface::class);
+        $registry->shouldReceive('has')->andReturn(true);
+
+        $result = ($this->vectorTool($vector, $registry))([
+            'collection' => 'jobvision-chat',
+            'query' => 'x',
+        ]);
+
+        $this->assertArrayNotHasKey('hint', $result);
+    }
+
     public function test_vector_search_applies_metadata_filters(): void
     {
         $vector = Mockery::mock(VectorRetrieval::class);

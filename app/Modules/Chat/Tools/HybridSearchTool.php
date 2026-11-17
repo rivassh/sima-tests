@@ -151,7 +151,7 @@ class HybridSearchTool implements ToolInterface
             ];
         }
 
-        return [
+        $out = [
             'query' => $query,
             'keywords' => $keywords,
             'collection' => $collection,
@@ -165,6 +165,13 @@ class HybridSearchTool implements ToolInterface
                 'vector_available' => $this->vectorAvailable(),
             ],
         ];
+
+        // Empty result: explicitly tell the model not to keep retrying.
+        if ($results === []) {
+            $out['hint'] = "No results for collection '{$collection}'. The collection may not be indexed yet or nothing matched. Do not retry the same search; answer from other context or tell the user nothing was found.";
+        }
+
+        return $out;
     }
 
     protected function vectorAvailable(): bool

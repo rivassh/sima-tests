@@ -16,7 +16,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('jobvision:collect')
             ->everyFiveMinutes()
             ->runInBackground();
-            
+
         // Poll JobVision for candidate/applications updates every 10 minutes
         $schedule->command('jobvision:collect --applications')
             ->everyTenMinutes()
@@ -25,8 +25,6 @@ class Kernel extends ConsoleKernel
 
     /**
      * Register the commands for the application.
-     *
-     * @return array
      */
     protected function commands(): array
     {

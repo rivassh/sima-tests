@@ -6,6 +6,19 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- **Tool-loop hardening (forced synthesis + duplicate-call detection).** When
+  the model exhausts the round budget or repeats the same tool call in
+  consecutive rounds without producing a final answer, `ChatQueryService` now
+  forces one synthesis pass with tools disabled (new `forceFinalAnswer()` /
+  `toolCallSignature()` helpers) so the user still gets an answer instead of a
+  hard `tool_loop_limit` error. The `tool_loop_limit` error is only returned
+  when even forced synthesis yields nothing. Applied to both the completions and
+  streaming paths (`app/Modules/Chat/Services/ChatQueryService.php`).
+- **Empty-result hint for search tools.** `vector_search` and `hybrid_search`
+  now return an explicit `hint` when a collection yields no results (e.g. the
+  vector index has not been built), telling the model not to keep retrying the
+  same search (`app/Modules/Chat/Tools/VectorSearchTool.php`,
+  `app/Modules/Chat/Tools/HybridSearchTool.php`).
 - **Vector search tools for `youse` (MCP-like tool calling).** Added three
   server-side tools registered in `ToolRegistry`: `vector_search` (pgvector
   semantic search over any registered collection, returning a model-optimized
@@ -174,6 +187,15 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **`chat:index` (and other module) console commands were never registered.**
+  `ChatIndexCommand` lived in `app/Modules/Chat/Console/Commands/` but the app
+  uses the framework's base console kernel with `withCommands()` discovery, so
+  the module commands were never wired — `php artisan chat:index` failed with
+  "There are no commands defined in the chat namespace", leaving the vector
+  index (`document_chunks`) empty and causing `vector_search` to loop until
+  `tool_loop_limit`. Registered the module command directory via
+  `->withCommands([...])` in `bootstrap/app.php`. Root cause of the reported
+  "Tool execution exceeded the configured maximum number of rounds" error.
 - **Markdown-render e2e mock targeted the wrong endpoint.** The browser spec
   intercepted `**/api/v1/chat/completions`, but the chat frontend posts to
   `/api/v2/chat/completions` (`resources/views/chat.blade.php:823`). The mock now

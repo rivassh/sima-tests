@@ -426,10 +426,21 @@ class ToolCallingSpecTest extends TestCase
             'is_write' => false,
         ]);
 
+        // Distinct arguments each round so the repeated-call detector does NOT
+        // short-circuit — this exercises the max-rounds path specifically.
         $provider = Mockery::mock(ChatProviderInterface::class);
         $provider->shouldReceive('completeWithTools')
             ->times(3)
-            ->andReturn($this->toolCallResponse('calculate_vat', '{"amount":10}'));
+            ->andReturn(
+                $this->toolCallResponse('calculate_vat', '{"amount":10}'),
+                $this->toolCallResponse('calculate_vat', '{"amount":20}'),
+                $this->toolCallResponse('calculate_vat', '{"amount":30}'),
+            );
+        // After the budget is exhausted a forced synthesis pass runs; the mock
+        // yields no content, so the loop-limit error is preserved.
+        $provider->shouldReceive('complete')
+            ->once()
+            ->andReturn($this->textResponse(''));
 
         $service = $this->service($provider, $registry);
         $response = $service->completeWithTools(
@@ -443,6 +454,53 @@ class ToolCallingSpecTest extends TestCase
 
         $this->assertSame(502, $response->getStatusCode());
         $this->assertSame('tool_loop_limit', $response->getData(true)['error']);
+    }
+
+    public function test_repeated_identical_tool_calls_force_synthesis(): void
+    {
+        config(['chat.tools.max_rounds' => 5]);
+
+        $registry = new ToolRegistry;
+        $registry->register('calculate_vat', static fn (array $args): array => ['vat' => 1], [
+            'description' => 'Calculate VAT',
+            'parameters' => [
+                'type' => 'object',
+                'properties' => ['amount' => ['type' => 'number']],
+                'required' => ['amount'],
+            ],
+            'is_write' => false,
+        ]);
+
+        // Initial + one follow-up return the SAME call; the next round repeats
+        // it, triggering duplicate detection before another follow-up.
+        $provider = Mockery::mock(ChatProviderInterface::class);
+        $provider->shouldReceive('completeWithTools')
+            ->times(2)
+            ->andReturn(
+                $this->toolCallResponse('calculate_vat', '{"amount":10}'),
+                $this->toolCallResponse('calculate_vat', '{"amount":10}'),
+            );
+        // Forced synthesis returns a real answer -> the user still gets a reply.
+        $provider->shouldReceive('complete')
+            ->once()
+            ->andReturn($this->textResponse('final answer'));
+
+        $service = $this->service($provider, $registry);
+        $response = $service->completeWithTools(
+            messages: [['role' => 'user', 'content' => 'calculate 10']],
+            model: 'test-model',
+            temperature: 0.3,
+            maxTokens: null,
+            tools: $registry->definitions(),
+            maxToolRounds: 5,
+        );
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('success', $response->getData(true)['status']);
+        $this->assertSame(
+            'final answer',
+            $response->getData(true)['data']['choices'][0]['message']['content'],
+        );
     }
 
     public function test_tool_result_is_appended_with_role_and_tool_call_id(): void

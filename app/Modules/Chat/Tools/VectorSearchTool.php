@@ -170,7 +170,7 @@ class VectorSearchTool implements ToolInterface
             ];
         }
 
-        return [
+        $out = [
             'query' => $query,
             'collection' => $collection,
             'total_found' => count($results),
@@ -186,6 +186,17 @@ class VectorSearchTool implements ToolInterface
                 'vector_available' => $this->vectorRetrieval->available(),
             ],
         ];
+
+        // When nothing comes back, tell the model explicitly why and that it
+        // should NOT keep retrying the same search — this is what prevents a
+        // pointless tool loop when a collection has not been indexed yet.
+        if ($results === []) {
+            $out['hint'] = $totalScanned === 0
+                ? "No chunks are indexed for collection '{$collection}' (the vector index has not been built for it). Do not retry this search; answer from other context or tell the user this collection is not indexed yet."
+                : 'No results for this query passed the score_threshold. Try a broader/different query once, then answer from other context instead of repeating the same search.';
+        }
+
+        return $out;
     }
 
     /**

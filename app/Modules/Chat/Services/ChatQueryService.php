@@ -6,7 +6,6 @@ use App\Jobs\LearningEvent;
 use App\Modules\Chat\Contracts\ChatProviderInterface;
 use App\Modules\Chat\Contracts\RagRetrieverInterface;
 use App\Modules\Chat\Models\ChatConversation;
-use App\Modules\Chat\Services\ProgressStatus;
 use App\Modules\Chat\Tools\ToolAuthorizationException;
 use App\Modules\Chat\Tools\ToolRegistry;
 use App\Modules\Chat\Tools\ToolValidationException;
@@ -253,10 +252,32 @@ class ChatQueryService
         $lastValidationOutcome = 'not_required';
         $toolLatencyTotal = 0.0;
         $providerLatencyTotal = $providerLatency;
+        $previousSignature = '';
+        $duplicateRounds = 0;
+        $forcedSynthesis = false;
 
         while (isset($response['choices'][0]['message']['tool_calls']) && $round < $maxToolRounds) {
             $round++;
             $assistantMessage = $response['choices'][0]['message'];
+
+            // Duplicate-call detection: if the model repeats the exact same
+            // tool call(s) in consecutive rounds it is looping. Stop executing
+            // and fall through to a forced synthesis pass instead of burning
+            // the whole round budget on identical, unproductive calls.
+            $signature = $this->toolCallSignature($assistantMessage['tool_calls'] ?? []);
+            if ($signature !== '' && $signature === $previousSignature) {
+                $duplicateRounds++;
+            } else {
+                $duplicateRounds = 0;
+            }
+            $previousSignature = $signature;
+
+            if ($duplicateRounds >= 1) {
+                $forcedSynthesis = true;
+
+                break;
+            }
+
             $enhancedMessages[] = $assistantMessage;
 
             foreach ($assistantMessage['tool_calls'] as $toolCall) {
@@ -433,20 +454,37 @@ class ChatQueryService
         }
 
         if (isset($response['choices'][0]['message']['tool_calls'])) {
-            $this->observability->emit('chat.turn.end', [
-                'trace_id' => $traceId,
-                'span_id' => $spanId,
-                'status' => 'tool_loop_limit',
-                'tool_rounds' => $round,
-                'model' => $model,
-                'validation_outcome' => $lastValidationOutcome,
-            ]);
+            // The model kept requesting tools without ever producing a final
+            // answer (round limit reached, or it looped on the same call).
+            // Force a synthesis pass with tools disabled so the user still
+            // gets a useful answer from the context gathered so far, instead
+            // of a hard tool_loop_limit error.
+            $synthesized = $this->forceFinalAnswer($enhancedMessages, $model, $temperature, $maxTokens);
 
-            return response()->json([
-                'status' => 'error',
-                'error' => 'tool_loop_limit',
-                'message' => 'Tool execution exceeded the configured maximum number of rounds.',
-            ], 502);
+            if ($synthesized !== '') {
+                $forcedSynthesis = true;
+                $response = [
+                    'choices' => [[
+                        'message' => ['content' => $synthesized],
+                        'finish_reason' => 'stop',
+                    ]],
+                ];
+            } else {
+                $this->observability->emit('chat.turn.end', [
+                    'trace_id' => $traceId,
+                    'span_id' => $spanId,
+                    'status' => 'tool_loop_limit',
+                    'tool_rounds' => $round,
+                    'model' => $model,
+                    'validation_outcome' => $lastValidationOutcome,
+                ]);
+
+                return response()->json([
+                    'status' => 'error',
+                    'error' => 'tool_loop_limit',
+                    'message' => 'Tool execution exceeded the configured maximum number of rounds.',
+                ], 502);
+            }
         }
 
         $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
@@ -496,6 +534,7 @@ class ChatQueryService
             'model' => $model,
             'validation_outcome' => $lastValidationOutcome,
             'tool_latency_ms' => (int) ($toolLatencyTotal * 1000),
+            'forced_synthesis' => $forcedSynthesis,
         ]);
 
         $this->dispatchLearningEvent(
@@ -1208,9 +1247,6 @@ class ChatQueryService
     /**
      * Strip any forbidden reasoning-like fields from a payload before it is
      * emitted to the client or persisted.
-     *
-     * @param  array  $payload
-     * @return array
      */
     protected function stripReasoningFields(array $payload): array
     {
@@ -1221,8 +1257,8 @@ class ChatQueryService
      * Assert a payload contains no forbidden reasoning fields, throwing if any
      * are found. Used as a runtime guard on emitted/persisted data.
      *
-     * @param  array  $payload
      * @param  string  $context  Short label for error messages.
+     *
      * @throws \RuntimeException
      */
     protected function assertNoReasoningFields(array $payload, string $context = 'payload'): void
@@ -1643,10 +1679,28 @@ class ChatQueryService
         $lastToolName = null;
         $lastValidationOutcome = 'not_required';
         $toolLatencyTotal = 0.0;
+        $previousSignature = '';
+        $duplicateRounds = 0;
 
         while (isset($response['choices'][0]['message']['tool_calls']) && $round < $maxToolRounds) {
             $round++;
             $assistantMessage = $response['choices'][0]['message'];
+
+            // Duplicate-call detection: stop early if the model repeats the
+            // same tool call(s) in consecutive rounds instead of burning the
+            // whole budget on identical, unproductive calls.
+            $signature = $this->toolCallSignature($assistantMessage['tool_calls'] ?? []);
+            if ($signature !== '' && $signature === $previousSignature) {
+                $duplicateRounds++;
+            } else {
+                $duplicateRounds = 0;
+            }
+            $previousSignature = $signature;
+
+            if ($duplicateRounds >= 1) {
+                break;
+            }
+
             $enhancedMessages[] = $assistantMessage;
 
             foreach ($assistantMessage['tool_calls'] as $toolCall) {
@@ -1670,9 +1724,9 @@ class ChatQueryService
                 }
 
                 $toolLabel = $this->toolDisplayLabel($name);
-                    yield $this->statusEvent('tool_running', 'در حال اجرای '.$toolLabel.'...', [
-                        'tool_label' => $toolLabel,
-                    ]);
+                yield $this->statusEvent('tool_running', 'در حال اجرای '.$toolLabel.'...', [
+                    'tool_label' => $toolLabel,
+                ]);
 
                 yield ['event' => 'tool_execution_start', 'data' => [
                     'tool' => $name,
@@ -1827,21 +1881,36 @@ class ChatQueryService
         }
 
         if (isset($response['choices'][0]['message']['tool_calls'])) {
-            $this->observability->emit('chat.turn.end', [
-                'trace_id' => $traceId,
-                'span_id' => $spanId,
-                'status' => 'tool_loop_limit',
-                'tool_rounds' => $round,
-                'model' => $model,
-                'validation_outcome' => $lastValidationOutcome,
-            ]);
+            // The model kept requesting tools without producing a final answer
+            // (round limit or repeated-call loop). Force a synthesis pass with
+            // tools disabled so the user still gets a useful answer from the
+            // context gathered so far, instead of a hard tool_loop_limit error.
+            $synthesized = $this->forceFinalAnswer($enhancedMessages, $model, $temperature, $maxTokens);
 
-            yield ['event' => 'error', 'data' => [
-                'error' => 'tool_loop_limit',
-                'message' => 'Tool execution exceeded the configured maximum number of rounds.',
-            ]];
+            if ($synthesized !== '') {
+                $response = [
+                    'choices' => [[
+                        'message' => ['content' => $synthesized],
+                        'finish_reason' => 'stop',
+                    ]],
+                ];
+            } else {
+                $this->observability->emit('chat.turn.end', [
+                    'trace_id' => $traceId,
+                    'span_id' => $spanId,
+                    'status' => 'tool_loop_limit',
+                    'tool_rounds' => $round,
+                    'model' => $model,
+                    'validation_outcome' => $lastValidationOutcome,
+                ]);
 
-            return;
+                yield ['event' => 'error', 'data' => [
+                    'error' => 'tool_loop_limit',
+                    'message' => 'Tool execution exceeded the configured maximum number of rounds.',
+                ]];
+
+                return;
+            }
         }
 
         yield $this->statusEvent('finalizing', 'در حال نوشتن پاسخ...');
@@ -2048,6 +2117,65 @@ class ChatQueryService
             Log::debug('Deterministic job-post response skipped', ['intent' => $intentName, 'error' => $e->getMessage()]);
 
             return null;
+        }
+    }
+
+    /**
+     * Build a stable signature for a set of tool calls so that repeated,
+     * identical rounds can be detected (the model looping on the same call).
+     *
+     * Returns an empty string when there are no tool calls.
+     *
+     * @param  array<int,mixed>  $toolCalls
+     */
+    private function toolCallSignature(array $toolCalls): string
+    {
+        if ($toolCalls === []) {
+            return '';
+        }
+
+        $parts = [];
+        foreach ($toolCalls as $call) {
+            $function = is_array($call) ? ($call['function'] ?? []) : [];
+            $name = (string) ($function['name'] ?? '');
+            $args = $function['arguments'] ?? '';
+
+            if (is_array($args)) {
+                $args = json_encode($args, JSON_UNESCAPED_UNICODE);
+            }
+
+            $parts[] = $name.':'.(is_string($args) ? $args : json_encode($args, JSON_UNESCAPED_UNICODE));
+        }
+
+        sort($parts);
+
+        return implode('|', $parts);
+    }
+
+    /**
+     * Force a final answer from the context gathered so far by calling the
+     * provider WITHOUT tools. Used when the model exhausts the round budget
+     * or keeps repeating the same tool call without ever producing a final
+     * answer — this lets the user still receive a useful reply instead of a
+     * hard `tool_loop_limit` error.
+     *
+     * Returns an empty string on failure so callers can fall back gracefully.
+     *
+     * @param  array<int,array<string,mixed>>  $messages
+     */
+    private function forceFinalAnswer(array $messages, string $model, float $temperature, ?int $maxTokens): string
+    {
+        try {
+            $response = $this->llmProvider->complete($messages, $model, $temperature, $maxTokens);
+
+            return (string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? '');
+        } catch (\Throwable $e) {
+            Log::warning('Forced final synthesis failed', [
+                'error_type' => get_class($e),
+                'error' => $e->getMessage(),
+            ]);
+
+            return '';
         }
     }
 }
