@@ -1,0 +1,182 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Console\Commands;
+
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+
+class CreateCollectionCommand extends Command
+{
+    protected $signature = 'collections:create {name? : The collection key (auto-slugged if omitted)}';
+
+    protected $description = 'Interactively create a chat collection and store it in the collections table';
+
+    public function handle(): int
+    {
+        if (! Schema::hasTable('collections')) {
+            $this->error('The `collections` table does not exist. Run `php artisan migrate` first.');
+
+            return self::FAILURE;
+        }
+
+        $configCollections = array_keys(config('collections', []));
+
+        $name = $this->resolveName($configCollections);
+        if ($name === null) {
+            return self::FAILURE;
+        }
+
+        $label = $this->ask('Label');
+        if (trim((string) $label) === '') {
+            $this->error('Label is required.');
+
+            return self::FAILURE;
+        }
+
+        $description = trim((string) $this->ask('Description'));
+
+        $sourceType = $this->choice('Source type', ['table', 'files'], 'table');
+        if (! in_array($sourceType, ['table', 'files'], true)) {
+            $this->error('Source type must be one of: table, files.');
+
+            return self::FAILURE;
+        }
+
+        $sourceTable = null;
+        $sourceDir = null;
+
+        if ($sourceType === 'table') {
+            $sourceTable = trim((string) $this->ask('Source table'));
+
+            if ($sourceTable === '') {
+                $this->error('Source table is required when source type is `table`.');
+
+                return self::FAILURE;
+            }
+
+            if (! Schema::hasTable($sourceTable)) {
+                $this->error("Source table '{$sourceTable}' does not exist.");
+
+                return self::FAILURE;
+            }
+        } else {
+            $sourceDir = trim((string) $this->ask('Source directory'));
+
+            if ($sourceDir === '') {
+                $this->error('Source directory is required when source type is `files`.');
+
+                return self::FAILURE;
+            }
+        }
+
+        $textColumns = $this->parseList((string) $this->ask('Text columns (comma-separated)'));
+        if ($textColumns === []) {
+            $this->error('At least one text column is required.');
+
+            return self::FAILURE;
+        }
+
+        $displayColumns = $this->parseList((string) $this->ask('Display columns (comma-separated)'));
+
+        $labelColumn = trim((string) $this->ask('Label column', 'id'));
+        if ($labelColumn === '') {
+            $labelColumn = 'id';
+        }
+
+        $docType = trim((string) $this->ask('Doc type', 'document'));
+        if ($docType === '') {
+            $docType = 'document';
+        }
+
+        $enabled = $this->confirm('Enabled?', true);
+
+        $record = [
+            'label' => $label,
+            'description' => $description === '' ? null : $description,
+            'source_type' => $sourceType,
+            'source_table' => $sourceTable,
+            'source_dir' => $sourceDir,
+            'text_columns' => json_encode($textColumns),
+            'display_columns' => json_encode($displayColumns),
+            'label_column' => $labelColumn,
+            'doc_type' => $docType,
+            'enabled' => (bool) $enabled,
+        ];
+
+        if (DB::table('collections')->where('name', $name)->exists()) {
+            DB::table('collections')->where('name', $name)->update(
+                array_merge($record, ['updated_at' => now()])
+            );
+            $this->info("Collection '{$name}' updated.");
+        } else {
+            DB::table('collections')->insert(array_merge($record, [
+                'name' => $name,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]));
+            $this->info("Collection '{$name}' created.");
+        }
+
+        $this->printConfigSnippet($name, $record, $textColumns, $displayColumns);
+
+        return self::SUCCESS;
+    }
+
+    protected function resolveName(array $configCollections): ?string
+    {
+        $name = Str::slug((string) $this->argument('name'));
+
+        if ($name === '') {
+            $name = Str::slug((string) $this->ask('Name'));
+        }
+
+        if ($name === '') {
+            $this->error('Name is required.');
+
+            return null;
+        }
+
+        if (! preg_match('/^[a-z0-9_-]+$/', $name)) {
+            $this->error('Name must contain only lowercase letters, numbers, dashes, and underscores.');
+
+            return null;
+        }
+
+        if (in_array($name, $configCollections, true)) {
+            $this->error("Collection '{$name}' already exists in config.");
+
+            return null;
+        }
+
+        return $name;
+    }
+
+    protected function parseList(string $value): array
+    {
+        return array_values(array_filter(array_map('trim', explode(',', $value)), fn ($item) => $item !== ''));
+    }
+
+    protected function printConfigSnippet(string $name, array $record, array $textColumns, array $displayColumns): void
+    {
+        $this->line('');
+        $this->info('To add this collection to config/collections.php, paste the following into the returned array:');
+        $this->line('');
+        $this->line("    '{$name}' => [");
+        $this->line("        'label' => ".var_export($record['label'], true).',');
+        $this->line("        'description' => ".var_export($record['description'], true).',');
+        $this->line("        'source_type' => ".var_export($record['source_type'], true).',');
+        $this->line("        'source_table' => ".var_export($record['source_table'], true).',');
+        $this->line("        'source_dir' => ".var_export($record['source_dir'], true).',');
+        $this->line("        'text_columns' => ".var_export($textColumns, true).',');
+        $this->line("        'display_columns' => ".var_export($displayColumns, true).',');
+        $this->line("        'label_column' => ".var_export($record['label_column'], true).',');
+        $this->line("        'doc_type' => ".var_export($record['doc_type'], true).',');
+        $this->line("        'enabled' => ".var_export($record['enabled'], true).',');
+        $this->line('    ],');
+        $this->line('');
+    }
+}
