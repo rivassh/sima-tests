@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- **Unique URL per chat with browser history support.** `/chat` now accepts an
+  optional chat id (`/chat/{chat?}`) so every conversation gets its own URL and
+  participates in back/forward navigation. The first outgoing message mints a
+  `crypto.randomUUID()` id, pushes `/chat/{id}` with `window.history.pushState`,
+  and the message list is persisted to `localStorage` (`sima_chat_<id>`) after
+  each turn; reloading the URL or navigating back/forward re-renders the
+  conversation from storage (`popstate` handler). The "clear" action resets the
+  URL to `/chat` and shows the empty state while keeping the old conversation
+  reachable via Back. Message format is stored with each assistant turn so
+  restored widgets render identically, and `messagesFromHistory()` keeps the
+  `format` key out of the request payload sent to the completions endpoint.
+  Note: the inline script shadows the History API with `let history = []`, so
+  all History API access goes through `window.history`.
+  Files: [routes/web.php:14](routes/web.php),
+  [resources/views/chat.blade.php:915](resources/views/chat.blade.php),
+  [resources/views/chat.blade.php:961](resources/views/chat.blade.php),
+  [resources/views/chat.blade.php:1370](resources/views/chat.blade.php),
+  [resources/views/chat.blade.php:2334](resources/views/chat.blade.php),
+  [tests/Feature/ChatUrlPageTest.php](tests/Feature/ChatUrlPageTest.php).
 - **Modular prompt architecture.** Replaced the frontend-owned hardcoded
   `SYSTEM_PROMPT` with a database-driven, intent-aware prompt system. New
   `prompts` table (+ migration, `Prompt` model, `PromptRepository`) stores
@@ -87,6 +106,16 @@ All notable changes to this project will be documented in this file.
   `chat.tools.defaults.*` (top_k, score_threshold, evidence-term extraction)
   and `chat.tools.timeout_seconds` for a best-effort per-call timeout budget
   (`config/chat.php:1`).
+- **`topics:create` artisan command.** New
+  `App\Console\Commands\CreateTopicCommand` (`topics:create {slug?}`) that
+  interactively prompts for topic fields (slug, label, description, icon,
+  enabled, sort_order, default_collection, collections, allowed_tools,
+  examples) with sensible defaults, validates slug uniqueness against both
+  `config/topics.php` and the `topics` table, inserts/updates the DB row, and
+  prints a config snippet for `config/topics.php` instead of overwriting config
+  automatically. Auto-registered through `Console\Kernel` command discovery.
+  Files: [app/Console/Commands/CreateTopicCommand.php:1],
+  [tests/Feature/Console/CreateTopicCommandTest.php:1].
 
 ### Changed
 
