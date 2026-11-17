@@ -22,8 +22,7 @@ class CallableToolAdapter implements ToolInterface
         protected array $schema,
         protected bool $isWrite,
         protected \Closure $handler
-    ) {
-    }
+    ) {}
 
     public function name(): string
     {
@@ -43,6 +42,20 @@ class CallableToolAdapter implements ToolInterface
     public function isWrite(): bool
     {
         return $this->isWrite;
+    }
+
+    public function domain(): string
+    {
+        return 'general';
+    }
+
+    public function protocol(): ?array
+    {
+        return [
+            'version' => '1.0',
+            'category' => $this->domain(),
+            'streaming' => true,
+        ];
     }
 
     public function execute(array $arguments): array

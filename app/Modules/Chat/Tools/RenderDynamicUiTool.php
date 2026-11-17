@@ -2,9 +2,8 @@
 
 namespace App\Modules\Chat\Tools;
 
-use App\Modules\Chat\Contracts\ToolInterface;
-use App\Modules\Chat\Tools\ToolTrait;
 use App\Models\Candidate;
+use App\Modules\Chat\Contracts\ToolInterface;
 
 /**
  * Executes the `render_dynamic_ui` tool.
@@ -26,6 +25,11 @@ class RenderDynamicUiTool implements ToolInterface
     public function isWrite(): bool
     {
         return false;
+    }
+
+    public function domain(): string
+    {
+        return 'ui';
     }
 
     /**
@@ -69,7 +73,7 @@ class RenderDynamicUiTool implements ToolInterface
     /**
      * Execute the tool.
      *
-     * @param array<string,mixed> $arguments Decoded tool-call arguments.
+     * @param  array<string,mixed>  $arguments  Decoded tool-call arguments.
      * @return array<string,mixed>
      */
     public function __invoke(array $arguments): array

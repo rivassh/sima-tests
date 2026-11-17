@@ -27,7 +27,7 @@ async function mockAssistantResponse(route: Route): Promise<void> {
 }
 
 async function openChatWithMockedResponse(page: Page): Promise<void> {
-  await page.route('**/api/v1/chat/completions', mockAssistantResponse);
+  await page.route('**/api/v2/chat/completions', mockAssistantResponse);
   await page.goto(`${BASE_URL}/chat`);
 }
 

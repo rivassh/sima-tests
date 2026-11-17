@@ -2,12 +2,9 @@
 
 namespace App\Providers;
 
+use App\Modules\Chat\Adapters\FallbackChatProvider;
 use App\Modules\Chat\Adapters\MimoAdapterChatProvider;
 use App\Modules\Chat\Adapters\OllamaChatProvider;
-use App\Modules\Chat\Adapters\FallbackChatProvider;
-use App\Modules\Chat\Services\ChatObservability;
-use App\Modules\Chat\Services\ToolSanitizer;
-use App\Modules\Chat\Tools\ToolSchemaValidator;
 use App\Modules\Chat\Contracts\ChatProviderInterface;
 use App\Modules\Chat\Contracts\CollectionRegistryInterface;
 use App\Modules\Chat\Contracts\ConversationRepositoryInterface;
@@ -20,6 +17,7 @@ use App\Modules\Chat\Rag\HybridRetrieval;
 use App\Modules\Chat\Rag\VectorRetrieval;
 use App\Modules\Chat\Repositories\DatabaseConversationRepository;
 use App\Modules\Chat\Repositories\DocumentChunkRepository;
+use App\Modules\Chat\Services\ChatObservability;
 use App\Modules\Chat\Services\ChatQueryService;
 use App\Modules\Chat\Services\CollectionIndexer;
 use App\Modules\Chat\Services\ConversationHistoryService;
@@ -27,11 +25,17 @@ use App\Modules\Chat\Services\Embedding\HashingEmbeddingProvider;
 use App\Modules\Chat\Services\IntentParser;
 use App\Modules\Chat\Services\JobProfileRegistry;
 use App\Modules\Chat\Services\PromptBuilder;
+use App\Modules\Chat\Services\ToolSanitizer;
 use App\Modules\Chat\Tools\CandidatesTool;
+use App\Modules\Chat\Tools\HybridSearchTool;
+use App\Modules\Chat\Tools\JobAnalysisTool;
 use App\Modules\Chat\Tools\RenderDynamicUiTool;
 use App\Modules\Chat\Tools\RetrieveContextTool;
 use App\Modules\Chat\Tools\ScreenCandidateTool;
 use App\Modules\Chat\Tools\ToolRegistry;
+use App\Modules\Chat\Tools\ToolSchemaValidator;
+use App\Modules\Chat\Tools\VectorSearchTool;
+use Illuminate\Contracts\Config\Repository;
 use Illuminate\Support\ServiceProvider;
 
 class ChatServiceProvider extends ServiceProvider
@@ -77,10 +81,10 @@ class ChatServiceProvider extends ServiceProvider
 
         // RAG components
         $this->app->bind(\App\Modules\Chat\Rag\CollectionIndexer::class, CollectionIndexer::class);
-        $this->app->bind(\App\Modules\Chat\Rag\DatabaseRetrieval::class, DatabaseRetrieval::class);
-        $this->app->bind(\App\Modules\Chat\Rag\DocumentChunker::class, DocumentChunker::class);
-        $this->app->bind(\App\Modules\Chat\Rag\VectorRetrieval::class, VectorRetrieval::class);
-        $this->app->bind(\App\Modules\Chat\Rag\HybridRetrieval::class, HybridRetrieval::class);
+        $this->app->bind(DatabaseRetrieval::class, DatabaseRetrieval::class);
+        $this->app->bind(DocumentChunker::class, DocumentChunker::class);
+        $this->app->bind(VectorRetrieval::class, VectorRetrieval::class);
+        $this->app->bind(HybridRetrieval::class, HybridRetrieval::class);
 
         // RagRetrieverInterface → concrete implementation (DatabaseRetrieval avoids circular dep with HybridRetrieval)
         $this->app->bind(RagRetrieverInterface::class, DatabaseRetrieval::class);
@@ -92,45 +96,62 @@ class ChatServiceProvider extends ServiceProvider
 
         // Intent parser
         $this->app->bind(IntentParser::class, function ($app) {
-            return new IntentParser();
+            return new IntentParser;
         });
 
         // Job profile registry
         $this->app->bind(JobProfileRegistry::class, function () {
-            return new JobProfileRegistry();
+            return new JobProfileRegistry;
         });
 
         // Tool registry (singleton so tools persist across the request).
         // Existing tools are registered via their ToolInterface implementations
         // so the orchestrator can treat every tool uniformly.
         $this->app->singleton(ToolRegistry::class, function ($app) {
-            $registry = new ToolRegistry($app->make(\Illuminate\Contracts\Config\Repository::class));
+            $registry = new ToolRegistry($app->make(Repository::class));
 
-            $candidatesTool = new CandidatesTool();
+            $candidatesTool = new CandidatesTool;
             $registry->registerTool($candidatesTool);
             $screenTool = $app->make(ScreenCandidateTool::class);
             $registry->registerTool($screenTool);
-            $renderTool = new RenderDynamicUiTool();
+            $renderTool = new RenderDynamicUiTool;
             $registry->registerTool($renderTool);
             $retrieveTool = new RetrieveContextTool($app->make(PromptBuilder::class));
             $registry->registerTool($retrieveTool);
+
+            // Vector search tools — semantic (pgvector) and hybrid (keyword +
+            // vector with RRF fusion) search over any registered collection.
+            $registry->registerTool(new VectorSearchTool(
+                $app->make(VectorRetrieval::class),
+                $app->make(CollectionRegistryInterface::class),
+            ));
+            $registry->registerTool(new HybridSearchTool(
+                $app->make(HybridRetrieval::class),
+                $app->make(CollectionRegistryInterface::class),
+            ));
+
+            // Job analysis — parses a free-form job description into the
+            // requirements matrix consumed by the `candidates` tool.
+            $registry->registerTool(new JobAnalysisTool(
+                $app->make(ChatProviderInterface::class),
+            ));
 
             return $registry;
         });
 
         // ToolSchemaValidator — strict JSON-Schema validation for tool args.
         $this->app->bind(ToolSchemaValidator::class, function ($app) {
-            return new ToolSchemaValidator();
+            return new ToolSchemaValidator;
         });
 
         // ChatObservability — provider-neutral structured metrics.
         $this->app->bind(ChatObservability::class, function ($app) {
-            return new ChatObservability();
+            return new ChatObservability;
         });
 
         // ToolSanitizer — sanitizes tool results before sending them to the model.
         $this->app->bind(ToolSanitizer::class, function ($app) {
-            return new ToolSanitizer();
+            return new ToolSanitizer;
         });
 
         // Chat Query Service (orchestrator)

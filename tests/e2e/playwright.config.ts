@@ -8,7 +8,7 @@ export default defineConfig({
     timeout: 15000,
   },
   use: {
-    baseURL: process.env.BASE_URL || 'http://localhost:8089',
+    baseURL: process.env.BASE_URL || 'http://localhost:8015',
     headless: true,
     viewport: { width: 1280, height: 720 },
     ignoreHTTPSErrors: true,

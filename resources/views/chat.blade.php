@@ -54,7 +54,15 @@
         border-bottom: 1px solid var(--border);
     }
 
-    .brand { display: flex; align-items: center; gap: .75rem; }
+    .brand { display: flex; align-items: center; gap: .65rem; }
+
+    .brand-word {
+        font-weight: 700;
+        font-size: 1.15rem;
+        color: var(--brand);
+        letter-spacing: .5px;
+        line-height: 1;
+    }
 
     .logo {
         width: 38px; height: 38px;
@@ -105,6 +113,9 @@
     .empty h2 { color: var(--text); font-size: 1.1rem; margin: 0 0 .5rem; }
 
     .examples { display: flex; flex-direction: column; gap: .5rem; margin-top: 1rem; }
+
+    /* Mobile: collapsed examples with a fade hint; tap to expand */
+    .examples-fade { display: none; }
 
     .examples button {
         background: var(--surface);
@@ -184,9 +195,10 @@
         background: var(--widget-bg);
         border: 1px solid var(--widget-border);
         border-radius: 12px;
-        padding: 1rem;
+        padding: 0.75rem;
         box-shadow: var(--widget-shadow);
         white-space: normal;
+        overflow-wrap: anywhere;
     }
 
     /* Collapsible widget accordion */
@@ -242,8 +254,10 @@
         transform: rotate(-90deg);
     }
     .msg .bubble.widget .widget-content {
-        padding: 1rem;
-        overflow: hidden;
+        padding: 0.75rem;
+        max-height: 22rem;
+        overflow-y: auto;
+        overflow-x: hidden;
         transition: max-height 0.3s ease-out, opacity 0.2s ease, padding 0.3s ease;
     }
     .msg .bubble.widget .widget-collapsible.collapsed .widget-content {
@@ -257,6 +271,8 @@
         font-size: 0.875rem;
         color: var(--muted);
         margin-top: 0.25rem;
+        overflow-wrap: anywhere;
+        white-space: normal;
     }
 
     /* Progress accordion specific styles */
@@ -267,31 +283,36 @@
     .progress-steps {
         display: flex;
         flex-direction: column;
-        gap: 0.5rem;
-        padding: 0.5rem 0;
+        gap: 0.25rem;
+        padding: 0.25rem 0;
+        min-width: 0;
     }
 
     .progress-step {
         display: flex;
         align-items: flex-start;
-        gap: 0.75rem;
-        padding: 0.5rem 0.75rem;
+        gap: 0.5rem;
+        padding: 0.4rem 0.5rem;
         border-radius: 6px;
         transition: all 0.2s ease;
         font-size: 0.875rem;
-        line-height: 1.5;
+        line-height: 1.6;
+        overflow-wrap: anywhere;
     }
 
     .progress-step .step-icon {
         flex-shrink: 0;
-        width: 1.25rem;
+        width: 1.1rem;
         text-align: center;
         font-size: 1rem;
     }
 
     .progress-step .step-text {
         flex: 1;
+        min-width: 0;
         color: var(--text);
+        overflow-wrap: anywhere;
+        word-break: break-word;
     }
 
     .progress-step .tool-label {
@@ -395,42 +416,47 @@
     .detail-json,
     .detail-text {
         margin: 0;
-        padding: 0.75rem;
+        padding: 0.6rem 0.75rem;
         background: var(--surface);
         border: 1px solid var(--border);
         border-radius: 4px;
         font-size: 0.7rem;
-        line-height: 1.5;
+        line-height: 1.6;
         overflow-x: auto;
-        max-height: 300px;
+        max-height: 200px;
         overflow-y: auto;
         color: var(--text);
         font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+        white-space: pre-wrap;
     }
 
     .detail-text {
         white-space: pre-wrap;
         word-wrap: break-word;
+        overflow-wrap: anywhere;
     }
 
     /* Request/Response detail styles */
     .progress-detail {
-        margin-bottom: 0.75rem;
+        margin-bottom: 0.5rem;
         border: 1px solid var(--border);
         border-radius: 6px;
         overflow: hidden;
         background: var(--surface);
+        min-width: 0;
     }
 
     .progress-detail:last-of-type {
-        margin-bottom: 0.5rem;
+        margin-bottom: 0.25rem;
     }
 
     .detail-summary {
         display: flex;
         align-items: center;
-        gap: 0.75rem;
-        padding: 0.75rem 1rem;
+        gap: 0.5rem;
+        padding: 0.5rem 0.75rem;
         cursor: pointer;
         user-select: none;
         background: var(--widget-bg);
@@ -448,16 +474,20 @@
     }
 
     .detail-icon {
-        font-size: 1.1rem;
+        font-size: 1rem;
+        flex-shrink: 0;
     }
 
     .detail-title {
         flex: 1;
+        min-width: 0;
         font-weight: 600;
         color: var(--text);
+        overflow-wrap: anywhere;
     }
 
     .detail-badge {
+        flex-shrink: 0;
         font-size: 0.7rem;
         padding: 0.15rem 0.5rem;
         background: var(--brand-soft);
@@ -467,13 +497,16 @@
     }
 
     .detail-content {
-        padding: 1rem;
+        padding: 0.75rem;
+        overflow-wrap: anywhere;
     }
 
     .detail-row {
-        margin-bottom: 0.5rem;
+        margin-bottom: 0.35rem;
         font-size: 0.8rem;
+        line-height: 1.6;
         color: var(--text);
+        overflow-wrap: anywhere;
     }
 
     .detail-row code {
@@ -482,13 +515,14 @@
         padding: 0.15rem 0.35rem;
         border-radius: 3px;
         font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+        overflow-wrap: anywhere;
     }
 
     .detail-json {
         margin: 0;
         font-size: 0.7rem;
-        line-height: 1.5;
-        max-height: 400px;
+        line-height: 1.6;
+        max-height: 200px;
     }
 
     /* Screening result widget */
@@ -705,6 +739,46 @@
     .toast.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
 
     .hidden { display: none !important; }
+
+    /* Mobile: keep the chat area readable and the composer compact */
+    @media (max-width: 640px) {
+        header {
+            padding: .6rem .85rem;
+            gap: .5rem;
+        }
+        .logo { width: 32px; height: 32px; flex: 0 0 32px; border-radius: 10px; }
+        .brand-word { font-size: 1.05rem; }
+        .btn { padding: .4rem .6rem; font-size: .8rem; }
+
+        #messages { padding: .75rem .85rem; gap: .6rem; }
+        .msg { max-width: 92%; }
+        .bubble { padding: .6rem .8rem; border-radius: 14px; }
+
+        /* Progress widget: compact header when collapsed */
+        .msg .bubble.widget { padding: .5rem; }
+        .msg .bubble.widget .widget-header { padding: .55rem .7rem; }
+        .msg .bubble.widget .widget-title { font-size: .82rem; }
+        .msg .bubble.widget .widget-summary {
+            font-size: .76rem;
+            max-width: 100%;
+            overflow: hidden;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+        }
+        .msg .bubble.widget .widget-content { max-height: 16rem; padding: .5rem; }
+        .progress-step { font-size: .8rem; padding: .35rem .4rem; }
+
+        footer { padding: .6rem .85rem; }
+        .chat-actions { margin-bottom: .5rem; }
+        .chat-actions button { padding: .3rem .6rem; font-size: .78rem; }
+        .stat-chip { padding: .3rem .6rem; font-size: .78rem; }
+
+        .composer { gap: .5rem; }
+        textarea { min-height: 42px; padding: .55rem .7rem; font-size: .9rem; }
+        .send { height: 42px; padding: 0 1rem; font-size: .9rem; }
+        .hint { display: none; }
+    }
 </style>
 @endpush
 
@@ -768,12 +842,9 @@
     </div>
 
     <header>
-        <div class="brand">
-            <img class="logo" src="/images/brand/mark.svg" alt="">
-            <div>
-                <h1>دستیار هوش مصنوعی ســـیــمـا</h1>
-                <p>پاسخ‌گویی بر پایه داده‌های آگهی‌های شغلی JobVision</p>
-            </div>
+        <div class="brand" title="دستیار هوش مصنوعی ســـیــمـا — پاسخ‌گویی بر پایه داده‌های آگهی‌های شغلی JobVision">
+            <img class="logo" src="/images/brand/mark.svg" alt="ســـیــمـا">
+            <span class="brand-word">ســـیــمـا</span>
         </div>
         <div class="header-actions">
             <button class="btn" id="clear" type="button">ورود</button>
@@ -785,27 +856,34 @@
         <div class="empty" id="empty">
             <h2>چطور می‌توانم کمک کنم؟</h2>
             <p>پرسش خود را درباره آگهی‌های شغلی، مهارت‌های موردنیاز یا وضعیت استخدام بنویسید.</p>
-            <div class="examples">
+            <div class="examples" id="examples">
                 <button type="button">چه شغل‌های فعالی داریم؟</button>
                 <button type="button">برای برنامه‌نویس لاراول چه مهارت‌هایی لازم است؟</button>
                 <button type="button">کدام شهرها بیشترین آگهی شغلی دارند؟</button>
             </div>
+            <button type="button" class="examples-fade" id="examples-fade" aria-expanded="false" aria-controls="examples">نمایش بیشتر</button>
         </div>
     </main>
 
     <footer>
-        <div class="chat-actions">
-            <span class="stat-chip" id="stat-candidates" title="تعداد کارجوها در جدولی که دستیار از آن پاسخ می‌دهد">
-                <span class="stat-value" id="stat-candidates-value">—</span>
-                <span class="stat-label">کارجو</span>
-            </span>
-            <span class="stat-chip" id="stat-hr" title="کارمندان و دپارتمان‌های همگام‌شده در جداول HR">
-                <span class="stat-value" id="stat-hr-value">—</span>
-                <span class="stat-label">کارمند / <span id="stat-hr-departments-value">—</span> دپارتمان</span>
-            </span>
-            <button type="button" data-action="collect-jobvision">دریافت داده و رزومه‌های جدید از JobVision</button>
-            <button type="button" id="sync-button" class="sync-button" title="اگر اختلافی دیدید، داده‌ها را دوباره همگام کنید">همگام‌سازی (Sync)</button>
-            <button type="button" id="jobvision-token-chip" style="display:none;">تنظیم توکن JobVision</button>
+        <div class="chat-actions" id="chat-actions">
+            <button type="button" class="chat-actions-toggle" id="chat-actions-toggle" aria-expanded="false" aria-controls="chat-actions-panel" title="تنظیمات و آمار">
+                <span class="chat-actions-ellipsis" aria-hidden="true">⋯</span>
+                <span class="chat-actions-toggle-label">تنظیمات</span>
+            </button>
+            <div class="chat-actions-panel" id="chat-actions-panel" hidden>
+                <span class="stat-chip" id="stat-candidates" title="تعداد کارجوها در جدولی که دستیار از آن پاسخ می‌دهد">
+                    <span class="stat-value" id="stat-candidates-value">—</span>
+                    <span class="stat-label">کارجو</span>
+                </span>
+                <span class="stat-chip" id="stat-hr" title="کارمندان و دپارتمان‌های همگام‌شده در جداول HR">
+                    <span class="stat-value" id="stat-hr-value">—</span>
+                    <span class="stat-label">کارمند / <span id="stat-hr-departments-value">—</span> دپارتمان</span>
+                </span>
+                <button type="button" data-action="collect-jobvision">دریافت داده و رزومه‌های جدید از JobVision</button>
+                <button type="button" id="sync-button" class="sync-button" title="اگر اختلافی دیدید، داده‌ها را دوباره همگام کنید">همگام‌سازی (Sync)</button>
+                <button type="button" id="jobvision-token-chip" style="display:none;">تنظیم توکن JobVision</button>
+            </div>
         </div>
         <form class="composer" id="composer">
             <textarea id="input" rows="1" placeholder="پیام خود را بنویسید..." autocomplete="off"></textarea>
@@ -827,7 +905,7 @@
     const JOBVISION_TOKEN_ENDPOINT = '/api/v1/chat/jobvision/token';
     const MODEL = 'youse';
     const SESSION_EXPIRED_MESSAGE = @json(__('chat.errors.session_expired', [], 'fa'));
-    const SYSTEM_PROMPT = 'You are ســـیــمـا, a helpful Persian-first assistant for JobVision. For candidate searches, call the candidates tool and include distinctive Persian and English evidence_terms for every requirement. Review the returned education and experience evidence, then use screen_candidate on the strongest 3-5 profiles when appropriate. Base conclusions only on returned profile evidence; distinguish "not documented" from "does not meet", never invent candidate details, and never expose contact information. Every candidate-search answer must include a concise search-coverage section with the data source, total and searched profile counts, excluded count, source breakdown, and profile-field coverage. State that these are stored-data coverage statistics, not independent validation of resume accuracy. Never reveal chain-of-thought, hidden reasoning, or internal narration; provide only the final user-facing answer. For job-post questions, use the available job-post context. Answer in the same language as the user.';
+    const SYSTEM_PROMPT = 'You are ســـیــمـا, a helpful Persian-first assistant for JobVision. For candidate searches, call the candidates tool and include distinctive Persian and English evidence_terms for every requirement. Review the returned education and experience evidence, then use screen_candidate on the strongest 3-5 profiles when appropriate. Base conclusions only on returned profile evidence; distinguish "not documented" from "does not meet", never invent candidate details, and never expose contact information. Every candidate-search answer must include a concise search-coverage section with the data source, total and searched profile counts, excluded count, source breakdown, and profile-field coverage. State that these are stored-data coverage statistics, not independent validation of resume accuracy. Available tools and when to use them: vector_search (semantic search over a collection for find-similar / جستجوی معنایی requests), hybrid_search (keyword + semantic search for technical queries with exact terms), job_analysis (parse a provided job description into a requirements matrix), candidates (search candidate profiles from a requirements matrix — run job_analysis first when the user pasted a job description), screen_candidate (score one candidate against requirements), retrieve_context (RAG retrieval for general knowledge questions). Typical routes: "چه مشاغلی داریم؟" -> vector_search on jobvision-chat; "پیدا کن مهندس مکانیک" -> job_analysis then candidates; a pasted job description -> job_analysis then candidates then screen_candidate; a technical query with exact terms -> hybrid_search. Never reveal chain-of-thought, hidden reasoning, or internal narration; provide only the final user-facing answer. For job-post questions, use the available job-post context. Answer in the same language as the user.';
 
     const OTP_ENDPOINT = '/api/mobile-auth/send-otp';
     const VERIFY_ENDPOINT = '/api/mobile-auth/verify-otp';
@@ -1466,7 +1544,7 @@
         const requestPayload = options.requestPayload || null;
 
         const requestDetailsHtml = requestPayload ? `
-            <details class="progress-detail request-detail" open>
+            <details class="progress-detail request-detail">
                 <summary class="detail-summary">
                     <span class="detail-icon">📤</span>
                     <span class="detail-title">درخواست ارسال شده به مدل</span>
@@ -1483,8 +1561,8 @@
 
         // Accordion structure with steps container
         bubble.innerHTML = `
-            <div class="widget-collapsible progress-accordion" data-collapsed="false">
-                <div class="widget-header" tabindex="0" role="button" aria-expanded="true">
+            <div class="widget-collapsible progress-accordion collapsed" data-collapsed="true">
+                <div class="widget-header" tabindex="0" role="button" aria-expanded="false">
                     <div>
                         <div class="widget-title">مراحل پردازش</div>
                         <div class="widget-summary">${initialMessage}</div>
@@ -1495,7 +1573,7 @@
                         </svg>
                     </button>
                 </div>
-                <div class="widget-content progress-steps" role="region">
+                <div class="widget-content progress-steps" role="region" aria-hidden="true">
                     ${requestDetailsHtml}
                     <div class="progress-step current">
                         <span class="step-icon">⟳</span>
@@ -1666,7 +1744,7 @@
     }
 
     /**
-     * Finalize the progress widget - mark all steps complete.
+     * Finalize the progress widget - mark all steps complete and collapse.
      * @param {Object} progressContent - The progress-steps container.
      * @param {string} finalMessage - Final completion message.
      */
@@ -1684,9 +1762,18 @@
         finalStep.innerHTML = `<span class="step-icon">✓</span><span class="step-text">${finalMessage}</span>`;
         progressContent.appendChild(finalStep);
 
-        // Update header summary
-        const header = progressContent.closest('.widget-collapsible').querySelector('.widget-summary');
-        if (header) header.textContent = finalMessage;
+        // Update header summary and collapse so the chat is visible by default
+        const collapsible = progressContent.closest('.widget-collapsible');
+        const summary = collapsible.querySelector('.widget-summary');
+        if (summary) summary.textContent = finalMessage;
+
+        if (collapsible) {
+            collapsible.classList.add('collapsed');
+            collapsible.setAttribute('data-collapsed', 'true');
+            const header = collapsible.querySelector('.widget-header');
+            if (header) header.setAttribute('aria-expanded', 'false');
+            progressContent.setAttribute('aria-hidden', 'true');
+        }
 
         scrollToEnd();
     }
@@ -1879,7 +1966,7 @@
         const rawResponse = responseData.raw_response || responseData.rawResponse || responseData;
 
         const detailHtml = `
-            <details class="progress-detail response-detail" id="${detailId}" open>
+            <details class="progress-detail response-detail" id="${detailId}">
                 <summary class="detail-summary">
                     <span class="detail-icon">📥</span>
                     <span class="detail-title">پاسخ مدل (Model Response)</span>
@@ -2118,23 +2205,61 @@
                 emptyEl = document.createElement('div');
                 emptyEl.id = 'empty';
                 emptyEl.className = 'empty';
-                emptyEl.innerHTML = '<h2>چطور می‌توانم کمک کنم؟</h2><p>پرسش خود را درباره آگهی‌های شغلی، مهارت‌های موردنیاز یا وضعیت استخدام بنویسید.</p><div class="examples"><button type="button">چه شغل‌های فعالی داریم؟</button><button type="button">برای برنامه‌نویس لاراول چه مهارت‌هایی لازم است؟</button><button type="button">کدام شهرها بیشترین آگهی شغلی دارند؟</button></div>';
+                emptyEl.innerHTML = '<h2>چطور می‌توانم کمک کنم؟</h2><p>پرسش خود را درباره آگهی‌های شغلی، مهارت‌های موردنیاز یا وضعیت استخدام بنویسید.</p><div class="examples" id="examples"><button type="button">چه شغل‌های فعالی داریم؟</button><button type="button">برای برنامه‌نویس لاراول چه مهارت‌هایی لازم است؟</button><button type="button">کدام شهرها بیشترین آگهی شغلی دارند؟</button></div><button type="button" class="examples-fade" id="examples-fade" aria-expanded="false" aria-controls="examples">نمایش بیشتر</button>';
                 messagesEl.appendChild(emptyEl);
+                wireExamples();
             }
         }
     });
 
-    document.querySelectorAll('.examples button').forEach(btn => {
-        btn.addEventListener('click', () => {
-            inputEl.value = btn.textContent;
-            form.dispatchEvent(new Event('submit'));
+    function wireExamples() {
+        document.querySelectorAll('.examples button').forEach(btn => {
+            btn.addEventListener('click', () => {
+                inputEl.value = btn.textContent;
+                form.dispatchEvent(new Event('submit'));
+            });
         });
-    });
+        const examples = document.getElementById('examples');
+        const fadeBtn = document.getElementById('examples-fade');
+        if (examples && fadeBtn) {
+            const setExpanded = (expanded) => {
+                examples.classList.toggle('expanded', expanded);
+                fadeBtn.setAttribute('aria-expanded', String(expanded));
+                fadeBtn.textContent = expanded ? 'بستن' : 'نمایش بیشتر';
+            };
+            fadeBtn.addEventListener('click', () => {
+                setExpanded(!examples.classList.contains('expanded'));
+            });
+        }
+    }
+    wireExamples();
 
     // JobVision token chip
     jobVisionTokenChip?.addEventListener('click', openJobVisionTokenModal);
     jobVisionTokenSaveBtn?.addEventListener('click', saveJobVisionToken);
     jobVisionTokenCancelBtn?.addEventListener('click', closeJobVisionTokenModal);
+
+    // Chat actions toggle (⋯): collapse by default, expand on click.
+    const chatActionsToggle = document.getElementById('chat-actions-toggle');
+    const chatActionsPanel = document.getElementById('chat-actions-panel');
+    chatActionsToggle?.addEventListener('click', () => {
+        const expanded = chatActionsToggle.getAttribute('aria-expanded') === 'true';
+        const next = !expanded;
+        chatActionsToggle.setAttribute('aria-expanded', String(next));
+        if (chatActionsPanel) chatActionsPanel.hidden = !next;
+    });
+
+    // Chat action buttons
+    syncButton?.addEventListener('click', () => {
+        showToast('در حال همگام‌سازی داده‌ها...');
+        syncButton.disabled = true;
+        fetch('/api/v1/chat/sync', { method: 'POST', headers: getAuthHeaders() })
+            .catch(() => showToast('خطا در همگام‌سازی.'))
+            .finally(() => { syncButton.disabled = false; });
+    });
+    document.querySelectorAll('[data-action="collect-jobvision"]').forEach(btn => {
+        btn.addEventListener('click', () => collectJobVisionData('دریافت داده و رزومه‌های جدید از JobVision'));
+    });
 
     // Restore UI state based on stored token on page load.
     checkAuth();

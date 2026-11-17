@@ -97,8 +97,24 @@ return [
         'max_rounds' => max(1, (int) env('CHAT_TOOLS_MAX_ROUNDS', 3)),
         // Maximum number of validation-correction attempts for malformed args.
         'max_validation_attempts' => max(0, (int) env('CHAT_TOOLS_MAX_VALIDATION_ATTEMPTS', 2)),
+        // Soft per-call timeout budget (seconds). PHP-FPM cannot preempt a
+        // running tool, so exceeding this logs a warning rather than aborting.
+        'timeout_seconds' => (int) env('CHAT_TOOLS_TIMEOUT_SECONDS', 30),
         // Read/write classification used for observability and safety.
         'default_write_classification' => env('CHAT_TOOLS_DEFAULT_CLASSIFICATION', 'write'),
+        // Per-tool default arguments applied when the model omits them.
+        'defaults' => [
+            'vector_search' => [
+                'top_k' => (int) env('CHAT_VECTOR_SEARCH_TOP_K', 10),
+                'score_threshold' => (float) env('CHAT_VECTOR_SEARCH_SCORE_THRESHOLD', 0.75),
+            ],
+            'hybrid_search' => [
+                'top_k' => (int) env('CHAT_HYBRID_SEARCH_TOP_K', 10),
+            ],
+            'job_analysis' => [
+                'extract_evidence_terms' => true,
+            ],
+        ],
     ],
 
     /*

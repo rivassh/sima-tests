@@ -2,9 +2,8 @@
 
 namespace App\Modules\Chat\Tools;
 
-use App\Modules\Chat\Contracts\ToolInterface;
-use App\Modules\Chat\Tools\ToolTrait;
 use App\Models\Candidate;
+use App\Modules\Chat\Contracts\ToolInterface;
 
 /**
  * Returns candidates matching job requirements, pre-filtered from DB.
@@ -25,6 +24,11 @@ class CandidatesTool implements ToolInterface
     public function isWrite(): bool
     {
         return false;
+    }
+
+    public function domain(): string
+    {
+        return 'talent';
     }
 
     public function definition(): array
@@ -260,7 +264,7 @@ class CandidatesTool implements ToolInterface
     }
 
     /**
-     * @param array<string,mixed> $requirement
+     * @param  array<string,mixed>  $requirement
      * @return array<int,string>
      */
     private function requirementTerms(array $requirement): array
@@ -318,8 +322,8 @@ class CandidatesTool implements ToolInterface
     }
 
     /**
-     * @param array<int,string> $sections
-     * @param array<string,string> $sectionTexts
+     * @param  array<int,string>  $sections
+     * @param  array<string,string>  $sectionTexts
      * @return array<int,string>
      */
     private function evidenceSectionsForTerm(string $term, array $sections, array $sectionTexts): array

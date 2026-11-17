@@ -1,21 +1,64 @@
+# E2E Playwright runner for the SIMA development stack.
+#
+# This file does NOT start the application. It joins the external bridge
+# network created by docker-compose.dev.yml and runs the domain Playwright
+# suite against the app through nginx (sima-nginx:80 on the internal network).
+#
+# Prerequisites (start from the project root, wait until healthy):
+#   docker compose -f docker-compose.dev.yml --profile db --profile cache up -d --build
+#   curl -fsS http://localhost:8015/up      # expect HTTP 200
+#
+# Run all specs:
+#   docker compose -f docker-compose.e2e.yml up --build --abort-on-container-exit
+#
+# Run only the self-contained browser spec (no LLM / auth required):
+#   SPEC=tests/chat-markdown-rendering.spec.ts \
+#     docker compose -f docker-compose.e2e.yml up --build --abort-on-container-exit
+#
+# Scope notes:
+#   - tests/chat-markdown-rendering.spec.ts is self-contained: it intercepts
+#     /api/v1/chat/completions with page.route() and needs only nginx + the app.
+#   - tests/0-req-chat.spec.ts is a true integration test that hits
+#     /api/v1/chat/query. Those routes sit behind auth:sanctum and proxy to the
+#     LLM adapter at LLM_BASE_URL (http://mimo-adapter:8000 by default). Both
+#     the auth layer and mimo-adapter must be functional for these to pass.
+
 services:
-  e2e-test:
-    image: mcr.microsoft.com/playwright:v1.48.0-jammy
-    container_name: sima-e2e-test
-    working_dir: /workspace
+  e2e:
+    image: mcr.microsoft.com/playwright:v1.64.1-noble
+    container_name: sima-e2e
+    working_dir: /tests
     volumes:
-      - /home/hamid/Projects/sima:/workspace
+      - ./tests/e2e:/tests
     environment:
-      - BASE_URL=http://localhost:8089
-      - PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-    depends_on:
-      - sima-app
-    network_mode: "service:sima-sima-app-1"
-    command: >
-      sh -c "
-        echo '=== Running 0.req E2E Black-Box Tests ==='
-        cd /workspace/tests/e2e
-        npm install @playwright/test 2>&1
-        npx playwright test --reporter=line 2>&1
-        echo '=== Tests Complete ==='
-      "
+      # Container-internal URL: reach nginx by its service alias on sima-dev.
+      # Override from the host with BASE_URL=http://localhost:8015.
+      BASE_URL: http://sima-nginx:80
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+      CI: "true"
+      # Optional: scope to a single spec file (see header).
+      SPEC: ${SPEC:-}
+    networks:
+      - sima-dev
+    command:
+      - /bin/sh
+      - -lc
+      - |
+        set -eu
+        echo "=== E2E: waiting for $${BASE_URL} ==="
+        i=0
+        until node -e "fetch(process.env.BASE_URL + '/up').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))" 2>/dev/null; do
+          i=$$((i + 1))
+          if [ "$$i" -ge 30 ]; then
+            echo "=== E2E: app not ready after $$((i * 2))s, aborting ==="
+            exit 1
+          fi
+          sleep 2
+        done
+        echo "=== E2E: app is ready, running Playwright ($${SPEC:-all specs}) ==="
+        exec npx playwright test $${SPEC:-} --reporter=line
+
+networks:
+  sima-dev:
+    external: true
+    name: sima-dev_sima-dev

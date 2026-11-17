@@ -17,9 +17,7 @@ use Illuminate\Support\Facades\Schema;
  */
 class VectorRetrieval
 {
-    public function __construct(protected EmbeddingProviderInterface $embedder)
-    {
-    }
+    public function __construct(protected EmbeddingProviderInterface $embedder) {}
 
     public function available(): bool
     {
@@ -57,6 +55,10 @@ class VectorRetrieval
             ->limit($topK)
             ->get()
             ->map(fn (\stdClass $row): array => [
+                'id' => (string) $row->id,
+                'collection' => (string) $row->collection,
+                'source_id' => (string) $row->source_id,
+                'chunk_index' => (int) $row->chunk_index,
                 'content' => (string) $row->content,
                 'metadata' => $this->decodeMetadata($row->metadata),
                 'distance' => (float) $row->distance,
@@ -68,7 +70,7 @@ class VectorRetrieval
     /**
      * Render a float vector as a pgvector literal.
      *
-     * @param array<int, float> $vector
+     * @param  array<int, float>  $vector
      */
     public function toPgVectorLiteral(array $vector): string
     {

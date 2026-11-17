@@ -6,6 +6,46 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- **Vector search tools for `youse` (MCP-like tool calling).** Added three
+  server-side tools registered in `ToolRegistry`: `vector_search` (pgvector
+  semantic search over any registered collection, returning a model-optimized
+  ranked summary with ids, titles, similarity scores and snippets —
+  `app/Modules/Chat/Tools/VectorSearchTool.php:1`), `hybrid_search`
+  (keyword + vector search with RRF fusion for technical queries with exact
+  terms — `app/Modules/Chat/Tools/HybridSearchTool.php:1`), and `job_analysis`
+  (parses a free-form job description into the `candidates` requirements
+  matrix via a dedicated LLM prompt — `app/Modules/Chat/Tools/JobAnalysisTool.php:1`).
+  Each tool validates its collection against `CollectionRegistry`, clamps
+  `top_k`, applies a distance threshold, and returns a compact summary instead
+  of raw chunks.
+- **Tool domains and MCP-like protocol metadata.** `ToolTrait` (and
+  `CallableToolAdapter`) now expose `domain()` (default `general`) and
+  `protocol()` (version/category/streaming), and `ToolRegistry::definitions()`
+  can filter the exported tool set by domain and optionally attach `protocol`
+  metadata. Tools declare their domain: `candidates`/`screen_candidate`/
+  `job_analysis` → `talent`, `vector_search`/`hybrid_search` → `search`,
+  `render_dynamic_ui` → `ui`. The on-the-wire format sent to the LLM is
+  unchanged unless protocol metadata is explicitly requested
+  (`app/Modules/Chat/Tools/ToolRegistry.php:1`).
+- **Chat system prompt tool-routing guidance.** The hardcoded `SYSTEM_PROMPT`
+  in the chat view now teaches `youse` when to pick each tool (vector_search vs
+  hybrid_search vs job_analysis→candidates→screen_candidate) with Persian and
+  English routing examples (`resources/views/chat.blade.php:908`).
+- **Per-tool default arguments and soft timeout config.** Added
+  `chat.tools.defaults.*` (top_k, score_threshold, evidence-term extraction)
+  and `chat.tools.timeout_seconds` for a best-effort per-call timeout budget
+  (`config/chat.php:1`).
+
+### Changed
+
+- **`VectorRetrieval::search()` returns row identity.** The mapped result now
+  includes `id`, `collection`, `source_id` and `chunk_index` alongside the
+  existing `content`/`metadata`/`distance`/`doc_type` keys so downstream tools
+  can reference results without re-querying (`app/Modules/Chat/Rag/VectorRetrieval.php:59`).
+- **`ToolRegistry::call()` emits trace-correlated logs and a soft-timeout
+  warning.** Each call generates a correlation id included in failure logs, and
+  a warning is logged when a tool exceeds `chat.tools.timeout_seconds`
+  (`app/Modules/Chat/Tools/ToolRegistry.php:185`).
 - **Containerized Playwright e2e runner.** Added `docker-compose.e2e.yml`, which
   joins the external `sima-dev_sima-dev` bridge network and runs the domain
   Playwright suite from the `mcr.microsoft.com/playwright:v1.64.1-noble` image
@@ -32,6 +72,42 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- **`reasoning_details` added to the canonical forbidden-fields vocabulary.**
+  The provider was already stripping `reasoning_details`, but the canonical
+  list in `ProgressStatus` omitted it, creating a vocabulary mismatch. Added
+  `reasoning_details` to `ProgressStatus::FORBIDDEN_FIELDS` so every guard in
+  the pipeline agrees on the full set of reasoning-like keys
+  (`app/Modules/Chat/Services/ProgressStatus.php:98`).
+- **Provider reasoning-stripping now uses the canonical forbidden-fields list.**
+  `MimoAdapterChatProvider::dropReasoningFields()` no longer maintains its own
+  hardcoded list of reasoning-like keys; it delegates to
+  `ProgressStatus::FORBIDDEN_FIELDS` so the canonical vocabulary is the single
+  source of truth for what must never reach the client
+  (`app/Modules/Chat/Adapters/MimoAdapterChatProvider.php:170`).
+- **Duplicate `tool_execution_start` SSE event removed.**
+  `ChatQueryService::completeWithToolsStreaming()` yielded the
+  `tool_execution_start` event twice per tool call, causing duplicate
+  progress entries in the UI. The duplicate yield was removed
+  (`app/Modules/Chat/Services/ChatQueryService.php:1678`).
+- **Deterministic candidate-search path no longer leaks raw tool args.**
+  The streaming shortcut that runs `candidates` directly from a matched
+  profile previously included the raw `args` payload in the
+  `tool_execution_start` event, violating the allowlisted-label policy. The
+  event now carries only `tool`, `tool_label`, and `id`, matching the
+  model-driven tool path
+  (`app/Modules/Chat/Services/ChatQueryService.php:1574`).
+- **`reasoning` rendering removed from the progress-widget detail panel.**
+  `addStepToProgressWidget()` in `chat.blade.php` previously rendered a
+  "استدلال / Reasoning" collapsible section whenever the server passed a
+  `reasoning` metadata key. Because the SSE guard is supposed to prevent that
+  field from ever reaching the client, the renderer was defense-in-depth at
+  best and a leak at worst. The `reasoning` detail block was removed
+  (`resources/views/chat.blade.php:1586`).
+- **`public/chat.html` reasoning guard updated to canonical vocabulary.**
+  The client-side reasoning guard in `handleSSEEvent()` now uses the same
+  key list as the server (`reasoning_details` included) and the duplicate
+  status-event guard was merged into the single top-of-function guard
+  (`public/chat.html:429`).
 - **E2E base URLs default to the nginx port.** The stale `localhost:8089`
   default (a non-existent port) was corrected to `localhost:8015` in both the
   Playwright config and the API spec so host-run tests target the real dev nginx

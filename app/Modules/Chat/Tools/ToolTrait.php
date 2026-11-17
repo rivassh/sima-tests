@@ -71,6 +71,36 @@ trait ToolTrait
     }
 
     /**
+     * The domain this tool belongs to.
+     *
+     * Subclasses override this to declare a domain (e.g. "talent",
+     * "search", "ui"). The default keeps unclassified tools available to
+     * every domain.
+     */
+    public function domain(): string
+    {
+        return 'general';
+    }
+
+    /**
+     * Optional MCP-like protocol metadata.
+     *
+     * The default derives a minimal descriptor from the tool's domain so
+     * every tool advertises consistent protocol info. Subclasses may
+     * override to refine the category or streaming flag.
+     *
+     * @return array<string,mixed>
+     */
+    public function protocol(): ?array
+    {
+        return [
+            'version' => '1.0',
+            'category' => $this->domain(),
+            'streaming' => true,
+        ];
+    }
+
+    /**
      * Default authorization hook. Tools that need tenant, ownership or role
      * checks override this and return false (or throw
      * ToolAuthorizationException) when the context is not permitted.

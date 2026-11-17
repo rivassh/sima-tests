@@ -2,9 +2,8 @@
 
 namespace App\Modules\Chat\Tools;
 
-use App\Modules\Chat\Contracts\ToolInterface;
-use App\Modules\Chat\Tools\ToolTrait;
 use App\Models\Candidate;
+use App\Modules\Chat\Contracts\ToolInterface;
 use App\Services\AI\Agents\CandidateScreeningAgent;
 use App\Services\AI\Contracts\LLMClientInterface;
 use App\Services\Talent\CandidateSourceFactory;
@@ -36,6 +35,11 @@ class ScreenCandidateTool implements ToolInterface
     public function isWrite(): bool
     {
         return false;
+    }
+
+    public function domain(): string
+    {
+        return 'talent';
     }
 
     public function definition(): array
@@ -93,7 +97,7 @@ class ScreenCandidateTool implements ToolInterface
         // Load candidate from database
         $candidate = Candidate::find($candidateId);
 
-        if (!$candidate) {
+        if (! $candidate) {
             return ['error' => "Candidate not found: {$candidateId}"];
         }
 

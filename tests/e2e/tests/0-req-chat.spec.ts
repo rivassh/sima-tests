@@ -1,6 +1,6 @@
 import { test, expect, request } from '@playwright/test';
 
-const BASE_URL = process.env.BASE_URL || 'http://localhost:8089';
+const BASE_URL = process.env.BASE_URL || 'http://localhost:8015';
 const CHAT_ENDPOINT = `${BASE_URL}/api/v1/chat/query`;
 
 async function sendChat(messages: Array<{ role: string; content: string }>) {

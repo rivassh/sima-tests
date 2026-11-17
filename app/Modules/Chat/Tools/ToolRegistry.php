@@ -5,6 +5,7 @@ namespace App\Modules\Chat\Tools;
 use App\Modules\Chat\Contracts\ToolInterface;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * Registry mapping tool names to their ToolInterface implementations.
@@ -197,10 +198,14 @@ class ToolRegistry
 
         $this->authorize($name, $context);
 
+        $traceId = $this->newTraceId();
+        $start = microtime(true);
+
         try {
-            return $tool->execute($arguments);
+            $result = $tool->execute($arguments);
         } catch (\Throwable $e) {
             Log::warning('Tool execution failed', [
+                'trace_id' => $traceId,
                 'tool' => $name,
                 'error' => $e->getMessage(),
                 'error_type' => get_class($e),
@@ -208,6 +213,10 @@ class ToolRegistry
 
             throw $e;
         }
+
+        $this->enforceSoftTimeout($name, $traceId, microtime(true) - $start);
+
+        return $result;
     }
 
     /**
@@ -215,14 +224,24 @@ class ToolRegistry
      * This is what gets sent to the LLM inside the `tools` array.
      *
      * @param  mixed  $context  Authorization context (authenticated user, tenant, role).
+     * @param  string|null  $domain  When given, only tools in this domain (plus
+     *                               domain-agnostic "general" tools) are exported.
+     * @param  bool  $withProtocol  When true, each function definition also
+     *                              carries its MCP-like `protocol` metadata.
+     *                              Off by default so the on-the-wire format
+     *                              sent to the LLM stays strictly OpenAI-compatible.
      * @return array<int, array<string, mixed>>
      */
-    public function definitions(mixed $context = null): array
+    public function definitions(mixed $context = null, ?string $domain = null, bool $withProtocol = false): array
     {
         $out = [];
 
         foreach ($this->tools as $name => $tool) {
             if (! $this->isEnabled($name)) {
+                continue;
+            }
+
+            if ($domain !== null && ! $this->inDomain($tool, $domain)) {
                 continue;
             }
 
@@ -232,17 +251,71 @@ class ToolRegistry
                 continue;
             }
 
+            $function = [
+                'name' => $tool->name(),
+                'description' => $tool->description(),
+                'parameters' => $tool->schema(),
+            ];
+
+            if ($withProtocol && method_exists($tool, 'protocol')) {
+                $protocol = $tool->protocol();
+
+                if (is_array($protocol)) {
+                    $function['protocol'] = $protocol;
+                }
+            }
+
             $out[] = [
                 'type' => 'function',
-                'function' => [
-                    'name' => $tool->name(),
-                    'description' => $tool->description(),
-                    'parameters' => $tool->schema(),
-                ],
+                'function' => $function,
             ];
         }
 
         return $out;
+    }
+
+    /**
+     * Whether a tool should be exported for the given domain.
+     *
+     * A tool matches when its domain equals the requested domain, or when it
+     * is a domain-agnostic "general" tool (available to every domain).
+     */
+    protected function inDomain(ToolInterface $tool, string $domain): bool
+    {
+        $toolDomain = method_exists($tool, 'domain') ? (string) $tool->domain() : 'general';
+
+        return $toolDomain === $domain || $toolDomain === 'general';
+    }
+
+    /**
+     * A short correlation id for a single tool call, used in registry logs.
+     */
+    protected function newTraceId(): string
+    {
+        try {
+            return (string) Str::uuid();
+        } catch (\Throwable $e) {
+            return bin2hex(random_bytes(8));
+        }
+    }
+
+    /**
+     * Best-effort soft timeout: log a warning when a tool exceeds the
+     * configured budget. PHP-FPM cannot preempt a running call, so this is a
+     * diagnostic signal, not a hard kill.
+     */
+    protected function enforceSoftTimeout(string $name, string $traceId, float $elapsedSeconds): void
+    {
+        $budget = (float) config('chat.tools.timeout_seconds', 30);
+
+        if ($budget > 0 && $elapsedSeconds > $budget) {
+            Log::warning('Tool exceeded soft timeout budget', [
+                'trace_id' => $traceId,
+                'tool' => $name,
+                'elapsed_ms' => (int) round($elapsedSeconds * 1000),
+                'budget_ms' => (int) round($budget * 1000),
+            ]);
+        }
     }
 
     /**
