@@ -485,11 +485,28 @@ class ChatQueryService
             // of a hard tool_loop_limit error.
             $synthesized = $this->forceFinalAnswer($enhancedMessages, $model, $temperature, $maxTokens);
 
-            if ($synthesized !== '') {
+            // forceFinalAnswer returns raw, unsanitized content. Sanitize before
+            // the emptiness check so reasoning-only synthesis is treated as
+            // empty and falls back to the tool-result summary when tools ran.
+            $sanitizedSynthesized = $this->sanitizeAssistantContent($synthesized);
+
+            if ($sanitizedSynthesized !== '') {
                 $forcedSynthesis = true;
                 $response = [
                     'choices' => [[
-                        'message' => ['content' => $synthesized],
+                        'message' => ['content' => $sanitizedSynthesized],
+                        'finish_reason' => 'stop',
+                    ]],
+                ];
+            } elseif (! empty($executedToolCalls)) {
+                // Forced synthesis returned no usable content (e.g. reasoning
+                // only) but tools did execute. Fall back to a server-defined
+                // summary of executed tool results instead of a hard error so
+                // the user still receives an answer.
+                $forcedSynthesis = true;
+                $response = [
+                    'choices' => [[
+                        'message' => ['content' => $this->buildForcedToolSummary($executedToolCalls)],
                         'finish_reason' => 'stop',
                     ]],
                 ];
@@ -1978,10 +1995,26 @@ class ChatQueryService
             // context gathered so far, instead of a hard tool_loop_limit error.
             $synthesized = $this->forceFinalAnswer($enhancedMessages, $model, $temperature, $maxTokens);
 
-            if ($synthesized !== '') {
+            // forceFinalAnswer returns raw, unsanitized content. Sanitize before
+            // the emptiness check so reasoning-only synthesis is treated as
+            // empty and falls back to the tool-result summary when tools ran.
+            $sanitizedSynthesized = $this->sanitizeAssistantContent($synthesized);
+
+            if ($sanitizedSynthesized !== '') {
                 $response = [
                     'choices' => [[
-                        'message' => ['content' => $synthesized],
+                        'message' => ['content' => $sanitizedSynthesized],
+                        'finish_reason' => 'stop',
+                    ]],
+                ];
+            } elseif (! empty($executedToolCalls)) {
+                // Forced synthesis returned no usable content (e.g. reasoning
+                // only) but tools did execute. Fall back to a server-defined
+                // summary of executed tool results instead of a hard error so
+                // the user still receives an answer.
+                $response = [
+                    'choices' => [[
+                        'message' => ['content' => $this->buildForcedToolSummary($executedToolCalls)],
                         'finish_reason' => 'stop',
                     ]],
                 ];
@@ -2309,7 +2342,7 @@ class ChatQueryService
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'پاسخ-final القا تولید نشد؛ لطفاً دوباره تلاش کنید.',
+                'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
             ], 500);
         }
 
@@ -2459,5 +2492,36 @@ class ChatQueryService
 
             return '';
         }
+    }
+
+    /**
+     * Build a server-defined fallback summary when forced synthesis yields no
+     * usable content but tool results are available. References only
+     * allowlisted tool labels (never raw arguments or result bodies) and never
+     * model output, so no chain-of-thought leaks through the fallback answer.
+     *
+     * @param  array<int,array>  $executedToolCalls
+     */
+    protected function buildForcedToolSummary(array $executedToolCalls): string
+    {
+        if ($executedToolCalls === []) {
+            return ProgressStatus::DEFAULT_LABEL;
+        }
+
+        $labels = [];
+        foreach ($executedToolCalls as $call) {
+            $name = (string) ($call['function']['name'] ?? '');
+            $label = ProgressStatus::toolLabel($name);
+            if ($label !== null) {
+                $labels[] = $label;
+            }
+        }
+        $labels = array_values(array_unique($labels));
+
+        if ($labels === []) {
+            return ProgressStatus::FORCED_SYNTHESIS_FALLBACK;
+        }
+
+        return 'پاسخ نهایی بر اساس '.implode(' و ', $labels).' تهیه شد.';
     }
 }

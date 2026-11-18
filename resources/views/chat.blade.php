@@ -149,7 +149,7 @@
 
     .msg.user .bubble { background: var(--user); color: #fff; border-color: var(--user); }
     .msg.assistant .bubble { background: var(--assistant); }
-    .msg.error .bubble { background: var(--error-bg); border-color: var(--error-border); color: var(--error-text); }
+    .msg.error .bubble { background: var(--error-bg); border-color: var(--error-border); color: var(--error-text); position: relative; }
     .msg.progress .bubble {
         display: flex;
         align-items: center;
@@ -190,6 +190,48 @@
     .msg.assistant:hover .copy-btn { opacity: 1; }
     .msg.assistant .copy-btn:hover { background: var(--brand-soft); border-color: var(--brand); }
     .msg.assistant .copy-btn svg { width: 14px; height: 14px; }
+
+    .msg.assistant .reload-btn {
+        position: absolute;
+        top: .4rem;
+        left: 2.3rem;
+        background: var(--widget-bg);
+        border: 1px solid var(--widget-border);
+        border-radius: 8px;
+        width: 28px;
+        height: 28px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        opacity: 0;
+        transition: opacity .2s;
+    }
+    .msg.assistant:hover .reload-btn { opacity: 1; }
+    .msg.assistant .reload-btn:hover { background: var(--brand-soft); border-color: var(--brand); }
+    .msg.assistant .reload-btn svg { width: 14px; height: 14px; }
+    .msg.assistant .reload-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .msg.error .reload-btn {
+        position: absolute;
+        top: .4rem;
+        left: .4rem;
+        background: var(--error-bg);
+        border: 1px solid var(--error-border);
+        border-radius: 8px;
+        width: 28px;
+        height: 28px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        opacity: 0.85;
+        transition: opacity .2s, border-color .2s;
+    }
+    .msg.error .reload-btn:hover { opacity: 1; border-color: var(--error-text); }
+    .msg.error .reload-btn:focus-visible { outline: 2px solid var(--error-text); outline-offset: 2px; }
+    .msg.error .reload-btn svg { width: 14px; height: 14px; stroke: var(--error-text); }
+    .msg.error .reload-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
     .msg .bubble.widget {
         background: var(--widget-bg);
@@ -856,12 +898,14 @@
         <div class="empty" id="empty">
             <h2>چطور می‌توانم کمک کنم؟</h2>
             <p>پرسش خود را درباره آگهی‌های شغلی، مهارت‌های موردنیاز یا وضعیت استخدام بنویسید.</p>
-            <div class="examples" id="examples">
-                <button type="button">چه شغل‌های فعالی داریم؟</button>
-                <button type="button">برای برنامه‌نویس لاراول چه مهارت‌هایی لازم است؟</button>
-                <button type="button">کدام شهرها بیشترین آگهی شغلی دارند؟</button>
+            <div class="topic-picker" id="topic-picker">
+                <label for="topic-select">موضوع:</label>
+                <select id="topic-select">
+                    @foreach(config('topics.topics', []) as $slug => $topic)
+                        <option value="{{ $slug }}">{{ $topic['label'] }}</option>
+                    @endforeach
+                </select>
             </div>
-            <button type="button" class="examples-fade" id="examples-fade" aria-expanded="false" aria-controls="examples">نمایش بیشتر</button>
         </div>
     </main>
 
@@ -910,6 +954,10 @@
     const VERIFY_ENDPOINT = '/api/mobile-auth/verify-otp';
     const TOKEN_KEY = 'sima_chat_token';
 
+    const CHAT_ID_STORAGE_PREFIX = 'sima_chat_';
+    const CHAT_PATH_PREFIX = '/chat/';
+    const INITIAL_CHAT_ID = @json($chatId ?? null);
+
     const messagesEl = document.getElementById('messages');
     let emptyEl = document.getElementById('empty');
     const form = document.getElementById('composer');
@@ -933,8 +981,82 @@
     let history = [];
     let sending = false;
     let authToken = localStorage.getItem(TOKEN_KEY);
+    let currentChatId = INITIAL_CHAT_ID || null;
+    let lastRequestPayload = null;
+    let lastUserMessageText = '';
+    let lastChatId = null;
     const responseRenderers = new Map();
     let toastTimer = null;
+
+    // --- Chat URL / persistence ---
+    // NOTE: the message list variable is named `history`, so the History API
+    // must always be reached through `window.history`.
+    function chatStorageKey(id) {
+        return CHAT_ID_STORAGE_PREFIX + id;
+    }
+
+    function chatIdFromPath(pathname) {
+        const match = /^\/chat\/([^/?#]+)\/?$/.exec(pathname || '');
+        if (!match) return null;
+        try {
+            return decodeURIComponent(match[1]);
+        } catch (e) {
+            return match[1];
+        }
+    }
+
+    function persistCurrentChat() {
+        if (!currentChatId) return;
+        try {
+            localStorage.setItem(chatStorageKey(currentChatId), JSON.stringify(history));
+        } catch (e) {
+            // Storage unavailable or full: keep the conversation in memory only.
+        }
+    }
+
+    function loadChatMessages(id) {
+        if (!id) return [];
+        try {
+            const raw = localStorage.getItem(chatStorageKey(id));
+            if (!raw) return [];
+            const parsed = JSON.parse(raw);
+            if (!Array.isArray(parsed)) return [];
+            return parsed
+                .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+                .map((m) => ({ role: m.role, content: m.content, format: m.format || 'markdown' }));
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function ensureChatId() {
+        if (currentChatId) return currentChatId;
+        const id = (window.crypto && typeof window.crypto.randomUUID === 'function')
+            ? window.crypto.randomUUID()
+            : 'c-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+        currentChatId = id;
+        const target = CHAT_PATH_PREFIX + encodeURIComponent(id);
+        if (window.location.pathname !== target) {
+            window.history.pushState({ chatId: id }, '', target);
+        }
+        return id;
+    }
+
+    function messagesFromHistory() {
+        return history.map((m) => ({ role: m.role, content: m.content }));
+    }
+
+    // Persist a turn into a chat the user may already have navigated away from.
+    function appendToChatHistory(chatId, entry) {
+        if (!chatId) return;
+        try {
+            const existing = loadChatMessages(chatId);
+            existing.push(entry);
+            localStorage.setItem(chatStorageKey(chatId), JSON.stringify(existing));
+        } catch (e) {
+            // Ignore: the in-memory conversation is still intact.
+        }
+    }
 
     function showToast(message) {
         const toast = document.getElementById('toast');
@@ -1274,12 +1396,41 @@
     // Auto-open login modal when linked with ?auth=1
     if (new URLSearchParams(window.location.search).get('auth') === '1' && !localStorage.getItem(TOKEN_KEY)) {
         openAuthModal();
-        history.replaceState(null, '', window.location.pathname);
+        window.history.replaceState(null, '', window.location.pathname);
     }
 
     // --- Messaging ---
     function scrollToEnd() {
         messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function showEmptyState() {
+        messagesEl.innerHTML = '';
+        emptyEl = document.createElement('div');
+        emptyEl.id = 'empty';
+        emptyEl.className = 'empty';
+        emptyEl.innerHTML = '<h2>چطور می‌توانم کمک کنم؟</h2><p>پرسش خود را درباره آگهی‌های شغلی، مهارت‌های موردنیاز یا وضعیت استخدام بنویسید.</p><div class="examples" id="examples"><button type="button">چه شغل‌های فعالی داریم؟</button><button type="button">برای برنامه‌نویس لاراول چه مهارت‌هایی لازم است؟</button><button type="button">کدام شهرها بیشترین آگهی شغلی دارند؟</button></div><button type="button" class="examples-fade" id="examples-fade" aria-expanded="false" aria-controls="examples">نمایش بیشتر</button>';
+        messagesEl.appendChild(emptyEl);
+        wireExamples();
+    }
+
+    function renderMessages(messages) {
+        messagesEl.innerHTML = '';
+        emptyEl = null;
+        messages.forEach((m) => addMessage(m.role, m.content, m.format || 'markdown'));
+        if (!messages.length) {
+            showEmptyState();
+        } else {
+            scrollToEnd();
+        }
+    }
+
+    // Load a chat into both the DOM and the `history` message array.
+    function restoreChat(id) {
+        currentChatId = id || null;
+        const restored = loadChatMessages(id);
+        history = restored;
+        renderMessages(restored);
     }
 
     function addMessage(role, content, format = 'markdown') {
@@ -1366,7 +1517,7 @@
         messagesEl.appendChild(wrapper);
         scrollToEnd();
 
-        return bubble;
+        return wrapper;
     }
 
     function copyToClipboard(text, btn) {
@@ -2000,6 +2151,92 @@
         }
     }
 
+    function appendReloadBtn(errorWrapper, userText, requestPayload, chatId) {
+        const existing = errorWrapper.querySelector('.reload-btn');
+        if (existing) existing.remove();
+
+        const btn = document.createElement('button');
+        btn.className = 'reload-btn';
+        btn.type = 'button';
+        btn.setAttribute('aria-label', 'تکرار درخواست');
+        btn.title = 'تکرار درخواست';
+        btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 4v6h6"/><path d="M23 20v-6h-6"/><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"/></svg>';
+
+        const bubble = errorWrapper.querySelector('.bubble');
+        if (bubble) bubble.style.position = 'relative';
+        errorWrapper.appendChild(btn);
+
+        let armed = true;
+        btn.addEventListener('click', async () => {
+            if (!armed || sending) return;
+            armed = false;
+            btn.disabled = true;
+            try {
+                await retryLastRequest(userText, requestPayload, chatId);
+            } finally {
+                armed = true;
+                btn.disabled = false;
+            }
+        });
+    }
+
+    async function retryLastRequest(userText, requestPayload, chatId) {
+        if (sending || !requestPayload) return;
+        sending = true;
+        sendEl.disabled = true;
+        inputEl.disabled = true;
+
+        const progress = addProgressWidget('در حال تکرار درخواست...', {
+            endpoint: ENDPOINT,
+            model: MODEL,
+            requestPayload,
+        });
+
+        try {
+            const response = await fetch(ENDPOINT, {
+                method: 'POST',
+                headers: getAuthHeaders(),
+                body: JSON.stringify(requestPayload),
+            });
+
+            if (!response.ok) {
+                const payload = await response.json().catch(() => null);
+                const detail = payload?.messages
+                    ? Object.values(payload.messages).flat().join(' ')
+                    : (payload?.message || payload?.error || ('خطای ' + response.status));
+                throw new Error(detail);
+            }
+
+            const answer = await readChatStream(response, progress.content);
+            if (!answer.content) {
+                throw new Error('پاسخی از سرور دریافت نشد.');
+            }
+
+            addResponseDetail(progress, answer);
+            finalizeProgressWidget(progress.content);
+
+            const entry = { role: 'assistant', content: answer.content, format: answer.format || 'markdown' };
+            if (currentChatId === chatId) {
+                const assistantWrapper = addMessage('assistant', answer.content, answer.format);
+                history.push(entry);
+                persistCurrentChat();
+                appendReloadBtn(assistantWrapper, userText, requestPayload, chatId);
+            } else {
+                appendToChatHistory(chatId, entry);
+            }
+        } catch (error) {
+            finalizeProgressWidget(progress.content, 'خطا: ' + error.message);
+            if (currentChatId === chatId) {
+                const errorWrapper = addMessage('error', 'خطا در ارتباط با دستیار: ' + error.message);
+                appendReloadBtn(errorWrapper, userText, requestPayload, chatId);
+            }
+        } finally {
+            sending = false;
+            sendEl.disabled = false;
+            inputEl.disabled = false;
+        }
+    }
+
     async function sendMessage(text) {
         if (sending || !text.trim()) {
             return;
@@ -2014,12 +2251,16 @@
         sendEl.disabled = true;
         inputEl.disabled = true;
 
+        ensureChatId();
+        const chatIdAtSend = currentChatId;
+
         history.push({ role: 'user', content: text });
         addMessage('user', text);
+        persistCurrentChat();
         const isCandidateSearch = /کارجو|کاندید|candidate|رزومه|غربال|screen|hpht|مهندس مکانیک/iu.test(text);
         const requestPayload = {
             model: MODEL,
-            messages: [...history],
+            messages: messagesFromHistory(),
             temperature: 0.3,
             max_tokens: 1000,
             stream: true,
@@ -2030,6 +2271,10 @@
             : 'در حال بررسی اطلاعات مرتبط و آماده‌سازی پاسخ...',
             { endpoint: ENDPOINT, model: MODEL, requestPayload }
         );
+
+        lastRequestPayload = requestPayload;
+        lastUserMessageText = text;
+        lastChatId = chatIdAtSend;
 
         try {
             const response = await fetch(ENDPOINT, {
@@ -2043,6 +2288,7 @@
                 if (response.status === 401) {
                     localStorage.removeItem(TOKEN_KEY);
                     authToken = null;
+                    lastRequestPayload = null;
                     checkAuth();
                     throw new Error(SESSION_EXPIRED_MESSAGE);
                 }
@@ -2063,11 +2309,24 @@
             addResponseDetail(progress, answer);
 
             finalizeProgressWidget(progress.content);
-            addMessage('assistant', answer.content, answer.format);
-            history.push({ role: 'assistant', content: answer.content });
+
+            const entry = { role: 'assistant', content: answer.content, format: answer.format || 'markdown' };
+            if (currentChatId === chatIdAtSend) {
+                const assistantWrapper = addMessage('assistant', answer.content, answer.format);
+                history.push(entry);
+                persistCurrentChat();
+                appendReloadBtn(assistantWrapper, text, requestPayload, chatIdAtSend);
+            } else {
+                // The user navigated to another chat while this request was in
+                // flight; store the answer under the chat it belongs to.
+                appendToChatHistory(chatIdAtSend, entry);
+            }
         } catch (error) {
             finalizeProgressWidget(progress.content, 'خطا: ' + error.message);
-            addMessage('error', 'خطا در ارتباط با دستیار: ' + error.message);
+            if (currentChatId === chatIdAtSend && lastRequestPayload) {
+                const errorWrapper = addMessage('error', 'خطا در ارتباط با دستیار: ' + error.message);
+                appendReloadBtn(errorWrapper, text, lastRequestPayload, lastChatId);
+            }
         } finally {
             sending = false;
             sendEl.disabled = false;
@@ -2200,15 +2459,21 @@
         } else {
             if (confirm('آیا از پاک کردن تاریخچه مطمئن هستید؟')) {
                 history = [];
-                messagesEl.innerHTML = '';
-                emptyEl = document.createElement('div');
-                emptyEl.id = 'empty';
-                emptyEl.className = 'empty';
-                emptyEl.innerHTML = '<h2>چطور می‌توانم کمک کنم؟</h2><p>پرسش خود را درباره آگهی‌های شغلی، مهارت‌های موردنیاز یا وضعیت استخدام بنویسید.</p><div class="examples" id="examples"><button type="button">چه شغل‌های فعالی داریم؟</button><button type="button">برای برنامه‌نویس لاراول چه مهارت‌هایی لازم است؟</button><button type="button">کدام شهرها بیشترین آگهی شغلی دارند؟</button></div><button type="button" class="examples-fade" id="examples-fade" aria-expanded="false" aria-controls="examples">نمایش بیشتر</button>';
-                messagesEl.appendChild(emptyEl);
-                wireExamples();
+                currentChatId = null;
+                // Keep the previous /chat/{id} entry in the session history so
+                // the user can navigate back to the conversation they left.
+                if (window.location.pathname !== '/chat') {
+                    window.history.pushState({}, '', '/chat');
+                }
+                showEmptyState();
             }
         }
+    });
+
+    // Browser back/forward: swap the visible conversation without a reload.
+    window.addEventListener('popstate', () => {
+        restoreChat(chatIdFromPath(window.location.pathname));
+        inputEl.focus();
     });
 
     function wireExamples() {
@@ -2262,5 +2527,11 @@
 
     // Restore UI state based on stored token on page load.
     checkAuth();
+
+    // Restore the conversation referenced by the URL (/chat/{id}), if any.
+    const initialChatId = chatIdFromPath(window.location.pathname) || INITIAL_CHAT_ID;
+    if (initialChatId) {
+        restoreChat(initialChatId);
+    }
 </script>
 @endpush

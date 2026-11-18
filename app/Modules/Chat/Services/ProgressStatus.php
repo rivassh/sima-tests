@@ -53,6 +53,14 @@ class ProgressStatus
     public const DEFAULT_LABEL = 'در حال پردازش...';
 
     /**
+     * Server-defined fallback answer used when forced synthesis yields no
+     * usable content but tool results are available. Never derived from model
+     * output or raw tool arguments — only allowlisted tool labels are
+     * referenced by the caller.
+     */
+    public const FORCED_SYNTHESIS_FALLBACK = 'پاسخ نهایی بر اساس نتایج انجام‌شده تهیه شد.';
+
+    /**
      * Return the safe label for a canonical step id.
      */
     public static function label(string $step): string

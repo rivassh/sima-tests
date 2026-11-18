@@ -63,6 +63,17 @@ class IndexSchemaFactory
                     ],
                 ],
 
+                'full_name' => [
+                    'type' => 'text',
+                    'analyzer' => $enablePersian ? 'persian_hazm' : 'standard',
+                    'fields' => [
+                        'keyword' => [
+                            'type' => 'keyword',
+                            'ignore_above' => 256,
+                        ],
+                    ],
+                ],
+
                 'email' => [
                     'type' => 'keyword',
                 ],
@@ -134,6 +145,19 @@ class IndexSchemaFactory
                     'type' => 'keyword',
                 ],
 
+                // Kanban grouping + scoping
+                'status' => [
+                    'type' => 'keyword',
+                ],
+
+                'job_post_id' => [
+                    'type' => 'integer',
+                ],
+
+                'created_at' => [
+                    'type' => 'date',
+                ],
+
                 // Vector embeddings for similarity search
                 'embedding' => [
                     'type' => 'dense_vector',
@@ -201,8 +225,30 @@ class IndexSchemaFactory
                         'persian_char_filter',
                     ],
                 ],
-                'index_analyzer' => 'persian_hazm',
-                'search_analyzer' => 'persian_hazm',
+                'persian_hazm_index' => [
+                    'type' => 'custom',
+                    'tokenizer' => 'standard',
+                    'filter' => [
+                        'lowercase',
+                        'persian_normalized',
+                        'persian_stemmer',
+                    ],
+                    'char_filter' => [
+                        'persian_char_filter',
+                    ],
+                ],
+                'persian_hazm_search' => [
+                    'type' => 'custom',
+                    'tokenizer' => 'standard',
+                    'filter' => [
+                        'lowercase',
+                        'persian_normalized',
+                        'persian_stemmer',
+                    ],
+                    'char_filter' => [
+                        'persian_char_filter',
+                    ],
+                ],
             ],
             'filter' => [
                 'persian_stemmer' => [

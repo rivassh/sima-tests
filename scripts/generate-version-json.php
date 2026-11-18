@@ -6,7 +6,7 @@ if ($short === '' || $count === '' || !ctype_digit($count)) {
     fwrite(STDERR, "Unable to read git version info.\n");
     exit(1);
 }
-$log = (string) shell_exec('git -C '.escapeshellarg($root).' log -n 100 --pretty=format:%h|%ad|%s --date=short 2>/dev/null');
+$log = (string) shell_exec('git -C '.escapeshellarg($root).' log -n 100 --pretty="format:%h|%ad|%s" --date=short 2>/dev/null');
 $history = [];
 foreach (preg_split('/\R/', $log) as $line) {
     if ($line === '') continue;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\Search;
 
+use App\Services\Search\Concerns\NormalizesElasticsearchResponses;
+
 use Elastic\Elasticsearch\ClientBuilder;
 use Elastic\Elasticsearch\Client;
 
@@ -18,6 +20,8 @@ use Elastic\Elasticsearch\Client;
  */
 class ElasticsearchClient
 {
+    use NormalizesElasticsearchResponses;
+
     /** @var Client|null The Elasticsearch client instance (lazy-loaded) */
     protected ?Client $client = null;
 
@@ -104,7 +108,7 @@ public function __construct(array $config = [])
         try {
             $response = $this->getClient()->cluster()->health();
 
-            return (array)$response;
+            return $this->toSearchArray($response);
         } catch (\Exception $e) {
             throw new \RuntimeException("Elasticsearch health check failed: {$e->getMessage()}", $e->getCode(), $e);
         }
@@ -121,7 +125,7 @@ public function __construct(array $config = [])
         try {
             $response = $this->getClient()->info();
 
-            return (array)$response;
+            return $this->toSearchArray($response);
         } catch (\Exception $e) {
             throw new \RuntimeException("Elasticsearch info request failed: {$e->getMessage()}", $e->getCode(), $e);
         }

@@ -2,7 +2,9 @@
 
 namespace App\Services\Search\Adapters;
 
-use Elasticsearch\ClientBuilder;
+use Elastic\Elasticsearch\ClientBuilder;
+use Elastic\Elasticsearch\Client;
+use Elastic\Elasticsearch\Response\Elasticsearch as ElasticsearchResponse;
 use App\Services\Search\Contracts\ElasticsearchClientInterface;
 
 /**
@@ -19,7 +21,7 @@ use App\Services\Search\Contracts\ElasticsearchClientInterface;
  */
 class ElasticsearchAdapter implements ElasticsearchClientInterface
 {
-    /** @var \Elasticsearch\Client */
+    /** @var Client */
     protected $client;
 
     /** @var string Base index prefix */
@@ -69,36 +71,97 @@ class ElasticsearchAdapter implements ElasticsearchClientInterface
     /**
      * Build the Elasticsearch client instance.
      *
-     * @return \Elasticsearch\Client
+     * @return Client
      */
-    protected function buildClient(): \Elasticsearch\Client
+    protected function buildClient(): Client
     {
         $hosts = $this->config['hosts'] ?? ['http://localhost:9200'];
+        $hosts = is_array($hosts) ? array_values($hosts) : explode(',', (string) $hosts);
 
-        $options = [
-            'hosts' => $hosts,
-            'timeout' => $this->config['timeout'],
-            'retries' => $this->config['retries'],
-            'sniff_on_start' => $this->config['sniff_on_start'],
-            'sniff_on_connection_fail' => $this->config['sniff_on_connection_fail'],
-            'sniffer_interval' => $this->config['sniffer_interval'],
-        ];
+        $builder = ClientBuilder::create()
+            ->setHosts($hosts)
+            ->setRetries((int) ($this->config['retries'] ?? 3))
+            ->setHttpClientOptions([
+                'timeout' => (float) ($this->config['timeout'] ?? 30),
+                'connect_timeout' => (float) ($this->config['connection_timeout'] ?? 10),
+            ]);
 
-        // Add authentication if configured
-        if (!is_null($this->config['username'])) {
-            $options['basic_auth_user'] = $this->config['username'];
-        }
-        if (!is_null($this->config['password'])) {
-            $options['basic_auth_password'] = $this->config['password'];
-        }
-        if (!is_null($this->config['api_key'])) {
-            $options['api_key'] = $this->config['api_key'];
-        }
-        if (!is_null($this->config['ca_cert'])) {
-            $options['ca_cert'] = $this->config['ca_cert'];
+        if (!is_null($this->config['username'] ?? null) && !is_null($this->config['password'] ?? null)) {
+            $builder->setBasicAuthentication(
+                (string) $this->config['username'],
+                (string) $this->config['password']
+            );
         }
 
-        return ClientBuilder::create($options)->build();
+        if (!is_null($this->config['api_key'] ?? null)) {
+            $builder->setApiKey((string) $this->config['api_key']);
+        }
+
+        if (!is_null($this->config['ca_cert'] ?? null)) {
+            $builder->setCABundle((string) $this->config['ca_cert']);
+        }
+
+        if (array_key_exists('verify_certs', $this->config)) {
+            $builder->setSSLVerification((bool) $this->config['verify_certs']);
+        }
+
+        return $builder->build();
+    }
+
+    /**
+     * Normalise a v8 client response to an array.
+     *
+     * @param mixed $response
+     * @return array<string, mixed>
+     */
+    protected function toArray(mixed $response): array
+    {
+        if ($response instanceof ElasticsearchResponse) {
+            return $response->asArray();
+        }
+
+        return is_array($response) ? $response : ['raw' => $response];
+    }
+
+    /**
+     * Resolve a caller-supplied index reference to a concrete index name.
+     *
+     * Accepts a logical suffix (`candidates` -> `sima_candidates`), an already
+     * qualified name (`sima_candidates` is left untouched), or a list of names.
+     *
+     * @param string|array $index
+     * @return string|array
+     */
+    protected function resolveIndexName(string|array $index): string|array
+    {
+        if (is_array($index)) {
+            return array_map(fn (string $name): string => $this->resolveIndexName($name), $index);
+        }
+
+        if ($index === '') {
+            return $this->getIndex();
+        }
+
+        if (str_starts_with($index, rtrim($this->indexPrefix, '_') . '_')) {
+            return $index;
+        }
+
+        return $this->getIndex($index);
+    }
+
+    /**
+     * Normalise a v8 client response to a boolean.
+     *
+     * @param mixed $response
+     * @return bool
+     */
+    protected function toBool(mixed $response): bool
+    {
+        if ($response instanceof ElasticsearchResponse) {
+            return (bool) $response->asBool();
+        }
+
+        return (bool) $response;
     }
 
     /**
@@ -109,7 +172,13 @@ class ElasticsearchAdapter implements ElasticsearchClientInterface
      */
     protected function getIndex(string $suffix = ''): string
     {
-        return $this->indexPrefix . ($suffix ? '_' . $suffix : '');
+        $prefix = rtrim($this->indexPrefix, '_');
+
+        if ($suffix === '') {
+            return $prefix;
+        }
+
+        return $prefix . '_' . $suffix;
     }
 
     /**
@@ -117,7 +186,7 @@ class ElasticsearchAdapter implements ElasticsearchClientInterface
      */
     public function index(string $index, string $id, array $document, array $options = []): array
     {
-        $targetIndex = is_numeric($index) ? $this->getIndex($index) : $index;
+        $targetIndex = $this->resolveIndexName($index);
 
         $params = [
             'index' => $targetIndex,
@@ -133,7 +202,7 @@ class ElasticsearchAdapter implements ElasticsearchClientInterface
             $params['pipeline'] = $options['pipeline'];
         }
 
-        return $this->client->index($params);
+        return $this->toArray($this->client->index($params));
     }
 
     /**
@@ -141,32 +210,27 @@ class ElasticsearchAdapter implements ElasticsearchClientInterface
      */
     public function bulk(array $operations): array
     {
-        // Group operations by index if mixed
+        // Group operations by resolved index so mixed-index payloads work.
         $indexGroups = [];
         foreach ($operations as $op) {
-            $idx = $op['index'] ?? $this->getIndex();
+            $idx = is_string($op['index'] ?? null) ? $this->resolveIndexName($op['index']) : $this->getIndex();
+
             if (!isset($indexGroups[$idx])) {
                 $indexGroups[$idx] = [];
             }
             $indexGroups[$idx][] = $op;
         }
 
-        $results = [];
-        foreach ($indexGroups as $idx => $ops) {
-            $params = [
-                'index' => $idx,
-                'body' => $ops,
-            ];
-
-            $result = $this->client->bulk($params);
-            $results[$idx] = $result;
-        }
-
         // Merge all results into one
         $merged = ['took' => 0, 'errors' => false, 'items' => []];
-        foreach ($results as $result) {
-            $merged['took'] += $result['took'] ?? 0;
-            $merged['errors'] = $merged['errors'] || $result['errors'] ?? false;
+        foreach ($indexGroups as $idx => $ops) {
+            $result = $this->toArray($this->client->bulk([
+                'index' => $idx,
+                'body' => $ops,
+            ]));
+
+            $merged['took'] += (int) ($result['took'] ?? 0);
+            $merged['errors'] = $merged['errors'] || (bool) ($result['errors'] ?? false);
             if (isset($result['items'])) {
                 $merged['items'] = array_merge($merged['items'] ?? [], $result['items'] ?? []);
             }
@@ -180,19 +244,25 @@ class ElasticsearchAdapter implements ElasticsearchClientInterface
      */
     public function search(string|array $index, array $body, array $options = []): array
     {
-        $idx = is_numeric($index) ? $this->getIndex($index) : $index;
         $params = [
-            'index' => $idx,
+            'index' => $this->resolveIndexName($index),
             'body' => $body,
         ];
 
-        // Apply default pagination
-        $size = $options['size'] ?? 50;
-        $from = $options['from'] ?? 0;
-        $params['size'] = $size;
-        $params['_source'] = $options['source'] ?? ['*'];
+        // Pagination normally lives in the request body (size/from). Only add it
+        // as a query-string parameter when a caller passes it explicitly, because
+        // the query-string value wins over the body and would silently cap results.
+        foreach (['size', 'from'] as $key) {
+            if (array_key_exists($key, $options)) {
+                $params[$key] = $options[$key];
+            }
+        }
 
-        return $this->client->search($params);
+        if (isset($options['source'])) {
+            $params['_source'] = $options['source'];
+        }
+
+        return $this->toArray($this->client->search($params));
     }
 
     /**
@@ -200,10 +270,10 @@ class ElasticsearchAdapter implements ElasticsearchClientInterface
      */
     public function get(string $index, string $id): array
     {
-        return $this->client->get([
-            'index' => $this->getIndex($index),
+        return $this->toArray($this->client->get([
+            'index' => $this->resolveIndexName($index),
             'id' => $id,
-        ]);
+        ]));
     }
 
     /**
@@ -211,12 +281,12 @@ class ElasticsearchAdapter implements ElasticsearchClientInterface
      */
     public function update(string $index, string $id, array $doc): array
     {
-        return $this->client->update([
-            'index' => $this->getIndex($index),
+        return $this->toArray($this->client->update([
+            'index' => $this->resolveIndexName($index),
             'id' => $id,
             'doc' => $doc,
             'doc_as_upsert' => true,
-        ]);
+        ]));
     }
 
     /**
@@ -224,10 +294,10 @@ class ElasticsearchAdapter implements ElasticsearchClientInterface
      */
     public function delete(string $index, string $id): array
     {
-        return $this->client->delete([
-            'index' => $this->getIndex($index),
+        return $this->toArray($this->client->delete([
+            'index' => $this->resolveIndexName($index),
             'id' => $id,
-        ]);
+        ]));
     }
 
     /**
@@ -235,9 +305,9 @@ class ElasticsearchAdapter implements ElasticsearchClientInterface
      */
     public function indexExists(string $index): bool
     {
-        return (bool)$this->client->indices()->exists([
-            'index' => $this->getIndex($index),
-        ]);
+        return $this->toBool($this->client->indices()->exists([
+            'index' => $this->resolveIndexName($index),
+        ]));
     }
 
     /**
@@ -245,10 +315,10 @@ class ElasticsearchAdapter implements ElasticsearchClientInterface
      */
     public function createIndex(string $index, array $body): array
     {
-        return $this->client->indices()->create([
-            'index' => $this->getIndex($index),
+        return $this->toArray($this->client->indices()->create([
+            'index' => $this->resolveIndexName($index),
             'body' => $body,
-        ]);
+        ]));
     }
 
     /**
@@ -256,19 +326,32 @@ class ElasticsearchAdapter implements ElasticsearchClientInterface
      */
     public function deleteIndex(string $index): array
     {
-        return $this->client->indices()->delete([
-            'index' => $this->getIndex($index),
-        ]);
+        return $this->toArray($this->client->indices()->delete([
+            'index' => $this->resolveIndexName($index),
+        ]));
     }
 
-    /**
+/**
      * {@inheritdoc}
      */
     public function refresh(string|array $index): array
     {
-        return $this->client->indices()->refresh([
-            'index' => is_array($index) ? $index : [$index],
-        ]);
+        $target = $this->resolveIndexName($index);
+
+        return $this->toArray($this->client->indices()->refresh(['index' => $target]));
+    }
+
+    /**
+     * Get the raw adapter configuration.
+     *
+     * Exposed so higher-level services (e.g. SearchService) can resolve the
+     * configured index prefix without reaching into the underlying client.
+     *
+     * @return array<string, mixed>
+     */
+    public function getConfig(): array
+    {
+        return $this->config;
     }
 
     /**
@@ -276,10 +359,10 @@ class ElasticsearchAdapter implements ElasticsearchClientInterface
      */
     public function clusterHealth(): array
     {
-        return $this->client->cluster()->health([
+        return $this->toArray($this->client->cluster()->health([
             'level' => 'shards',
             'request_timeout' => 30,
-        ]);
+        ]));
     }
 
     /**
@@ -288,8 +371,8 @@ class ElasticsearchAdapter implements ElasticsearchClientInterface
     public function ping(): bool
     {
         try {
-            return (bool)$this->client->ping(['request_timeout' => 2]);
-        } catch (\Exception $e) {
+            return $this->toBool($this->client->ping(['request_timeout' => 2]));
+        } catch (\Throwable $e) {
             return false;
         }
     }
@@ -297,8 +380,16 @@ class ElasticsearchAdapter implements ElasticsearchClientInterface
     /**
      * {@inheritdoc}
      */
-    public function getClient(): \Elasticsearch\Client
+    public function getClient(): Client
     {
         return $this->client;
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    public function resolveIndex(string $suffix = ''): string
+    {
+        return $this->getIndex($suffix);
     }
 }

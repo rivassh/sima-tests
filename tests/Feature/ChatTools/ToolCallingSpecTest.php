@@ -439,7 +439,8 @@ class ToolCallingSpecTest extends TestCase
                 $this->toolCallResponse('calculate_vat', '{"amount":30}'),
             );
         // After the budget is exhausted a forced synthesis pass runs; the mock
-        // yields no content, so the loop-limit error is preserved.
+        // yields no content. Two tools executed, so the service falls back to a
+        // server-defined tool-result summary instead of a hard loop-limit error.
         $provider->shouldReceive('complete')
             ->andReturn($this->textResponse(''));
 
@@ -453,8 +454,58 @@ class ToolCallingSpecTest extends TestCase
             maxToolRounds: 2,
         );
 
-        $this->assertSame(502, $response->getStatusCode());
-        $this->assertSame('tool_loop_limit', $response->getData(true)['error']);
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('success', $response->getData(true)['status']);
+        $this->assertSame(
+            'پاسخ نهایی بر اساس نتایج انجام‌شده تهیه شد.',
+            $response->getData(true)['data']['choices'][0]['message']['content'],
+        );
+    }
+
+    public function test_tool_loop_exhaustion_reasoning_only_synthesis_uses_tool_fallback(): void
+    {
+        config(['chat.tools.max_rounds' => 2]);
+
+        $registry = new ToolRegistry;
+        $registry->register('calculate_vat', static fn (array $args): array => ['vat' => 1], [
+            'description' => 'Calculate VAT',
+            'parameters' => [
+                'type' => 'object',
+                'properties' => ['amount' => ['type' => 'number']],
+                'required' => ['amount'],
+            ],
+            'is_write' => false,
+        ]);
+
+        $provider = Mockery::mock(ChatProviderInterface::class);
+        $provider->shouldReceive('completeWithTools')
+            ->times(3)
+            ->andReturn(
+                $this->toolCallResponse('calculate_vat', '{"amount":10}'),
+                $this->toolCallResponse('calculate_vat', '{"amount":20}'),
+                $this->toolCallResponse('calculate_vat', '{"amount":30}'),
+            );
+        // Forced synthesis returns reasoning-only text (no final-answer marker),
+        // which sanitize collapses to empty → fall back to tool-result summary.
+        $provider->shouldReceive('complete')
+            ->andReturn($this->textResponse('Reasoning about the answer. We need to call more tools.'));
+
+        $service = $this->service($provider, $registry);
+        $response = $service->completeWithTools(
+            messages: [['role' => 'user', 'content' => 'calculate 10']],
+            model: 'test-model',
+            temperature: 0.3,
+            maxTokens: null,
+            tools: $registry->definitions(),
+            maxToolRounds: 2,
+        );
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('success', $response->getData(true)['status']);
+        $this->assertSame(
+            'پاسخ نهایی بر اساس نتایج انجام‌شده تهیه شد.',
+            $response->getData(true)['data']['choices'][0]['message']['content'],
+        );
     }
 
     public function test_repeated_identical_tool_calls_force_synthesis(): void
