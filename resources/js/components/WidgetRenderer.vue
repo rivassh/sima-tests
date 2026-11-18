@@ -22,6 +22,9 @@ const widgetComponent = computed(() => {
         chart: 'ChartWidget',
         tabs: 'TabsWidget',
         accordion: 'AccordionWidget',
+        chat_table: 'ChatTableWidget',
+        chat_card: 'ChatCardWidget',
+        kanban_column: 'KanbanColumnWidget',
     }
     return typeMap[widgetType.value] || 'ContainerWidget'
 })

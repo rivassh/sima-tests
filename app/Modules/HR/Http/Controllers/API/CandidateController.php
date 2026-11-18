@@ -21,6 +21,7 @@ class CandidateController extends Controller
         $search = $request->validated('search');
         $status = $request->validated('status');
         $source = $request->validated('source');
+        $jobPostId = $request->validated('job_post_id');
         $perPage = (int) $request->validated('per_page', 20);
 
         // The kanban board needs the full pipeline, including rejected
@@ -56,54 +57,32 @@ class CandidateController extends Controller
             $query->where('source', $source);
         }
 
+        if ($jobPostId !== null) {
+            $query->where('job_post_id', $jobPostId);
+        }
+
         $candidates = $query->orderBy('created_at', 'desc')
             ->paginate($perPage);
 
+        $data = collect($candidates->items())
+            ->map(static function (Candidate $candidate): array {
+                $row = $candidate->toArray();
+                // Surface the job-board status on every row so the kanban board
+                // can group candidates by their JobVision application status.
+                $row['board_status'] = $row['board_status'] ?? null;
+
+                return $row;
+            })
+            ->values()
+            ->all();
+
         return response()->json([
-            'data' => $candidates->items(),
+            'data' => $data,
             'meta' => [
                 'current_page' => $candidates->currentPage(),
                 'last_page' => $candidates->lastPage(),
                 'total' => $candidates->total(),
                 'per_page' => $candidates->perPage(),
-            ],
-        ]);
-    }
-
-    /**
-     * Display the specified candidate.
-     *
-     * @param string $id Candidate UUID
-     * @return JsonResponse
-     */
-    public function show(string $id): JsonResponse
-    {
-        $candidate = Candidate::find($id);
-
-        if (! $candidate) {
-            return response()->json(['message' => 'Candidate not found.'], 404);
-        }
-
-        return response()->json([
-            'data' => [
-                'id' => $candidate->id,
-                'external_id' => $candidate->external_id,
-                'source' => $candidate->source,
-                'full_name' => $candidate->full_name,
-                'first_name' => $candidate->first_name,
-                'last_name' => $candidate->last_name,
-                'email' => $candidate->email,
-                'phone' => $candidate->phone,
-                'location' => $candidate->location,
-                'status' => $candidate->status,
-                'experience_years' => $candidate->experience_years,
-                'expected_salary' => $candidate->expected_salary,
-                'currency' => $candidate->currency,
-                'skills' => $candidate->skills ?? [],
-                'employment_type' => $candidate->employment_type,
-                'education_level' => $candidate->education_level,
-                'created_at' => optional($candidate->created_at)->toIso8601String(),
-                'updated_at' => optional($candidate->updated_at)->toIso8601String(),
             ],
         ]);
     }

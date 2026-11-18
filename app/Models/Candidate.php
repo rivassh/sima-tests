@@ -18,6 +18,7 @@ class Candidate extends Model
         'id',
         'external_id',
         'source',
+        'job_post_id',
         'full_name',
         'first_name',
         'last_name',
@@ -25,6 +26,7 @@ class Candidate extends Model
         'phone',
         'location',
         'status',
+        'board_status',
         'experience_years',
         'expected_salary',
         'currency',
@@ -41,6 +43,7 @@ class Candidate extends Model
         'skills' => 'array',
         'raw_profile' => 'array',
         'experience_years' => 'integer',
+        'job_post_id' => 'integer',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];
@@ -55,6 +58,15 @@ class Candidate extends Model
     public function assessments()
     {
         return $this->hasMany(CandidateAssessment::class);
+    }
+
+    /**
+     * The job post this candidate applied to (nullable; seeded/legacy rows may
+     * have no link).
+     */
+    public function jobPost()
+    {
+        return $this->belongsTo(JobPost::class, 'job_post_id');
     }
 
     public function hasSkill(string $skill): bool

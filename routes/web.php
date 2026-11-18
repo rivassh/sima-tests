@@ -1,6 +1,14 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Admin\AdminLoginController;
+use App\Http\Controllers\Admin\GuardrailSettingsController;
+use App\Modules\HR\Http\Controllers\CandidateProfileController;
+
+if (config('auth.admin_login.enabled')) {
+    Route::get('/admin/login', [AdminLoginController::class, 'show'])->name('admin.login');
+    Route::post('/admin/login', [AdminLoginController::class, 'login'])->name('admin.login.submit');
+}
 
 Route::middleware('ensureOtp')->group(function () {
     Route::get('/', function () {
@@ -42,8 +50,22 @@ Route::middleware('ensureOtp')->group(function () {
             return view('hr.candidates');
         })->name('hr.candidates');
 
+        Route::get('candidates/{id}', [CandidateProfileController::class, 'show'])
+            ->name('hr.candidates.show');
+
         Route::get('kanban', function () {
             return view('hr.kanban');
         })->name('hr.kanban');
+    });
+
+    /*
+     |--------------------------------------------------------------------------
+     | Admin Guardrails Routes
+     |--------------------------------------------------------------------------
+     */
+
+    Route::prefix('admin')->middleware('role:admin')->group(function () {
+        Route::get('guardrails', [GuardrailSettingsController::class, 'index'])->name('admin.guardrails.index');
+        Route::post('guardrails/{key}', [GuardrailSettingsController::class, 'update'])->name('admin.guardrails.update');
     });
 });

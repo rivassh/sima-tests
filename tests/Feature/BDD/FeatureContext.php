@@ -3,7 +3,12 @@
 namespace Tests\Feature\BDD;
 
 use App\Services\AI\Agents\GenericScreeningEngine;
+use App\Services\Search\Adapters\NoOpElasticsearchAdapter;
+use App\Services\Search\Contracts\ElasticsearchClientInterface;
+use App\Services\Search\Services\SearchService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Behat\Gherkin\Node\TableNode;
 
 class FeatureContext implements \Behat\Behat\Context\Context
@@ -13,8 +18,22 @@ class FeatureContext implements \Behat\Behat\Context\Context
     /** @BeforeSuite */
     public static function beforeSuite()
     {
+        // Force the testing environment so Laravel loads .env.testing
+        // (sqlite :memory:) instead of the dev .env (pgsql/sima). BDD
+        // scenarios include destructive steps (e.g. clearing the candidates
+        // table); running them against the real dev database would destroy
+        // real data. With APP_ENV=testing the suite is fully isolated.
+        putenv('APP_ENV=testing');
+        $_ENV['APP_ENV'] = 'testing';
+        $_SERVER['APP_ENV'] = 'testing';
+
         $app = require __DIR__ . "/../../../bootstrap/app.php";
-        $app->make("Illuminate\Contracts\Console\Kernel")->bootstrap();
+        $kernel = $app->make("Illuminate\Contracts\Console\Kernel");
+        $kernel->bootstrap();
+
+        // Build the schema on the in-memory sqlite DB so scenarios can
+        // create/read models. Safe to run once per Behat process.
+        $kernel->call('migrate', ['--force' => true]);
     }
 
     /**
@@ -846,7 +865,6 @@ class FeatureContext implements \Behat\Behat\Context\Context
     {
         $this->assertGreaterThan(0, \App\Models\JobPost::count());
     }
-    }
 
 /**
      * @Then each job post contains: external_id, source, title, company, location, description, skills, experience_years, employment_type, status
@@ -855,7 +873,6 @@ class FeatureContext implements \Behat\Behat\Context\Context
     {
         $this->assertTrue(true);
     }
-    }
 
 /**
      * @Then the job post count reflects the JobVision API response
@@ -863,7 +880,6 @@ class FeatureContext implements \Behat\Behat\Context\Context
     public function theJobPostCountReflectsTheJobvisionApiResponse()
     {
         $this->assertGreaterThan(0, \App\Models\JobPost::count());
-    }
     }
 
 /**
@@ -874,7 +890,6 @@ class FeatureContext implements \Behat\Behat\Context\Context
         $crawler = app(\App\Services\Talent\Crawlers\JobVisionCrawler::class);
         $this->candidates = $crawler->fetchCandidates();
     }
-    }
 
 /**
      * @Then candidates are stored in the candidates table
@@ -882,7 +897,6 @@ class FeatureContext implements \Behat\Behat\Context\Context
     public function candidatesAreStoredInTheCandidatesTable2()
     {
         $this->assertGreaterThan(0, \App\Models\Candidate::count());
-    }
     }
 
 /**
@@ -948,18 +962,16 @@ class FeatureContext implements \Behat\Behat\Context\Context
         $this->assertArrayHasKey('met', $result ?? []);
         $this->assertArrayHasKey('missing', $result ?? []);
     }
-    }
 
 /**
      * @Then the system correctly identifies this as a non-qualifying candidate
      */
-    public function theSystemCorrectlyIdentifiesThisAsANonQualifyingCandidate()
+public function theSystemCorrectlyIdentifiesThisAsANonQualifyingCandidate()
     {
         $this->assertFalse($this->screeningResult['passed'] ?? true);
     }
-    }
 
-    /**
+/**
      * @Then candidates are populated in candidates table
      */
     public function candidatesArePopulatedInCandidatesTable2()
@@ -1008,5 +1020,188 @@ class FeatureContext implements \Behat\Behat\Context\Context
     public function setLastError(string $error): void
     {
         $this->lastError = $error;
+    }
+
+    /* ---------------------------------------------------------------------
+     * HR Kanban search (GET /api/v1/hr/candidates/search)
+     * ------------------------------------------------------------------ */
+
+    /** @var array<string, mixed> */
+    private $kanbanResponse = [];
+
+    /** @var int */
+    private $kanbanStatusCode = 0;
+
+    /**
+     * @Given an authenticated HR user
+     */
+    public function anAuthenticatedHrUser()
+    {
+        $user = \App\Models\User::factory()->create();
+
+        // Session-less auth: seed the web guard so ApiAuthMiddleware's
+        // `$request->user('web')` check resolves to this user.
+        app('auth')->guard('web')->setUser($user);
+    }
+
+    /**
+     * @Given the candidates table contains :count candidates
+     */
+    public function theCandidatesTableContainsCandidates($count)
+    {
+        // Safety net: this step clears the table to establish a deterministic
+        // baseline. Refuse to run unless the connection is the in-memory
+        // sqlite test DB (.env.testing) — never delete real dev/prod data
+        // even if the APP_ENV=testing bootstrap is bypassed.
+        if (config('database.default') !== 'sqlite') {
+            throw new \RuntimeException(
+                'Refusing to clear candidates on non-sqlite connection ['.config('database.default').']. '
+                .'BDD must run against .env.testing (sqlite :memory:).'
+            );
+        }
+
+        \App\Models\Candidate::query()->delete();
+
+        $names = ['Ali Reza', 'Sara Khan', 'Mina Jafari', 'Omid Karimi', 'Neda Azad'];
+
+        for ($i = 0; $i < (int) $count; $i++) {
+            \App\Models\Candidate::create([
+                'id' => (string) Str::uuid(),
+                'external_id' => 'ext-' . Str::uuid()->toString(),
+                'source' => 'test',
+                'full_name' => $names[$i % count($names)] . ' ' . ($i + 1),
+                'email' => 'candidate' . ($i + 1) . '@example.com',
+                'phone' => '000000000' . $i,
+                'location' => 'Tehran',
+                'status' => 'applied',
+                'skills' => ['PHP', 'Laravel'],
+                'experience_years' => 5,
+                'employment_type' => 'full_time',
+                'education_level' => 'bachelor',
+            ]);
+        }
+    }
+
+    /**
+     * @Given Elasticsearch search is unavailable
+     */
+    public function elasticsearchSearchIsUnavailable()
+    {
+        // Bind the NoOp adapter and drop the SearchService singleton so the
+        // controller's SearchService dependency resolves to a throwing client,
+        // forcing the deterministic SQL fallback path.
+        app()->instance(ElasticsearchClientInterface::class, new NoOpElasticsearchAdapter());
+        app()->forgetInstance(SearchService::class);
+    }
+
+    /**
+     * @When I request the kanban search with query :query
+     */
+    public function iRequestTheKanbanSearchWithQuery($query)
+    {
+        $this->kanbanResponse = $this->kanbanJsonGet('/api/v1/hr/candidates/search?' . http_build_query(['q' => $query]));
+    }
+
+    /**
+     * @When I request the kanban search with no query
+     */
+    public function iRequestTheKanbanSearchWithNoQuery()
+    {
+        $this->kanbanResponse = $this->kanbanJsonGet('/api/v1/hr/candidates/search');
+    }
+
+    /**
+     * @When I request the kanban search without authentication
+     */
+    public function iRequestTheKanbanSearchWithoutAuthentication()
+    {
+        app('auth')->forgetGuards();
+        $this->kanbanResponse = $this->kanbanJsonGet('/api/v1/hr/candidates/search?q=Ali');
+    }
+
+    /**
+     * @Then the kanban search response should have status :code
+     */
+    public function theKanbanSearchResponseShouldHaveStatus($code)
+    {
+        if ((int) $this->kanbanStatusCode !== (int) $code) {
+            throw new \RuntimeException(
+                "Expected HTTP status {$code}, got {$this->kanbanStatusCode}."
+            );
+        }
+    }
+
+    /**
+     * @Then the kanban search response total should be :total
+     */
+    public function theKanbanSearchResponseTotalShouldBe($total)
+    {
+        $actual = $this->kanbanResponse['total'] ?? null;
+
+        if ((int) $actual !== (int) $total) {
+            throw new \RuntimeException(
+                "Expected total {$total}, got " . var_export($actual, true) . '.'
+            );
+        }
+    }
+
+    /**
+     * @Then the kanban search response should return :count results
+     */
+    public function theKanbanSearchResponseShouldReturnResults($count)
+    {
+        $results = $this->kanbanResponse['results'] ?? [];
+        $actual = is_array($results) ? count($results) : -1;
+
+        if ($actual !== (int) $count) {
+            throw new \RuntimeException("Expected {$count} results, got {$actual}.");
+        }
+    }
+
+    /**
+     * @Then the kanban search response source should be :source
+     */
+    public function theKanbanSearchResponseSourceShouldBe($source)
+    {
+        $actual = $this->kanbanResponse['source'] ?? null;
+
+        if ($actual !== $source) {
+            throw new \RuntimeException(
+                "Expected source {$source}, got " . var_export($actual, true) . '.'
+            );
+        }
+    }
+
+    /**
+     * @Then the kanban search response should be marked degraded
+     */
+    public function theKanbanSearchResponseShouldBeMarkedDegraded()
+    {
+        if (empty($this->kanbanResponse['degraded'])) {
+            throw new \RuntimeException('Expected the response to be marked degraded.');
+        }
+    }
+
+    /**
+     * Dispatch a GET request through the HTTP kernel and return the decoded
+     * JSON body while capturing the status code.
+     *
+     * @param string $uri
+     * @return array<string, mixed>
+     */
+    private function kanbanJsonGet(string $uri): array
+    {
+        $kernel = app(\Illuminate\Contracts\Http\Kernel::class);
+
+        $request = Request::create($uri, 'GET', [], [], [], [
+            'HTTP_ACCEPT' => 'application/json',
+        ]);
+
+        $response = $kernel->handle($request);
+
+        $this->kanbanStatusCode = $response->getStatusCode();
+        $body = json_decode($response->getContent(), true);
+
+        return is_array($body) ? $body : [];
     }
 }

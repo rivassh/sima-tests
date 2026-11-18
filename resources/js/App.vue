@@ -1,11 +1,12 @@
 <template>
   <div class="min-h-screen bg-sima-50" :data-theme="theme">
-    <router-view />
+    <KanbanBoardView />
   </div>
 </template>
 
 <script setup>
 import { ref, watch } from 'vue'
+import KanbanBoardView from '@/views/KanbanBoardView.vue'
 
 const theme = ref('light')
 
