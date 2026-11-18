@@ -70,7 +70,8 @@
     tbody tr:last-child td { border-bottom: none; }
     tbody tr:hover { background: #f8fafc; }
 
-    .candidate-name { font-weight: 500; color: var(--text); }
+    .candidate-name { font-weight: 500; color: var(--text); text-decoration: none; }
+    .candidate-name:hover { color: var(--brand); text-decoration: underline; }
     .candidate-email { color: var(--muted); font-size: 13px; margin-top: 2px; }
     .candidate-skills { display: flex; flex-wrap: wrap; gap: 4px; max-width: 280px; }
     .skill-badge { font-size: 11px; padding: 2px 8px; background: var(--brand-soft); color: var(--brand); border-radius: 999px; font-weight: 500; }
@@ -119,6 +120,7 @@
             <a href="/hr/departments">دپارتمان‌ها</a>
             <a href="/hr/users">کارمندان</a>
             <a href="/hr/candidates" class="active">کاندیدها</a>
+            <a href="/hr/kanban">کانبان</a>
         </nav>
     </div>
 </header>
@@ -190,7 +192,7 @@
                 <template x-for="c in candidates" :key="c.id">
                     <tr>
                         <td>
-                            <div class="candidate-name" x-text="c.full_name || 'بدون نام'"></div>
+                            <a class="candidate-name" :href="'/hr/candidates/' + encodeURIComponent(c.id)" x-text="c.full_name || 'بدون نام'"></a>
                             <div class="candidate-email" x-text="c.email || ''"></div>
                         </td>
                         <td>

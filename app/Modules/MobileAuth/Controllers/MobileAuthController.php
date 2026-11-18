@@ -122,6 +122,12 @@ class MobileAuthController extends Controller
 
             $user->update(['phone_verified_at' => now()]);
 
+            // Establish web session so browser navigations to protected pages
+            // (e.g. /hr/kanban under ensureOtp) recognize the authenticated
+            // user, not only API callers that send the Bearer token.
+            auth()->login($user);
+            $request->session()->regenerate();
+
             // Create Sanctum personal access token for API auth
             $token = $user->createToken('chat-session')->plainTextToken;
 

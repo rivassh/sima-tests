@@ -2,14 +2,18 @@
 
 namespace App\Providers;
 
+use App\Models\Candidate;
 use App\Models\RBAC\User;
+use App\Observers\CandidateObserver;
 use App\Services\Integration\ProcessMakerV4Adapter;
 use App\Services\Integration\WorkflowAdapterInterface;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Telescope\TelescopeServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -18,8 +22,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        if ($this->app->environment('local') && class_exists(\Laravel\Telescope\TelescopeServiceProvider::class)) {
-            $this->app->register(\Laravel\Telescope\TelescopeServiceProvider::class);
+        if ($this->app->environment('local') && class_exists(TelescopeServiceProvider::class)) {
+            $this->app->register(TelescopeServiceProvider::class);
         }
 
         // ProcessMaker V4 workflow adapter (SIMA delegates request lifecycle to
@@ -74,5 +78,11 @@ class AppServiceProvider extends ServiceProvider
         Relation::morphMap([
             'user' => User::class,
         ]);
+
+        // Pulse dashboard is restricted to admin users via the viewPulse gate.
+        Gate::define('viewPulse', fn ($user = null) => $user?->hasRole('admin'));
+
+        // Keep the Elasticsearch candidate index in sync with the database.
+        Candidate::observe(CandidateObserver::class);
     }
 }

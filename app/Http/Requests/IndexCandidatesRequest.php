@@ -18,8 +18,10 @@ class IndexCandidatesRequest extends FormRequest
             'candidate_id' => ['nullable', 'uuid'],
             'status' => ['nullable', 'string', 'max:64'],
             'source' => ['nullable', 'string', 'max:64'],
+            'job_post_id' => ['nullable', 'integer'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
             'page' => ['nullable', 'integer', 'min:1'],
+            'include_rejected' => ['nullable', 'boolean'],
         ];
     }
 

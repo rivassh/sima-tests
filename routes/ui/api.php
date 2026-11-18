@@ -14,6 +14,7 @@ use App\Modules\Chat\Http\Controllers\ChatController;
 use App\Modules\HR\Http\Controllers\API\DepartmentController;
 use App\Modules\HR\Http\Controllers\API\FormAssignmentController;
 use App\Modules\HR\Http\Controllers\API\FormSubmissionReviewController;
+use App\Modules\HR\Http\Controllers\API\JobPostController;
 use App\Modules\HR\Http\Controllers\API\MyFormsController;
 use App\Modules\MobileAuth\Controllers\MobileAuthController;
 use App\Modules\ATS\Controllers\ATSController;
@@ -114,8 +115,12 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             // Candidate management endpoints (search, filter, view)
             Route::get('candidates-stats', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'stats']);
             Route::get('candidates/filters', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'filters']);
+            Route::get('candidates/search', [App\Modules\HR\Http\Controllers\API\CandidateKanbanSearchController::class, 'search'])
+                ->name('hr.candidates.search');
             Route::get('candidates', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'index']);
             Route::get('candidates/{id}', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'show']);
+            // Per-job kanban: list jobs with candidate counts
+            Route::get('jobs', [JobPostController::class, 'index'])->name('hr.jobs.index');
 
             // Form assignments (HR/Manager)
             Route::get('form-assignments', [FormAssignmentController::class, 'index']);

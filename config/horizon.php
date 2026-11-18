@@ -22,6 +22,13 @@ return [
                 'balanceCooldown' => 3,
             ],
         ],
+        'local' => [
+            'supervisor-1' => [
+                'maxProcesses' => 3,
+                'balanceMaxShift' => 1,
+                'balanceCooldown' => 3,
+            ],
+        ],
     ],
 
     'domain' => env('HORIZON_DOMAIN', 'localhost'),

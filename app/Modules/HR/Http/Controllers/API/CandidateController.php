@@ -21,11 +21,18 @@ class CandidateController extends Controller
         $search = $request->validated('search');
         $status = $request->validated('status');
         $source = $request->validated('source');
+        $jobPostId = $request->validated('job_post_id');
         $perPage = (int) $request->validated('per_page', 20);
 
-        $query = Candidate::where(function ($query) {
+        // The kanban board needs the full pipeline, including rejected
+        // candidates. Default behaviour (table view) is unchanged: rejected
+        // and archived stay excluded unless `include_rejected` is requested.
+        $includeRejected = $request->boolean('include_rejected');
+        $excludedStatuses = $includeRejected ? ['archived'] : ['archived', 'rejected'];
+
+        $query = Candidate::where(function ($query) use ($excludedStatuses) {
             $query->whereNull('status')
-                ->orWhereNotIn('status', ['archived', 'rejected']);
+                ->orWhereNotIn('status', $excludedStatuses);
         });
 
         if ($candidateId !== null) {
@@ -50,54 +57,44 @@ class CandidateController extends Controller
             $query->where('source', $source);
         }
 
+        if ($jobPostId !== null) {
+            $query->where('job_post_id', $jobPostId);
+        }
+
         $candidates = $query->orderBy('created_at', 'desc')
             ->paginate($perPage);
 
+        $data = collect($candidates->items())
+            ->map(static function (Candidate $candidate): array {
+                $row = $candidate->toArray();
+
+                // Keep authoritative board_status when present; derive from
+                // internal status when null/empty so cards land in sensible
+                // columns before migration/backfill parity.
+                $rawBoard = $candidate->board_status;
+                $effectiveBoard = (is_string($rawBoard) && trim($rawBoard) !== '')
+                    ? trim($rawBoard)
+                    : $candidate->resolvedBoardStatus();
+
+                $row['board_status'] = $effectiveBoard;
+                $row['board_status_label'] = (is_string($rawBoard) && trim($rawBoard) !== '')
+                    ? trim($rawBoard)
+                    : Candidate::boardLabelForStatus($effectiveBoard);
+                $row['board_updated_at'] = $candidate->updated_at?->toIso8601String();
+                $row['source'] = $candidate->source;
+
+                return $row;
+            })
+            ->values()
+            ->all();
+
         return response()->json([
-            'data' => $candidates->items(),
+            'data' => $data,
             'meta' => [
                 'current_page' => $candidates->currentPage(),
                 'last_page' => $candidates->lastPage(),
                 'total' => $candidates->total(),
                 'per_page' => $candidates->perPage(),
-            ],
-        ]);
-    }
-
-    /**
-     * Display the specified candidate.
-     *
-     * @param string $id Candidate UUID
-     * @return JsonResponse
-     */
-    public function show(string $id): JsonResponse
-    {
-        $candidate = Candidate::find($id);
-
-        if (! $candidate) {
-            return response()->json(['message' => 'Candidate not found.'], 404);
-        }
-
-        return response()->json([
-            'data' => [
-                'id' => $candidate->id,
-                'external_id' => $candidate->external_id,
-                'source' => $candidate->source,
-                'full_name' => $candidate->full_name,
-                'first_name' => $candidate->first_name,
-                'last_name' => $candidate->last_name,
-                'email' => $candidate->email,
-                'phone' => $candidate->phone,
-                'location' => $candidate->location,
-                'status' => $candidate->status,
-                'experience_years' => $candidate->experience_years,
-                'expected_salary' => $candidate->expected_salary,
-                'currency' => $candidate->currency,
-                'skills' => $candidate->skills ?? [],
-                'employment_type' => $candidate->employment_type,
-                'education_level' => $candidate->education_level,
-                'created_at' => optional($candidate->created_at)->toIso8601String(),
-                'updated_at' => optional($candidate->updated_at)->toIso8601String(),
             ],
         ]);
     }

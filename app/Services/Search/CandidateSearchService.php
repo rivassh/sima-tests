@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\Search;
 
+use App\Services\Search\Concerns\NormalizesElasticsearchResponses;
+
 use Elastic\Elasticsearch\Client;
 use App\Services\Search\IndexManager;
 
@@ -18,6 +20,8 @@ use App\Services\Search\IndexManager;
  */
 class CandidateSearchService implements CandidateSearchInterface
 {
+    use NormalizesElasticsearchResponses;
+
     /** @var Client Elasticsearch client */
     protected Client $client;
 
@@ -58,7 +62,7 @@ class CandidateSearchService implements CandidateSearchInterface
         try {
             $response = $this->client->index($params);
 
-            return (array)$response;
+            return $this->toSearchArray($response);
         } catch (\Exception $e) {
             throw new \RuntimeException(
                 "Failed to index candidate: {$e->getMessage()}",
@@ -92,7 +96,7 @@ class CandidateSearchService implements CandidateSearchInterface
                 'refresh' => true,
             ]);
 
-            return (array)$response;
+            return $this->toSearchArray($response);
         } catch (\Exception $e) {
             throw new \RuntimeException(
                 "Failed to bulk index candidates: {$e->getMessage()}",
@@ -318,7 +322,7 @@ class CandidateSearchService implements CandidateSearchInterface
                 'body' => $searchBody,
             ]);
 
-            return (array)$response;
+            return $this->toSearchArray($response);
         } catch (\Exception $e) {
             throw new \RuntimeException(
                 "Failed to search candidates: {$e->getMessage()}",
@@ -340,7 +344,7 @@ class CandidateSearchService implements CandidateSearchInterface
                 '_source' => true,
             ]);
 
-            $result = (array)$response;
+            $result = $this->toSearchArray($response);
 
             return $result['_source'] ?? null;
         } catch (\Exception $e) {
@@ -369,7 +373,7 @@ class CandidateSearchService implements CandidateSearchInterface
                 'refresh' => true,
             ]);
 
-            return (array)$response;
+            return $this->toSearchArray($response);
         } catch (\Exception $e) {
             throw new \RuntimeException(
                 "Failed to delete candidate {$candidateId}: {$e->getMessage()}",
@@ -389,7 +393,7 @@ class CandidateSearchService implements CandidateSearchInterface
                 'index' => $this->indexName,
             ]);
 
-            return (array)$response;
+            return $this->toSearchArray($response);
         } catch (\Exception $e) {
             throw new \RuntimeException(
                 "Failed to refresh index {$this->indexName}: {$e->getMessage()}",
@@ -426,7 +430,7 @@ class CandidateSearchService implements CandidateSearchInterface
                 ],
             ]);
 
-            $result = (array)$response;
+            $result = $this->toSearchArray($response);
             $suggestions = [];
 
             if (isset($result['suggest']['candidate-suggest'][0]['options'])) {

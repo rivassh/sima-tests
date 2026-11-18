@@ -14,6 +14,9 @@ use App\Services\Search\Contracts\ElasticsearchClientInterface;
  */
 class NoOpElasticsearchAdapter implements ElasticsearchClientInterface
 {
+    /** @var array<string, mixed> */
+    protected array $config;
+
     /**
      * Constructor.
      *
@@ -21,7 +24,20 @@ class NoOpElasticsearchAdapter implements ElasticsearchClientInterface
      */
     public function __construct(array $config = [])
     {
+        $this->config = $config;
         // No-op - don't try to connect to Elasticsearch
+    }
+
+    /**
+     * Return the adapter configuration so higher-level services can resolve
+     * the configured index prefix without reaching into the (non-existent)
+     * underlying client.
+     *
+     * @return array<string, mixed>
+     */
+    public function getConfig(): array
+    {
+        return $this->config;
     }
 
     /**
@@ -172,5 +188,18 @@ class NoOpElasticsearchAdapter implements ElasticsearchClientInterface
     public function getClient(): mixed
     {
         return null;
+    }
+
+    /**
+     * Resolve the index name from the configured prefix without contacting the
+     * cluster, so callers can still log/report the intended index name.
+     *
+     * {@inheritdoc}
+     */
+    public function resolveIndex(string $suffix = ''): string
+    {
+        $prefix = rtrim((string) ($this->config['index_prefix'] ?? 'sima'), '_');
+
+        return $suffix === '' ? $prefix : $prefix . '_' . $suffix;
     }
 }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\Search;
 
+use App\Services\Search\Concerns\NormalizesElasticsearchResponses;
+
 use Elastic\Elasticsearch\Client;
 
 /**
@@ -16,6 +18,8 @@ use Elastic\Elasticsearch\Client;
  */
 class JobSearchService
 {
+    use NormalizesElasticsearchResponses;
+
     /** @var Client Elasticsearch client */
     protected Client $client;
 
@@ -201,7 +205,7 @@ class JobSearchService
             ],
         ]);
 
-        $result = (array)$response;
+        $result = $this->toSearchArray($response);
         $suggestions = [];
 
         if (isset($result['suggest']['job-suggest'][0]['options'])) {

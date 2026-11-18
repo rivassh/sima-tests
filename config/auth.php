@@ -25,6 +25,11 @@ return [
         'dev_code' => '123456',
     ],
 
+    'admin_login' => [
+        'enabled' => env('ADMIN_SEPARATE_LOGIN_ENABLED', true),
+        'path' => env('ADMIN_LOGIN_PATH', '/admin/login'),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Authentication Guards

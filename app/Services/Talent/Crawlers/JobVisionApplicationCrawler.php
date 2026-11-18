@@ -181,6 +181,8 @@ class JobVisionApplicationCrawler
             'phone' => $payload['personal_info']['phone'] ?? null,
             'location' => $payload['personal_info']['location'] ?? null,
             'status' => Candidate::STATUS_APPLIED,
+            'board_status' => $this->extractBoardStatus($application),
+            'job_post_id' => $jobPost->id,
             'skills' => $profile['skills'] ?? [],
             'experience_years' => $this->extractExperienceYears($profile),
             'education_level' => $this->extractEducationLevel($profile),
@@ -622,5 +624,41 @@ class JobVisionApplicationCrawler
         }
 
         return $level;
+    }
+
+    /**
+     * Pull the JobVision application-status display label out of the summary.
+     *
+     * `GetListOfApplicationsSummary` carries the status as
+     * `applicationStatus` (confirmed via a production log dump), shaped like
+     * `{"id": 10, "title": "تعین وضعیت نشده", "titleEn": ""}`. The method is
+     * defensive: it also recognises the alternative spellings `status`,
+     * `statusTitle` and `statusName`, and tolerates a bare string value.
+     *
+     * @param array<string, mixed> $application
+     */
+    private function extractBoardStatus(array $application): ?string
+    {
+        $raw = $application['status']
+            ?? $application['applicationStatus']
+            ?? $application['statusTitle']
+            ?? $application['statusName']
+            ?? null;
+
+        if (is_array($raw)) {
+            $raw = $raw['title']
+                ?? $raw['titleEn']
+                ?? $raw['name']
+                ?? $raw['titleFa']
+                ?? null;
+        }
+
+        if (! is_string($raw)) {
+            return null;
+        }
+
+        $label = trim($raw);
+
+        return $label === '' ? null : $label;
     }
 }

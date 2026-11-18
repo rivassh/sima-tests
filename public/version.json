@@ -1,6 +1,507 @@
 {
-    "version": "1.1.0-dev.145+34656e6",
-    "commit": "34656e6",
-    "count": 145,
-    "history": []
+    "version": "1.1.0-dev.152+99bc991",
+    "commit": "99bc991",
+    "count": 152,
+    "history": [
+        {
+            "hash": "99bc991",
+            "date": "2026-11-17",
+            "subject": "fix(api): validate Sanctum tokens on hr API routes (401 on /api/v1/hr/candidates)"
+        },
+        {
+            "hash": "9ea906f",
+            "date": "2026-11-17",
+            "subject": "feat(collections): add collections:create artisan command"
+        },
+        {
+            "hash": "18e88ac",
+            "date": "2026-11-17",
+            "subject": "feat(hr): add kanban board with circular chat widget and generative UI"
+        },
+        {
+            "hash": "a28c840",
+            "date": "2026-11-17",
+            "subject": "feat(topics): add topics:create artisan command"
+        },
+        {
+            "hash": "a923965",
+            "date": "2026-11-17",
+            "subject": "feat(chat): modular prompt architecture + tool_loop limit fix"
+        },
+        {
+            "hash": "c3af439",
+            "date": "2026-11-17",
+            "subject": "repair tools"
+        },
+        {
+            "hash": "1d2f92d",
+            "date": "2026-11-17",
+            "subject": "new tools"
+        },
+        {
+            "hash": "34656e6",
+            "date": "2026-11-17",
+            "subject": "fix(chat): add reasoning_details to forbidden fields, fix frontend regressions"
+        },
+        {
+            "hash": "56b55a3",
+            "date": "2026-11-16",
+            "subject": "repair screening"
+        },
+        {
+            "hash": "419b275",
+            "date": "2026-11-16",
+            "subject": "feat(chat): canonical safe progress statuses and reasoning hardening"
+        },
+        {
+            "hash": "4f0d5f4",
+            "date": "2026-11-15",
+            "subject": "feat(chat): implement backward-compatible native tool calling"
+        },
+        {
+            "hash": "477ce2f",
+            "date": "2026-11-15",
+            "subject": "new implementaion"
+        },
+        {
+            "hash": "58c21c1",
+            "date": "2026-11-14",
+            "subject": "merge(main): merge origin/main into develop"
+        },
+        {
+            "hash": "ab51050",
+            "date": "2026-11-14",
+            "subject": "repair auth"
+        },
+        {
+            "hash": "9cfabef",
+            "date": "2026-11-14",
+            "subject": "chat.blade.php: fix HTML entities in JS strings"
+        },
+        {
+            "hash": "04d70b7",
+            "date": "2026-11-14",
+            "subject": "chat.blade.php: fix JS syntax issues"
+        },
+        {
+            "hash": "3358468",
+            "date": "2026-11-14",
+            "subject": "docker-compose: read all env vars from .env with defaults"
+        },
+        {
+            "hash": "c5496e4",
+            "date": "2026-11-14",
+            "subject": "refactor: add master layout with env-toggled debug and clarity"
+        },
+        {
+            "hash": "4f0c7e0",
+            "date": "2026-11-14",
+            "subject": "chore: replace brand/new assets with current brand images"
+        },
+        {
+            "hash": "f2a6713",
+            "date": "2026-11-14",
+            "subject": "fix: parse chat last_sync_at aggregate before formatting"
+        },
+        {
+            "hash": "de69944",
+            "date": "2026-11-14",
+            "subject": "refactor: extract debug widget script to reusable Blade component"
+        },
+        {
+            "hash": "cfdbab1",
+            "date": "2026-11-14",
+            "subject": "fix: make /api/v1/app/version endpoint public to fix 401/HTML response issue"
+        },
+        {
+            "hash": "95d0412",
+            "date": "2026-11-11",
+            "subject": "docs(screening): v3.0 SPEC, RUNBOOK, STAGE evidence checklist (TASK-107)"
+        },
+        {
+            "hash": "c59a636",
+            "date": "2026-11-11",
+            "subject": "feat(screening): v3.0 security/privacy/abuse hardening (TASK-106)"
+        },
+        {
+            "hash": "b4e3007",
+            "date": "2026-11-11",
+            "subject": "feat(screening): v3.0 API controller exposure (TASK-105)"
+        },
+        {
+            "hash": "0a35f2f",
+            "date": "2026-11-11",
+            "subject": "feat(screening): v3.0 SIMA integration adapter (TASK-104)"
+        },
+        {
+            "hash": "7708cc0",
+            "date": "2026-11-11",
+            "subject": "merge: upstream develop + v3.0 screening engine"
+        },
+        {
+            "hash": "6808209",
+            "date": "2026-11-11",
+            "subject": "Merge branch 'develop' of https://github.com/rivassh/sima into develop"
+        },
+        {
+            "hash": "b925cc7",
+            "date": "2026-11-11",
+            "subject": "feat(screening): v3.0 deterministic multi-source verification engine (TASK-096..TASK-103)"
+        },
+        {
+            "hash": "3fd2f8a",
+            "date": "2026-11-10",
+            "subject": "Fix frontend auth state not restored after Docker restart"
+        },
+        {
+            "hash": "6ed9eeb",
+            "date": "2026-11-10",
+            "subject": "repair disable otp for production too"
+        },
+        {
+            "hash": "b143b37",
+            "date": "2026-11-10",
+            "subject": "Add Persian descriptions for version history in UI and generated data"
+        },
+        {
+            "hash": "30ba75b",
+            "date": "2026-11-10",
+            "subject": "Generate version info from git into version.json and use as UI fallback"
+        },
+        {
+            "hash": "9f94a00",
+            "date": "2026-11-10",
+            "subject": "Add fixed corner version badge that opens version details modal"
+        },
+        {
+            "hash": "59a4767",
+            "date": "2026-11-10",
+            "subject": "Hide login button and show hamburger menu after authentication"
+        },
+        {
+            "hash": "18e3ca1",
+            "date": "2026-11-10",
+            "subject": "Route login links to chat auth modal via query flag"
+        },
+        {
+            "hash": "8dce7d9",
+            "date": "2026-11-10",
+            "subject": "Show login toast, hide menu before auth, and open login modal from entry points"
+        },
+        {
+            "hash": "afa5333",
+            "date": "2026-11-10",
+            "subject": "Keep chat footer fixed at bottom of viewport"
+        },
+        {
+            "hash": "6bd84c3",
+            "date": "2026-11-10",
+            "subject": "Guard missing logout button listener in chat page"
+        },
+        {
+            "hash": "a30a629",
+            "date": "2026-11-10",
+            "subject": "Use hamburger top menu on chat and chat history pages"
+        },
+        {
+            "hash": "1a6d19a",
+            "date": "2026-11-10",
+            "subject": "Use hamburger top menu on dashboard with profile and version access"
+        },
+        {
+            "hash": "65493dd",
+            "date": "2026-11-10",
+            "subject": "Add user profile page and shared hamburger menu with version modal"
+        },
+        {
+            "hash": "ed88b21",
+            "date": "2026-11-10",
+            "subject": "Add authenticated profile API endpoints"
+        },
+        {
+            "hash": "b4ff85e",
+            "date": "2026-11-10",
+            "subject": "Add app version endpoint derived from git history"
+        },
+        {
+            "hash": "562742a",
+            "date": "2026-11-10",
+            "subject": "Submit OTP code on Enter in chat login modal"
+        },
+        {
+            "hash": "bad7b6a",
+            "date": "2026-11-10",
+            "subject": "Add dashboard link to top navigation menu"
+        },
+        {
+            "hash": "20c8723",
+            "date": "2026-11-10",
+            "subject": "Show recent chat conversations on dashboard"
+        },
+        {
+            "hash": "83441aa",
+            "date": "2026-11-10",
+            "subject": "Show JobVision collection progress when run is in progress or request times out"
+        },
+        {
+            "hash": "433f35c",
+            "date": "2026-11-10",
+            "subject": "Accept dev OTP code 123456 without requiring valid cached OTP in dev mode"
+        },
+        {
+            "hash": "bb1d383",
+            "date": "2026-11-10",
+            "subject": "Use sima-dev-db host and sima database for dev compose stack"
+        },
+        {
+            "hash": "ac70fd0",
+            "date": "2026-11-10",
+            "subject": "Focus OTP input after sending chat login code"
+        },
+        {
+            "hash": "b66b967",
+            "date": "2026-11-10",
+            "subject": "Submit phone number on Enter in chat login modal"
+        },
+        {
+            "hash": "d752451",
+            "date": "2026-11-10",
+            "subject": "Use 0-prefixed placeholder for chat login phone input"
+        },
+        {
+            "hash": "501b006",
+            "date": "2026-11-10",
+            "subject": "Add persistent storage volumes and bump mimo-adapter submodule"
+        },
+        {
+            "hash": "7905b48",
+            "date": "2026-11-10",
+            "subject": "Make chat auth prompt a modal overlay"
+        },
+        {
+            "hash": "6f1895c",
+            "date": "2026-11-10",
+            "subject": "some changes"
+        },
+        {
+            "hash": "5c0a8be",
+            "date": "2026-11-10",
+            "subject": "Fix tempnam() warning in Docker containers"
+        },
+        {
+            "hash": "f8d0203",
+            "date": "2026-11-10",
+            "subject": "Update docker-compose for dev environment"
+        },
+        {
+            "hash": "3532e11",
+            "date": "2026-11-10",
+            "subject": "merge: fetures/core into develop"
+        },
+        {
+            "hash": "620e298",
+            "date": "2026-11-08",
+            "subject": "core base file"
+        },
+        {
+            "hash": "c66fcc0",
+            "date": "2026-11-08",
+            "subject": "chore: sync working tree from corrupted repo"
+        },
+        {
+            "hash": "9e2c3de",
+            "date": "2026-10-31",
+            "subject": "fix(otp): enforce OTP login on all pages, fix bypass vulnerability"
+        },
+        {
+            "hash": "ee22ac1",
+            "date": "2026-10-30",
+            "subject": "feat(TASK-078): implement all 91 BDD step definitions in FeatureContext.php wiring existing services (JobVisionCrawler, NLPExtractionPipeline, ScreeningOrchestrator, GenericScreeningEngine, ShortlistGenerator, 7 screening rules)"
+        },
+        {
+            "hash": "6edc663",
+            "date": "2026-10-30",
+            "subject": "feat(task-078): implement all BDD step definitions in FeatureContext.php for 27 Behat scenarios"
+        },
+        {
+            "hash": "a7c07b7",
+            "date": "2026-10-30",
+            "subject": "some changes"
+        },
+        {
+            "hash": "e5243ef",
+            "date": "2026-10-29",
+            "subject": "feat(TASK-060): add comprehensive BDD feature files for 0.req AI talent analysis and 0-2.req HPHT screening"
+        },
+        {
+            "hash": "5e6e950",
+            "date": "2026-10-28",
+            "subject": "feat: SSE streaming progress indicators (TASK-055)"
+        },
+        {
+            "hash": "5e60c0f",
+            "date": "2026-10-28",
+            "subject": "fix: sticky footer at bottom of chat page (TASK-054)"
+        },
+        {
+            "hash": "6a2e3b4",
+            "date": "2026-10-28",
+            "subject": "fix: suppress candidate name leakage in chat responses (TASK-053)"
+        },
+        {
+            "hash": "e833796",
+            "date": "2026-10-28",
+            "subject": "fix: remove candidate personal data from candidates tool responses"
+        },
+        {
+            "hash": "5cddb3e",
+            "date": "2026-10-28",
+            "subject": "fix: remove duplicate route registrations breaking route cache"
+        },
+        {
+            "hash": "5571f82",
+            "date": "2026-10-28",
+            "subject": "fix: add copy button to public/chat.html TASK-050"
+        },
+        {
+            "hash": "2c34753",
+            "date": "2026-10-28",
+            "subject": "fix: add CORS config for debug.adlr.ir widget integration TASK-051"
+        },
+        {
+            "hash": "40cb9ae",
+            "date": "2026-10-28",
+            "subject": "fix: add accessible copy button for assistant messages TASK-050"
+        },
+        {
+            "hash": "75821c8",
+            "date": "2026-10-28",
+            "subject": "feat: add JobVision polling commands to Kernel.php (5min job posts, 10min candidates)"
+        },
+        {
+            "hash": "5ad798e",
+            "date": "2026-10-28",
+            "subject": "fix: JS const->let emptyEl + candidate pipeline direct candidate IDs support (chat TASK-049, screening TASK-052)"
+        },
+        {
+            "hash": "02b7b8e",
+            "date": "2026-10-28",
+            "subject": "fix: pin CDN versions + defensive renderMarkdown fallback in public/chat.html TASK-049"
+        },
+        {
+            "hash": "1fdd470",
+            "date": "2026-10-28",
+            "subject": "feat: pin marked.js/CDN URLs + defensive renderMarkdown fallback for chat.md TASK-049"
+        },
+        {
+            "hash": "4dbb974",
+            "date": "2026-10-28",
+            "subject": "fix: SQLite NOT NULL constraint on float/decimal columns - changed float to decimal with default(null)->nullable(); string columns for FK instead of uuid; removed foreign constraints from candidate_assessments migration; AssessmentSchedulingService score values default to 0 for SQLite compatibility; AssessmentSchedulingTest + AssessmentModuleTest unit tests pass"
+        },
+        {
+            "hash": "2e226f8",
+            "date": "2026-10-28",
+            "subject": "Move BDD tests to sima-bdd directory and update assessment module"
+        },
+        {
+            "hash": "c13c040",
+            "date": "2026-10-27",
+            "subject": "some changes"
+        },
+        {
+            "hash": "caf63d8",
+            "date": "2026-10-27",
+            "subject": "fix(chat): resolve SSE streaming 500 by clearing RateLimiter cache store in setUp"
+        },
+        {
+            "hash": "6f594f5",
+            "date": "2026-10-27",
+            "subject": "feat(TASK-038): implement ShortlistGenerator service and BDD tests"
+        },
+        {
+            "hash": "d482b74",
+            "date": "2026-10-27",
+            "subject": "feat(TASK-037): implement CrawlerOrchestrator.importCandidates and add BDD tests"
+        },
+        {
+            "hash": "ed5556a",
+            "date": "2026-10-27",
+            "subject": "feat(TASK-036): implement ScreeningOrchestrator.screenJobPost and add BDD test"
+        },
+        {
+            "hash": "2d22194",
+            "date": "2026-10-27",
+            "subject": "fix: update mimo-adapter submodule URL to bare repo"
+        },
+        {
+            "hash": "2ff6545",
+            "date": "2026-10-27",
+            "subject": "feat: add mimo-adapter as git submodule (modular-mimo-adapter service)"
+        },
+        {
+            "hash": "80153aa",
+            "date": "2026-10-27",
+            "subject": "feat(TASK-029): create ATS module structure (ATSController, Models, Orchestrators, BDD tests)"
+        },
+        {
+            "hash": "58fc1d7",
+            "date": "2026-10-27",
+            "subject": "fix(sima): resolve chatbot 500 — add config/app.php providers array + fix circular DI binding"
+        },
+        {
+            "hash": "5eed714",
+            "date": "2026-10-27",
+            "subject": "feat(chat): add proper error handling for LLM provider calls"
+        },
+        {
+            "hash": "2f8f6ff",
+            "date": "2026-10-27",
+            "subject": "docs: add changelog and changelog rules"
+        },
+        {
+            "hash": "3f293ce",
+            "date": "2026-10-27",
+            "subject": "some changes"
+        },
+        {
+            "hash": "33a06e0",
+            "date": "2026-10-26",
+            "subject": "fix(TASK-024): preserve candidate_id through shortlist generation in GenericScreeningEngine"
+        },
+        {
+            "hash": "f2683fc",
+            "date": "2026-10-26",
+            "subject": "Merge branch 'main' of github.com:rivassh/sima"
+        },
+        {
+            "hash": "5235312",
+            "date": "2026-10-26",
+            "subject": "fix(rag): fix CollectionIndexer constructor params, bind HybridRetrieval, register collections in tests"
+        },
+        {
+            "hash": "ee1a8ff",
+            "date": "2026-10-26",
+            "subject": "feat(TASK-024): add generic broad agentic screening engine with BDD tests"
+        },
+        {
+            "hash": "fdba08d",
+            "date": "2026-10-26",
+            "subject": "feat(TASK-016): implement EducationScreeningRule with degree-based filtering"
+        },
+        {
+            "hash": "adebb1f",
+            "date": "2026-10-26",
+            "subject": "feat(TASK-015): add mobile-only authentication with OTP"
+        },
+        {
+            "hash": "6613bf6",
+            "date": "2026-10-26",
+            "subject": "feat(TASK-014): Add chat conversation persistence API"
+        },
+        {
+            "hash": "333e70c",
+            "date": "2026-10-26",
+            "subject": "feat(TASK-011): Add queue integration"
+        }
+    ]
 }

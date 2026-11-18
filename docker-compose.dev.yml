@@ -1,16 +1,15 @@
-version: '3.8'
-
 services:
     # ----------------------------------------------------------------------
     # Development stack: sima-app + sima-nginx + sima-test
     # Optional profiles:
-    #   --profile db      : adds sima-db (PostgreSQL with pgvector)
+    #   --profile db      : adds sima-db-dev (PostgreSQL with pgvector)
     #   --profile cache   : adds sima-redis
     #   --profile tools   : adds sima-phpmyadmin
+    #   --profile search  : adds sima-elasticsearch (ICU analyzer)
     # Usage:
     #   docker compose -f docker-compose.dev.yml up -d            # app + nginx + test only
     #   docker compose -f docker-compose.dev.yml --profile db up -d  # + database
-    #   docker compose -f docker-compose.dev.yml --profile db,cache,tools up -d  # full stack
+    #   docker compose -f docker-compose.dev.yml --profile db,cache,tools,search up -d  # full stack
     # ----------------------------------------------------------------------
 
     sima-app:
@@ -63,7 +62,7 @@ services:
             - APP_ENV=testing
             - APP_DEBUG=true
             - DB_CONNECTION=pgsql
-            - DB_HOST=sima-db
+            - DB_HOST=sima-db-dev
             - DB_PORT=5432
             - DB_DATABASE=sima_testing
             - DB_USERNAME=sima
@@ -126,6 +125,35 @@ services:
             retries: 5
 
     # ----------------------------------------------------------------------
+    # Optional: Elasticsearch for advanced search
+    # Enable with: docker compose -f docker-compose.dev.yml --profile search up -d
+    # ----------------------------------------------------------------------
+    sima-elasticsearch:
+        build:
+            context: ./docker/elasticsearch
+            dockerfile: Dockerfile
+        image: sima-elasticsearch:8.11.0-icu
+        container_name: sima-elasticsearch-dev
+        restart: unless-stopped
+        profiles: ["search"]
+        mem_limit: 1g
+        volumes:
+            - sima-es-data:/usr/share/elasticsearch/data
+        environment:
+            - discovery.type=single-node
+            - xpack.security.enabled=false
+            - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+        networks:
+            - sima-dev
+        ports:
+            - "9200:9200"
+        healthcheck:
+            test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health | grep -q '\"status\":\"green\"\\|\"status\":\"yellow\"'"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+
+    # ----------------------------------------------------------------------
     # Optional: phpMyAdmin for database management
     # Enable with: docker compose -f docker-compose.dev.yml --profile tools up -d
     # ----------------------------------------------------------------------
@@ -138,7 +166,6 @@ services:
             - '8087:80'
         environment:
             - PMA_HOST=sima-db-dev
-
             - PMA_PORT=5432
             - POSTGRES_USER=sima
             - POSTGRES_PASSWORD=secret
@@ -153,3 +180,4 @@ networks:
 
 volumes:
     sima-db-dev-data:
+    sima-es-data:

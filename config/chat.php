@@ -11,6 +11,9 @@ return [
     |
     */
 
+    // Topic-driven chat feature flag (rollback to hardcoded behavior when false)
+    'topics_enabled' => env('CHAT_TOPICS_ENABLED', true),
+
     // Default collection used for RAG-grounded queries
     'default_collection' => env('CHAT_DEFAULT_COLLECTION', 'jobvision-chat'),
 
@@ -213,6 +216,47 @@ return [
         'base_slug' => env('CHAT_PROMPT_BASE_SLUG', 'base.persona'),
         'classifier_slug' => env('CHAT_PROMPT_CLASSIFIER_SLUG', 'classifier.intent'),
         'cache_ttl' => (int) env('CHAT_PROMPT_CACHE_TTL', 300),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Guardrail Settings Defaults
+    |--------------------------------------------------------------------------
+    |
+    | These are the fallbacks used by GuardrailSettingsManager when no
+    | database row exists for a given key. Individual keys can be toggled
+    | at runtime via /admin/guardrails; database rows override these defaults.
+    |
+    */
+
+    'guardrails' => [
+        'pii_enabled' => true,
+        'injection_enabled' => true,
+        'toxicity_enabled' => true,
+        'language_enabled' => true,
+        'faq_enabled' => true,
+        'cost_guard_enabled' => true,
+        'pii_regex' => [
+            'email' => '/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/i',
+            'mobile_iran' => '/(\+?98|0)?9\d{9}/i',
+            'national_code_iran' => '/\b\d{10}\b/',
+        ],
+        'pii_numeric_whitelist' => [
+            'ports' => ['80', '443', '8000', '5173', '5432', '6379'],
+            'metrics_pattern' => '/\d+\s*(psi|bar|kpa|mpa|°c|°f|percent|%|kg|g|mb|gb|tb)/i',
+        ],
+        'injection_patterns' => [
+            '/ignore\s+previous\s+instructions/i',
+            '/disregard\s+all\s+previous\s+system\s+instructions/i',
+            '/jailbreak/i',
+            '/you\s+are\s+a\s+[a-z]+/i',
+        ],
+        'toxicity_patterns' => [
+            '/\bhate\b/i',
+            '/\bracist\b/i',
+            '/\bterrorist\b/i',
+            '/\bkill\b/i',
+        ],
     ],
 
 ];

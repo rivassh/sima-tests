@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\Search;
 
+use App\Services\Search\Concerns\NormalizesElasticsearchResponses;
+
 use Elastic\Elasticsearch\Client;
 
 /**
@@ -17,6 +19,8 @@ use Elastic\Elasticsearch\Client;
  */
 class IndexManager implements IndexManagerInterface
 {
+    use NormalizesElasticsearchResponses;
+
     /** @var Client Elasticsearch client */
     protected Client $client;
 
@@ -44,16 +48,16 @@ class IndexManager implements IndexManagerInterface
 
         $params = [
             'index' => $fullIndexName,
-            'body' => array_merge([
+            'body' => array_filter([
                 'mappings' => $mapping,
                 'settings' => $settings,
-            ], $settings !== [] ? ['settings' => $settings] : []),
+            ], static fn ($value): bool => $value !== []),
         ];
 
         try {
             $response = $this->client->indices()->create($params);
 
-            return (array)$response;
+            return $this->toSearchArray($response);
         } catch (\Exception $e) {
             throw new \RuntimeException(
                 "Failed to create index '{$fullIndexName}': {$e->getMessage()}",
@@ -75,7 +79,7 @@ class IndexManager implements IndexManagerInterface
                 'index' => $fullIndexName,
             ]);
 
-            return $response === true || $response === 'true';
+            return $this->toSearchBool($response);
         } catch (\Exception) {
             return false;
         }
@@ -93,7 +97,7 @@ class IndexManager implements IndexManagerInterface
                 'index' => $fullIndexName,
             ]);
 
-            return (array)$response;
+            return $this->toSearchArray($response);
         } catch (\Exception $e) {
             throw new \RuntimeException(
                 "Failed to delete index '{$fullIndexName}': {$e->getMessage()}",
@@ -116,7 +120,7 @@ class IndexManager implements IndexManagerInterface
                 'body' => $mapping,
             ]);
 
-            return (array)$response;
+            return $this->toSearchArray($response);
         } catch (\Exception $e) {
             throw new \RuntimeException(
                 "Failed to update mapping for index '{$fullIndexName}': {$e->getMessage()}",
@@ -138,7 +142,7 @@ class IndexManager implements IndexManagerInterface
                 'index' => $fullIndexName,
             ]);
 
-            return (array)$response;
+            return $this->toSearchArray($response);
         } catch (\Exception $e) {
             throw new \RuntimeException(
                 "Failed to get mapping for index '{$fullIndexName}': {$e->getMessage()}",

@@ -18,6 +18,7 @@ class Candidate extends Model
         'id',
         'external_id',
         'source',
+        'job_post_id',
         'full_name',
         'first_name',
         'last_name',
@@ -25,6 +26,7 @@ class Candidate extends Model
         'phone',
         'location',
         'status',
+        'board_status',
         'experience_years',
         'expected_salary',
         'currency',
@@ -41,6 +43,7 @@ class Candidate extends Model
         'skills' => 'array',
         'raw_profile' => 'array',
         'experience_years' => 'integer',
+        'job_post_id' => 'integer',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];
@@ -55,6 +58,15 @@ class Candidate extends Model
     public function assessments()
     {
         return $this->hasMany(CandidateAssessment::class);
+    }
+
+    /**
+     * The job post this candidate applied to (nullable; seeded/legacy rows may
+     * have no link).
+     */
+    public function jobPost()
+    {
+        return $this->belongsTo(JobPost::class, 'job_post_id');
     }
 
     public function hasSkill(string $skill): bool
@@ -88,5 +100,43 @@ class Candidate extends Model
         ], true)) {
             $this->status = $status;
         }
+    }
+
+    /**
+     * Resolve an effective board status for kanban grouping/display.
+     *
+     * When the authoritative JobVision `board_status` is present, it wins.
+     * Otherwise derive a sensible column key from the internal `status` so the
+     * board remains usable before migration/backfill parity.
+     */
+    public function resolvedBoardStatus(): string
+    {
+        $board = $this->board_status;
+        if (is_string($board) && trim($board) !== '') {
+            return trim($board);
+        }
+
+        $status = is_string($this->status) && $this->status !== '' ? $this->status : self::STATUS_APPLIED;
+
+        return in_array($status, [
+            self::STATUS_APPLIED,
+            self::STATUS_REVIEWED,
+            self::STATUS_SHORTLISTED,
+            self::STATUS_REJECTED,
+            self::STATUS_HIRED,
+        ], true) ? $status : self::STATUS_APPLIED;
+    }
+
+    public static function boardLabelForStatus(string $status): string
+    {
+        $labels = [
+            self::STATUS_APPLIED => 'درخواست داده',
+            self::STATUS_REVIEWED => 'بررسی شده',
+            self::STATUS_SHORTLISTED => 'شورت‌لیست',
+            self::STATUS_REJECTED => 'رد شده',
+            self::STATUS_HIRED => 'پذیرفته شده',
+        ];
+
+        return $labels[$status] ?? $status;
     }
 }
