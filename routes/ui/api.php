@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Examples\EmailSimilarityExampleController;
 use App\Http\Controllers\EscalationController;
 use App\Http\Controllers\GenerativeUI\GenerativeUISchemaController;
 use App\Http\Controllers\RBAC\AuditController;
@@ -11,6 +12,9 @@ use App\Http\Controllers\TalentAcquisitionController;
 use App\Modules\Assessment\AssessmentController;
 use App\Modules\Chat\Http\Controllers\ChatController;
 use App\Modules\HR\Http\Controllers\API\DepartmentController;
+use App\Modules\HR\Http\Controllers\API\FormAssignmentController;
+use App\Modules\HR\Http\Controllers\API\FormSubmissionReviewController;
+use App\Modules\HR\Http\Controllers\API\MyFormsController;
 use App\Modules\MobileAuth\Controllers\MobileAuthController;
 use App\Modules\ATS\Controllers\ATSController;
 use Illuminate\Support\Facades\Route;
@@ -112,6 +116,27 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::get('candidates/filters', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'filters']);
             Route::get('candidates', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'index']);
             Route::get('candidates/{id}', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'show']);
+
+            // Form assignments (HR/Manager)
+            Route::get('form-assignments', [FormAssignmentController::class, 'index']);
+            Route::post('form-assignments', [FormAssignmentController::class, 'store']);
+            Route::get('form-assignments/{id}', [FormAssignmentController::class, 'show']);
+            Route::put('form-assignments/{id}', [FormAssignmentController::class, 'update']);
+            Route::delete('form-assignments/{id}', [FormAssignmentController::class, 'destroy']);
+            Route::post('form-assignments/{id}/assign', [FormAssignmentController::class, 'assign']);
+            Route::get('form-assignments/{id}/submissions', [FormAssignmentController::class, 'submissions']);
+            Route::get('form-assignments/{id}/stats', [FormAssignmentController::class, 'stats']);
+
+            // Form submission reviews
+            Route::get('form-submissions/pending-review', [FormSubmissionReviewController::class, 'pending']);
+            Route::post('form-submissions/{id}/approve', [FormSubmissionReviewController::class, 'approve']);
+            Route::post('form-submissions/{id}/reject', [FormSubmissionReviewController::class, 'reject']);
+            Route::post('form-submissions/{id}/resync', [FormSubmissionReviewController::class, 'resync']);
+
+            // Personnel document management (Req2)
+            Route::get('form-assignments/{assignmentId}/documents', [MyFormsController::class, 'documents']);
+            Route::post('form-assignments/{assignmentId}/documents', [MyFormsController::class, 'uploadDocument']);
+            Route::delete('form-assignments/{assignmentId}/documents/{documentId}', [MyFormsController::class, 'deleteDocument']);
         });
 
         // Audit log endpoints
@@ -135,7 +160,15 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::post('revoke', [EscalationController::class, 'revoke']);
         });
 
-        // RBAC management endpoints (authenticated, role-gated)
+// Email Similarity Example endpoints (for testing)
+    Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->prefix('example/email-similarity')->group(function () {
+        Route::post('check', [EmailSimilarityExampleController::class, 'checkSimilarity']);
+        Route::post('store', [EmailSimilarityExampleController::class, 'storeFingerprint']);
+        Route::get('stats', [EmailSimilarityExampleController::class, 'getStats']);
+        Route::delete('clear', [EmailSimilarityExampleController::class, 'clearFingerprints']);
+    });
+
+    // RBAC management endpoints (authenticated, role-gated)
         Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->prefix('rbac')->group(function () {
             Route::get('roles', [RoleController::class, 'index']);
             Route::post('roles', [RoleController::class, 'store']);
@@ -165,6 +198,18 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
                 ->name('profile.show');
             Route::put('profile', [\App\Http\Controllers\ProfileController::class, 'update'])
                 ->name('profile.update');
+
+            // My forms (employee)
+            Route::get('my-forms', [MyFormsController::class, 'index']);
+            Route::get('my-forms/{assignmentId}', [MyFormsController::class, 'show']);
+            Route::post('my-forms/{assignmentId}/draft', [MyFormsController::class, 'saveDraft']);
+            Route::post('my-forms/{assignmentId}/submit', [MyFormsController::class, 'submit']);
+            Route::post('my-forms/{assignmentId}/files', [MyFormsController::class, 'uploadFile']);
+            Route::delete('my-forms/{assignmentId}/files/{fileId}', [MyFormsController::class, 'deleteFile']);
+
+            // ProcessMaker-backed flows (PM4 request/task linkage + resolution)
+            Route::post('my-forms/{assignmentId}/link-request', [MyFormsController::class, 'linkRequest']);
+            Route::get('my-forms/{assignmentId}/task', [MyFormsController::class, 'task']);
             // 1st evaluation: plain OpenAI chat-completions payload
             Route::post('chat/completions', [ChatController::class, 'completions'])
                 ->name('chat.completions');

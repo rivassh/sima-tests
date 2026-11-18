@@ -13,6 +13,7 @@ class WorkflowAdapterTest extends TestCase
     public function testProcessMakerV4AdapterImplementsWorkflowAdapterInterface()
     {
         $adapter = new ProcessMakerV4Adapter('http://localhost:8000', 'test-token');
+
         $this->assertInstanceOf(WorkflowAdapterInterface::class, $adapter);
     }
 
@@ -22,14 +23,31 @@ class WorkflowAdapterTest extends TestCase
 
         $this->assertTrue(method_exists($adapter, 'startProcess'));
         $this->assertTrue(method_exists($adapter, 'getProcessStatus'));
+        $this->assertTrue(method_exists($adapter, 'getActiveTasks'));
+        $this->assertTrue(method_exists($adapter, 'getTask'));
         $this->assertTrue(method_exists($adapter, 'updateVariables'));
         $this->assertTrue(method_exists($adapter, 'completeTask'));
+        $this->assertTrue(method_exists($adapter, 'getRequestFiles'));
         $this->assertTrue(method_exists($adapter, 'syncState'));
+    }
+
+    public function testProcessMakerV4AdapterStartsProcessWithEventNodeId()
+    {
+        $adapter = new ProcessMakerV4Adapter('http://localhost:8000', 'test-token');
+
+        $method = new \ReflectionMethod($adapter, 'startProcess');
+        $params = $method->getParameters();
+
+        $this->assertCount(3, $params);
+        $this->assertSame('processId', $params[0]->getName());
+        $this->assertSame('startEventNodeId', $params[1]->getName());
+        $this->assertSame('variables', $params[2]->getName());
     }
 
     public function testSaniranSyncAdapterImplementsInterface()
     {
         $adapter = new SyncAdapter('http://localhost:8000', 'test-api-key');
+
         $this->assertInstanceOf(SaniranSyncAdapter::class, $adapter);
     }
 
@@ -43,16 +61,11 @@ class WorkflowAdapterTest extends TestCase
         $this->assertTrue(method_exists($adapter, 'reconcile'));
     }
 
-    public function testProcessMakerV4AdapterAcceptsDefaultPort()
-    {
-        $adapter = new ProcessMakerV4Adapter('http://localhost:8000', 'test-token');
-        $this->assertInstanceOf(WorkflowAdapterInterface::class, $adapter);
-    }
-
     public function testSaniranSyncAdapterInitializeMethod()
     {
         $adapter = new SyncAdapter('http://localhost:8000', 'test-api-key');
         $adapter->initialize(['base_url' => 'http://new-url:8080', 'api_key' => 'new-key']);
+
         $this->assertInstanceOf(SaniranSyncAdapter::class, $adapter);
     }
 }

@@ -58,18 +58,27 @@ class RBACSeeder extends Seeder
             'hr.view',
             'hr.manage',
 
+            // HR forms (assignments, submissions, reviews, exports)
+            'hr.form.view',
+            'hr.form.create',
+            'hr.form.assign',
+            'hr.form.review',
+            'hr.form.export',
+
             // System administration
             'admin.access',
             'admin.configure',
         ];
 
         foreach ($permissions as $permission) {
-            Permission::create([
-                'name' => $permission,
-                'display_name' => Str::replaceFirst('.', ucfirst(explode('.', $permission)[1]), $permission),
-                'guard_name' => 'web',
-                'description' => 'Default permission: '.$permission,
-            ]);
+            Permission::firstOrCreate(
+                ['name' => $permission],
+                [
+                    'display_name' => Str::replaceFirst('.', ucfirst(explode('.', $permission)[1]), $permission),
+                    'guard_name' => 'web',
+                    'description' => 'Default permission: '.$permission,
+                ]
+            );
         }
     }
 
@@ -90,6 +99,7 @@ class RBACSeeder extends Seeder
             'interviews.view', 'interviews.create', 'interviews.edit',
             'reports.view', 'reports.export',
             'hr.view', 'hr.manage',
+            'hr.form.view', 'hr.form.create', 'hr.form.assign', 'hr.form.review', 'hr.form.export',
             'admin.access', 'admin.configure',
         ])->get();
 

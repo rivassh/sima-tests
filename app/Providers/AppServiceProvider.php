@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Models\RBAC\User;
+use App\Services\Integration\ProcessMakerV4Adapter;
+use App\Services\Integration\WorkflowAdapterInterface;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
@@ -19,6 +21,27 @@ class AppServiceProvider extends ServiceProvider
         if ($this->app->environment('local') && class_exists(\Laravel\Telescope\TelescopeServiceProvider::class)) {
             $this->app->register(\Laravel\Telescope\TelescopeServiceProvider::class);
         }
+
+        // ProcessMaker V4 workflow adapter (SIMA delegates request lifecycle to
+        // PM4; binaries stay in SIMA). Bound here because HRServiceProvider is
+        // not registered in bootstrap/providers.php — routes live in
+        // routes/ui/api.php instead.
+        $this->app->singleton(WorkflowAdapterInterface::class, function () {
+            return new ProcessMakerV4Adapter(
+                (string) config('processmaker.base_url'),
+                config('processmaker.token'),
+                (int) config('processmaker.timeout', 15),
+                (int) config('processmaker.connect_timeout', 5),
+                [
+                    'times' => (int) config('processmaker.retry.times', 3),
+                    'sleep' => (int) config('processmaker.retry.sleep', 1000),
+                ],
+            );
+        });
+
+        $this->app->singleton(\App\Modules\HR\Services\PersonnelDocumentService::class, function () {
+            return new \App\Modules\HR\Services\PersonnelDocumentService();
+        });
     }
 
     /**
