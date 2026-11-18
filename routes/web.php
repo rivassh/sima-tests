@@ -50,10 +50,21 @@ Route::middleware('ensureOtp')->group(function () {
             return view('hr.candidates');
         })->name('hr.candidates');
 
-        Route::get('candidates/{id}', [CandidateProfileController::class, 'show'])
-            ->name('hr.candidates.show');
+        Route::get('candidates/{id}', function (\Illuminate\Http\Request $request, string $id) {
+            $user = $request->user();
+            if (! $user || ! (method_exists($user, 'hasRole') && $user->hasRole('admin'))) {
+                return redirect('/chat');
+            }
 
-        Route::get('kanban', function () {
+            return app(\App\Modules\HR\Http\Controllers\CandidateProfileController::class)->show($id);
+        })->name('hr.candidates.show');
+
+        Route::get('kanban', function (\Illuminate\Http\Request $request) {
+            $user = $request->user();
+            if (! $user || ! (method_exists($user, 'hasRole') && $user->hasRole('admin'))) {
+                return redirect('/chat');
+            }
+
             return view('hr.kanban');
         })->name('hr.kanban');
     });
