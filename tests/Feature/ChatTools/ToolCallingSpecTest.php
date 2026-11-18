@@ -17,6 +17,7 @@ use App\Modules\Chat\Services\ConversationHistoryService;
 use App\Modules\Chat\Services\IntentParser;
 use App\Modules\Chat\Services\LLMClassifier;
 use App\Modules\Chat\Services\PromptBuilder;
+use App\Modules\Chat\Services\TopicRegistry;
 use App\Modules\Chat\Tools\InfrastructureException;
 use App\Modules\Chat\Tools\ProviderRequestException;
 use App\Modules\Chat\Tools\ToolRegistry;
@@ -695,6 +696,7 @@ class ToolCallingSpecTest extends TestCase
             retriever: $retriever,
             history: $history,
             toolRegistry: $registry,
+            topicRegistry: new TopicRegistry,
         );
     }
 

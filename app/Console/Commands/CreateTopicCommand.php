@@ -23,10 +23,9 @@ class CreateTopicCommand extends Command
             return self::FAILURE;
         }
 
-        $configTopics = array_keys(config('topics.topics', []));
         $collections = array_keys(config('collections', []));
 
-        $slug = $this->resolveSlug($configTopics);
+        $slug = $this->resolveSlug();
         if ($slug === null) {
             return self::FAILURE;
         }
@@ -59,6 +58,9 @@ class CreateTopicCommand extends Command
         $allowedTools = $this->parseList((string) $this->ask('Allowed tools (comma-separated)'));
         $examples = $this->parseList((string) $this->ask('Examples (comma-separated)'));
 
+        $promptBaseSlug = trim((string) $this->ask('Prompt base slug', 'base.persona'));
+        $promptClassifierSlug = trim((string) $this->ask('Prompt classifier slug', 'classifier.intent'));
+
         $record = [
             'label' => $label,
             'description' => $description === '' ? null : $description,
@@ -66,6 +68,11 @@ class CreateTopicCommand extends Command
             'enabled' => (bool) $enabled,
             'sort_order' => $sortOrder,
             'default_collection' => $defaultCollection === '' ? null : $defaultCollection,
+            'collections' => json_encode($topicCollections, JSON_UNESCAPED_UNICODE),
+            'allowed_tools' => json_encode($allowedTools, JSON_UNESCAPED_UNICODE),
+            'examples' => json_encode($examples, JSON_UNESCAPED_UNICODE),
+            'prompt_base_slug' => $promptBaseSlug === '' ? null : $promptBaseSlug,
+            'prompt_classifier_slug' => $promptClassifierSlug === '' ? null : $promptClassifierSlug,
         ];
 
         if (DB::table('topics')->where('slug', $slug)->exists()) {
@@ -82,12 +89,12 @@ class CreateTopicCommand extends Command
             $this->info("Topic '{$slug}' created.");
         }
 
-        $this->printConfigSnippet($slug, $record, $topicCollections, $allowedTools, $examples);
+        $this->info("Stored in the topics table. It will appear in the chat topic picker automatically.");
 
         return self::SUCCESS;
     }
 
-    protected function resolveSlug(array $configTopics): ?string
+    protected function resolveSlug(): ?string
     {
         $slug = Str::slug((string) $this->argument('slug'));
 
@@ -107,12 +114,6 @@ class CreateTopicCommand extends Command
             return null;
         }
 
-        if (in_array($slug, $configTopics, true)) {
-            $this->error("Topic '{$slug}' already exists in config.");
-
-            return null;
-        }
-
         return $slug;
     }
 
@@ -126,23 +127,5 @@ class CreateTopicCommand extends Command
     protected function parseList(string $value): array
     {
         return array_values(array_filter(array_map('trim', explode(',', $value)), fn ($item) => $item !== ''));
-    }
-
-    protected function printConfigSnippet(string $slug, array $record, array $collections, array $tools, array $examples): void
-    {
-        $this->line('');
-        $this->info('To sync this topic into config/topics.php, paste the following into the `topics` array:');
-        $this->line('');
-        $this->line("    '{$slug}' => [");
-        $this->line("        'label' => ".var_export($record['label'], true).',');
-        $this->line("        'description' => ".var_export($record['description'], true).',');
-        $this->line("        'icon' => ".var_export($record['icon'], true).',');
-        $this->line("        'sort_order' => ".var_export($record['sort_order'], true).',');
-        $this->line("        'default_collection' => ".var_export($record['default_collection'], true).',');
-        $this->line("        'collections' => ".var_export($collections, true).',');
-        $this->line("        'allowed_tools' => ".var_export($tools, true).',');
-        $this->line("        'examples' => ".var_export($examples, true).',');
-        $this->line('    ],');
-        $this->line('');
     }
 }

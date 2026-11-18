@@ -14,6 +14,7 @@ use App\Modules\Chat\Services\ConversationHistoryService;
 use App\Modules\Chat\Services\IntentParser;
 use App\Modules\Chat\Services\LLMClassifier;
 use App\Modules\Chat\Services\PromptBuilder;
+use App\Modules\Chat\Services\TopicRegistry;
 use App\Modules\Chat\Tools\ToolRegistry;
 use Tests\TestCase;
 
@@ -35,6 +36,8 @@ class ChatQueryServiceResponsePathTest extends TestCase
     protected ConversationHistoryService $history;
 
     protected ToolRegistry $toolRegistry;
+
+    protected TopicRegistry $topicRegistry;
 
     protected ChatQueryService $service;
 
@@ -76,6 +79,7 @@ class ChatQueryServiceResponsePathTest extends TestCase
 
         $this->history = new ConversationHistoryService($this->mockRepo);
         $this->toolRegistry = new ToolRegistry;
+        $this->topicRegistry = new TopicRegistry;
 
         $this->service = new ChatQueryService(
             $this->mockProvider,
@@ -84,7 +88,8 @@ class ChatQueryServiceResponsePathTest extends TestCase
             $promptBuilder,
             $retriever,
             $this->history,
-            $this->toolRegistry
+            $this->toolRegistry,
+            $this->topicRegistry
         );
     }
 
@@ -217,7 +222,8 @@ class ChatQueryServiceResponsePathTest extends TestCase
             $promptBuilder,
             $retriever,
             $history,
-            new ToolRegistry
+            new ToolRegistry,
+            new TopicRegistry
         );
 
         $this->mockProvider->expects($this->atLeastOnce())

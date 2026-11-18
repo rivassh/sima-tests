@@ -4,6 +4,7 @@ namespace App\Modules\Chat\Services;
 
 use App\Modules\Chat\Contracts\RagRetrieverInterface;
 use App\Modules\Chat\Repositories\PromptRepository;
+use App\Modules\Chat\Services\GuardrailSettingsManager;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -23,12 +24,15 @@ class PromptBuilder
 
     protected PromptRepository $prompts;
 
+    protected GuardrailSettingsManager $guardrails;
+
     protected float $faithfulnessThreshold;
 
-    public function __construct(RagRetrieverInterface $retriever, ?PromptRepository $prompts = null)
+    public function __construct(RagRetrieverInterface $retriever, ?PromptRepository $prompts = null, ?GuardrailSettingsManager $guardrails = null)
     {
         $this->retriever = $retriever;
         $this->prompts = $prompts ?? app(PromptRepository::class);
+        $this->guardrails = $guardrails ?? app(GuardrailSettingsManager::class);
         $this->faithfulnessThreshold = (float) config('chat.faithfulness_threshold', 0.75);
     }
 
@@ -49,9 +53,10 @@ class PromptBuilder
      * Format retrieved chunks into the RAG context block.
      *
      * @param  array  $chunks  Retrieved chunks.
+     * @param  string|null  $intent  Detected conversation intent, when known.
      * @return string Formatted context block, or empty string if no valid context.
      */
-    public function formatContext(array $chunks): string
+    public function formatContext(array $chunks, ?string $intent = null): string
     {
         if (empty($chunks)) {
             return 'No relevant context available from the knowledge base. Use the available tools: candidates, screen_candidate.';
@@ -71,7 +76,21 @@ class PromptBuilder
             ."\n--- End Context ---\n\n"
             ."Tools available: candidates, screen_candidate. Use 'candidates' with job_requirements to get ranked matches, then use 'screen_candidate' on matched candidates for detailed scoring.\n"
             ."IMPORTANT: You must ground all your answers strictly in the context provided above. Do NOT use external knowledge or make assumptions. If the context does not contain enough information to answer the question, state that the information is not available and do not fabricate a response.\n"
-            .'PRIVACY RULE: Candidate personal data (full names, phone numbers, emails, addresses) is NOT available in the data. Never reveal or fabricate candidate names. When asked for candidate names, respond that this information is not available in the data. Use candidate IDs and skills for identification.';
+            .$this->candidateNamePrivacyRule($intent);
+    }
+
+    /**
+     * Return the candidate-name privacy rule when the guardrail is enabled.
+     * When candidate names are allowed (guardrail disabled, or the detected
+     * intent is explicitly allowlisted), no restriction is added.
+     */
+    protected function candidateNamePrivacyRule(?string $intent = null): string
+    {
+        if ($this->guardrails->isEnabled('candidate_names_enabled', $intent)) {
+            return '';
+        }
+
+        return 'PRIVACY RULE: Candidate personal data (full names, phone numbers, emails, addresses) is NOT available in the data. Never reveal or fabricate candidate names. When asked for candidate names, respond that this information is not available in the data. Use candidate IDs and skills for identification.';
     }
 
     /**

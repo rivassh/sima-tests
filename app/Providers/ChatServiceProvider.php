@@ -28,6 +28,7 @@ use App\Modules\Chat\Services\JobProfileRegistry;
 use App\Modules\Chat\Services\LLMClassifier;
 use App\Modules\Chat\Services\PromptBuilder;
 use App\Modules\Chat\Services\ToolSanitizer;
+use App\Modules\Chat\Services\TopicRegistry;
 use App\Modules\Chat\Tools\CandidatesTool;
 use App\Modules\Chat\Tools\HybridSearchTool;
 use App\Modules\Chat\Tools\JobAnalysisTool;
@@ -184,6 +185,7 @@ class ChatServiceProvider extends ServiceProvider
                 retriever: $app->make(RagRetrieverInterface::class),
                 history: $app->make(ConversationHistoryService::class),
                 toolRegistry: $app->make(ToolRegistry::class),
+                topicRegistry: $app->make(TopicRegistry::class),
                 observability: $app->make(ChatObservability::class),
                 sanitizer: $app->make(ToolSanitizer::class),
             );

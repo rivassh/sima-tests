@@ -5,14 +5,25 @@ This repository contains a Laravel application. Complete the following setup bef
 
 ## Prerequisites
 
-Verify that PHP and Composer are available. In this project PHP runs inside the `sima-app` container, so use:
+Verify that PHP and Composer are available. In this project PHP runs inside the `sima-test` container, so use:
 
 ```sh
-docker compose exec sima-app php -v
-docker compose exec sima-app composer -V
+docker compose -f docker-compose.dev.yml --profile app --profile test --profile db --profile cache exec sima-test php -v
+docker compose -f docker-compose.dev.yml --profile app --profile test --profile db --profile cache exec sima-test composer -V
 ```
 
-Do not rely on a host-local `php` binary — it is not installed in this environment. Prefix any `php artisan` / `php` invocation with `docker compose exec sima-app` (e.g. `docker compose exec sima-app php artisan migrate --force`).
+Do not rely on a host-local `php` binary — it is not installed in this environment. Prefix any `php artisan` / `php` invocation with the compose exec above (e.g. `docker compose -f docker-compose.dev.yml --profile app --profile test --profile db --profile cache exec sima-test php artisan migrate --force`).
+
+For convenience, a `Makefile` is provided at the project root:
+
+```sh
+make art <artisan-command>   # e.g. make art migrate --force
+make art test                # shorthand for php artisan test
+make test <path>             # e.g. make test tests/Unit/PromptBuilderTest.php
+make shell                   # open a sh session in sima-test
+make up                      # start dev stack (app, test, db, cache)
+make down                    # stop dev stack
+```
 
 If either command is unavailable, detect the user's operating system and install the prerequisites with the appropriate command:
 

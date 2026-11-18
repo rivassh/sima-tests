@@ -6,6 +6,7 @@ use App\Jobs\LearningEvent;
 use App\Modules\Chat\Contracts\ChatProviderInterface;
 use App\Modules\Chat\Contracts\RagRetrieverInterface;
 use App\Modules\Chat\Models\ChatConversation;
+use App\Modules\Chat\Services\TopicRegistry;
 use App\Modules\Chat\Tools\ToolAuthorizationException;
 use App\Modules\Chat\Tools\ToolRegistry;
 use App\Modules\Chat\Tools\ToolValidationException;
@@ -46,6 +47,8 @@ class ChatQueryService
 
     protected ToolRegistry $toolRegistry;
 
+    protected TopicRegistry $topicRegistry;
+
     protected ChatObservability $observability;
 
     protected ToolSanitizer $sanitizer;
@@ -67,6 +70,7 @@ class ChatQueryService
         RagRetrieverInterface $retriever,
         ConversationHistoryService $history,
         ToolRegistry $toolRegistry,
+        TopicRegistry $topicRegistry,
         ?ChatObservability $observability = null,
         ?ToolSanitizer $sanitizer = null
     ) {
@@ -77,6 +81,7 @@ class ChatQueryService
         $this->retriever = $retriever;
         $this->history = $history;
         $this->toolRegistry = $toolRegistry;
+        $this->topicRegistry = $topicRegistry;
         $this->observability = $observability ?? app(ChatObservability::class);
         $this->sanitizer = $sanitizer ?? app(ToolSanitizer::class);
     }
@@ -230,11 +235,11 @@ class ChatQueryService
             );
         }
 
-        $contextCollection = $this->intentParser->resolveCollection($messages, $contextCollection);
+        $contextCollection = $contextCollection ?? $this->topicRegistry->resolveCollection($this->topicRegistry->firstEnabledSlug(), [], null);
 
         // Ground the prompt with retrieved knowledge BEFORE the tool loop, so
         // a tool-calling turn still sees the same context a plain turn does.
-        $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
+        $enhancedMessages = $this->groundWithContext($messages, $contextCollection, $intent['intent'] ?? null);
 
         try {
             $start = microtime(true);
@@ -670,9 +675,9 @@ class ChatQueryService
             ], $model, (int) $conversation->id);
         }
 
-        $contextCollection = $this->intentParser->resolveCollection($messages, $contextCollection);
+        $contextCollection = $contextCollection ?? $this->topicRegistry->resolveCollection($this->topicRegistry->firstEnabledSlug(), [], null);
 
-        $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
+        $enhancedMessages = $this->groundWithContext($messages, $contextCollection, $intent['intent'] ?? null);
 
         try {
             $start = microtime(true);
@@ -828,7 +833,7 @@ class ChatQueryService
         $this->grounding = ['collection' => $collectionName, 'chunks' => count($chunks)];
 
         if ($hasValidContext) {
-            $ragContext = $this->promptBuilder->formatContext($chunks);
+            $ragContext = $this->promptBuilder->formatContext($chunks, $intent['intent'] ?? null);
         }
 
         // Inject context into messages
@@ -931,10 +936,14 @@ class ChatQueryService
      *
      * Both the plain chat path and the tool-calling path ground their
      * messages here, so a tool-calling turn sees the same context.
+     *
+     * @param  array<int,array<string,mixed>>  $messages
+     * @param  string|null  $contextCollection  Collection to search.
+     * @param  string|null  $intent  Detected intent, forwarded to intent-aware guardrails.
      */
-    protected function groundWithContext(array $messages, ?string $contextCollection = null): array
+    protected function groundWithContext(array $messages, ?string $contextCollection = null, ?string $intent = null): array
     {
-        $contextCollection = $this->intentParser->resolveCollection($messages, $contextCollection);
+        $contextCollection = $contextCollection ?? $this->topicRegistry->resolveCollection($this->topicRegistry->firstEnabledSlug(), [], null);
 
         $this->grounding = ['collection' => $contextCollection, 'chunks' => 0];
 
@@ -960,7 +969,7 @@ class ChatQueryService
             return $messages;
         }
 
-        $ragContext = $this->promptBuilder->formatContext($chunks);
+        $ragContext = $this->promptBuilder->formatContext($chunks, $intent);
 
         if ($ragContext === '') {
             return $messages;
@@ -1646,7 +1655,7 @@ class ChatQueryService
                 return;
             }
 
-            $contextCollection = $this->intentParser->resolveCollection($messages, $contextCollection);
+            $contextCollection = $contextCollection ?? $this->topicRegistry->resolveCollection($this->topicRegistry->firstEnabledSlug(), [], null);
             $matchedCandidateProfile = $this->resolveCandidateSearchProfile($messages, $intent);
 
             $jobPostResponse = $this->tryDeterministicJobPostResponse($intent, $messages);
@@ -1686,7 +1695,7 @@ class ChatQueryService
                 $enhancedMessages = $messages;
                 yield $this->statusEvent('reviewing', 'در حال بررسی درخواست جست‌وجوی کارجو...');
             } else {
-                $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
+                $enhancedMessages = $this->groundWithContext($messages, $contextCollection, $intent['intent'] ?? null);
 
                 if ($this->grounding['chunks'] > 0) {
                     yield $this->statusEvent('retrieving_context', 'در حال جستجو در منابع مرتبط...');
@@ -2147,7 +2156,7 @@ class ChatQueryService
         $classification = $this->llmClassifier->classify($messages);
         $intent = $classification;
         $messages = $this->injectSystemPrompt($messages, $intent['intent'], $intent);
-        $contextCollection = $this->intentParser->resolveCollection($messages, $contextCollection);
+        $contextCollection = $contextCollection ?? $this->topicRegistry->resolveCollection($this->topicRegistry->firstEnabledSlug(), [], null);
 
         $jobPostResponse = $this->tryDeterministicJobPostResponse($intent, $messages);
         if ($jobPostResponse !== null) {
@@ -2170,7 +2179,7 @@ class ChatQueryService
         }
 
         // Ground with context if RAG is enabled and collection has data
-        $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
+        $enhancedMessages = $this->groundWithContext($messages, $contextCollection, $intent['intent'] ?? null);
 
         // Progress: reviewing the request before any LLM call.
         yield $this->statusEvent('reviewing', 'در حال بررسی درخواست...');
@@ -2311,7 +2320,7 @@ class ChatQueryService
         string $spanId,
         ?string $userId
     ): JsonResponse {
-        $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
+        $enhancedMessages = $this->groundWithContext($messages, $contextCollection, $intent['intent'] ?? null);
 
         try {
             $response = $this->llmProvider->complete($enhancedMessages, $model, $temperature, $maxTokens);
@@ -2401,7 +2410,7 @@ class ChatQueryService
         string $spanId,
         ?string $userId
     ): \Generator {
-        $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
+        $enhancedMessages = $this->groundWithContext($messages, $contextCollection, $intent['intent'] ?? null);
 
         if ($this->grounding['chunks'] > 0) {
             yield $this->statusEvent('retrieving_context', 'در حال جستجو در منابع مرتبط...');
