@@ -141,7 +141,15 @@ class CandidateKanbanSearchController extends Controller
         return array_map(static function (array $row): array {
             $row['status'] = $row['status'] ?? 'applied';
             $row['education_level'] = $row['education_level'] ?? null;
-            $row['board_status'] = $row['board_status'] ?? null;
+            $rawBoard = $row['board_status'] ?? null;
+            $status = is_string($row['status']) && $row['status'] !== '' ? $row['status'] : 'applied';
+            $effectiveBoard = (is_string($rawBoard) && trim($rawBoard) !== '')
+                ? trim($rawBoard)
+                : (in_array($status, ['applied', 'reviewed', 'shortlisted', 'rejected', 'hired'], true) ? $status : 'applied');
+            $row['board_status'] = $effectiveBoard;
+            $row['board_status_label'] = (is_string($rawBoard) && trim($rawBoard) !== '')
+                ? trim($rawBoard)
+                : Candidate::boardLabelForStatus($effectiveBoard);
 
             return $row;
         }, $results);
@@ -218,24 +226,34 @@ class CandidateKanbanSearchController extends Controller
             ->get();
 
         return [
-            'results' => $rows->map(static fn (Candidate $c) => [
-                'id' => $c->id,
-                'first_name' => $c->first_name,
-                'last_name' => $c->last_name,
-                'full_name' => $c->full_name,
-                'email' => $c->email,
-                'phone' => $c->phone,
-                'skills' => $c->skills ?? [],
-                'experience_years' => (int) $c->experience_years,
-                'expected_salary' => $c->expected_salary,
-                'location' => $c->location,
-                'employment_type' => $c->employment_type,
-                'education_level' => $c->education_level,
-                'status' => $c->status ?? 'applied',
-                'board_status' => $c->board_status,
-                'source' => $c->source,
-                'match_score' => null,
-            ])->values()->all(),
+            'results' => $rows->map(static function (Candidate $c): array {
+                $rawBoard = $c->board_status;
+                $effectiveBoard = (is_string($rawBoard) && trim($rawBoard) !== '')
+                    ? trim($rawBoard)
+                    : $c->resolvedBoardStatus();
+
+                return [
+                    'id' => $c->id,
+                    'first_name' => $c->first_name,
+                    'last_name' => $c->last_name,
+                    'full_name' => $c->full_name,
+                    'email' => $c->email,
+                    'phone' => $c->phone,
+                    'skills' => $c->skills ?? [],
+                    'experience_years' => (int) $c->experience_years,
+                    'expected_salary' => $c->expected_salary,
+                    'location' => $c->location,
+                    'employment_type' => $c->employment_type,
+                    'education_level' => $c->education_level,
+                    'status' => $c->status ?? 'applied',
+                    'board_status' => $effectiveBoard,
+                    'board_status_label' => (is_string($rawBoard) && trim($rawBoard) !== '')
+                        ? trim($rawBoard)
+                        : Candidate::boardLabelForStatus($effectiveBoard),
+                    'source' => $c->source,
+                    'match_score' => null,
+                ];
+            })->values()->all(),
             'total' => $total,
         ];
     }

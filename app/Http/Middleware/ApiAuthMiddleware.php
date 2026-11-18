@@ -23,6 +23,12 @@ class ApiAuthMiddleware
      */
     public function handle(Request $request, Closure $next): Response
     {
+        // Temporary, tightly-scoped dev/debug bypass for HR kanban inspection.
+        // Scoped to jobs and candidates HR APIs only.
+        if ($this->isKanbanBypassAllowed($request)) {
+            return $next($request);
+        }
+
         // Accept either a session-authenticated user (web guard, e.g. browser
         // login) or a Sanctum Bearer-token user (sanctum guard, e.g. API /
         // SPA clients). The hr API is consumed by both the server-rendered
@@ -40,5 +46,22 @@ class ApiAuthMiddleware
             'error' => 'Unauthenticated.',
             'message' => 'Authentication required.',
         ], 401);
+    }
+
+    private function isKanbanBypassAllowed(Request $request): bool
+    {
+        if (! config('hr.kanban_auth_bypass', false)) {
+            return false;
+        }
+
+        if ($request->is('api/v1/hr/jobs') || $request->is('api/v1/hr/jobs/*')) {
+            return true;
+        }
+
+        if ($request->is('api/v1/hr/candidates') || $request->is('api/v1/hr/candidates/*')) {
+            return true;
+        }
+
+        return false;
     }
 }

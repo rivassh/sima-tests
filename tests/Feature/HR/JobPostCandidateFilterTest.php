@@ -137,12 +137,34 @@ class JobPostCandidateFilterTest extends TestCase
         $data = collect($response->json('data'))->firstWhere('id', $job->id);
 
         $this->assertNotNull($data);
+        // Authoritative JobVision labels are preferred when present. A null
+        // board_status is not a "real" label but the API must still provide a
+        // usable fallback column map derived from internal status when needed.
         $this->assertSame(2, $data['candidates_by_board_status']['در حال بررسی']);
         $this->assertSame(1, $data['candidates_by_board_status']['تعین وضعیت نشده']);
-        // Null board_status values are skipped — the kanban only shows real
-        // JobVision application-status labels.
         $this->assertArrayNotHasKey('', $data['candidates_by_board_status']);
         $this->assertArrayNotHasKey(null, $data['candidates_by_board_status']);
+    }
+
+    public function test_jobs_returns_usable_board_status_fallback_when_board_status_missing(): void
+    {
+        $job = $this->makeJobPost();
+        $this->makeCandidate($job, ['status' => 'applied', 'board_status' => null]);
+        $this->makeCandidate($job, ['status' => 'applied', 'board_status' => null]);
+        $this->makeCandidate($job, ['status' => 'shortlisted', 'board_status' => null]);
+
+        $this->actingAs(User::factory()->create());
+
+        $response = $this->getJson('/api/v1/hr/jobs?status=active');
+
+        $response->assertStatus(200);
+        $data = collect($response->json('data'))->firstWhere('id', $job->id);
+
+        $this->assertNotNull($data);
+        $this->assertSame(3, $data['candidate_count']);
+        $this->assertNotEmpty($data['candidates_by_board_status']);
+        $this->assertSame(2, $data['candidates_by_board_status']['applied']);
+        $this->assertSame(1, $data['candidates_by_board_status']['shortlisted']);
     }
 
     public function test_jobs_board_status_counts_are_scoped_per_job(): void
@@ -191,10 +213,12 @@ class JobPostCandidateFilterTest extends TestCase
         $job = $this->makeJobPost();
         $this->makeCandidate($job, [
             'full_name' => 'Board Status Candidate',
+            'status' => 'applied',
             'board_status' => 'در حال بررسی',
         ]);
         $this->makeCandidate($job, [
             'full_name' => 'Null Board Status',
+            'status' => 'shortlisted',
             'board_status' => null,
         ]);
 
@@ -208,10 +232,45 @@ class JobPostCandidateFilterTest extends TestCase
         $withStatus = $rows->firstWhere('full_name', 'Board Status Candidate');
         $this->assertNotNull($withStatus);
         $this->assertSame('در حال بررسی', $withStatus['board_status']);
+        $this->assertSame('در حال بررسی', $withStatus['board_status_label']);
 
         $nullStatus = $rows->firstWhere('full_name', 'Null Board Status');
         $this->assertNotNull($nullStatus);
-        $this->assertNull($nullStatus['board_status']);
+        // Derived from internal status when board_status is null/empty so the
+        // kanban board can render cards before migration/backfill parity.
+        $this->assertSame('shortlisted', $nullStatus['board_status']);
+        $this->assertNotEmpty($nullStatus['board_status_label']);
+    }
+
+    public function test_kanban_job_route_returns_initial_job_marker_and_bypass_works_when_enabled(): void
+    {
+        $job = $this->makeJobPost(['title' => 'Deep Link Role', 'status' => 'active']);
+
+        // Default: no auth bypass, ensureOtp/admin protections apply for guests.
+        config(['hr.kanban_auth_bypass' => false]);
+        $this->get('/hr/kanban/job/' . $job->id)->assertRedirect('/chat');
+
+        // Enabled: temporary scoped bypass allows inspection without admin session.
+        config(['hr.kanban_auth_bypass' => true]);
+        $response = $this->get('/hr/kanban/job/' . $job->id);
+        $response->assertStatus(200);
+        $response->assertSee('kanban-initial-job-id', false);
+        $response->assertSee((string) $job->id, false);
+        $response->assertSee('window.__KANBAN_INITIAL_JOB_ID__', false);
+
+        // HR APIs needed by kanban should also be accessible under bypass.
+        $this->getJson('/api/v1/hr/jobs?status=active')->assertStatus(200);
+        $this->getJson('/api/v1/hr/candidates?job_post_id=' . $job->id . '&include_rejected=1')->assertStatus(200);
+    }
+
+    public function test_kanban_job_route_handles_unknown_job_gracefully(): void
+    {
+        config(['hr.kanban_auth_bypass' => true]);
+
+        $response = $this->get('/hr/kanban/job/999999');
+
+        $response->assertStatus(200);
+        $response->assertSee('kanban-initial-job-id', false);
     }
 
     public function test_candidate_profile_page_renders_html_for_a_candidate(): void

@@ -34,14 +34,55 @@ const ES_PAGE_SIZE = 20
 /* --- Job scoping (per-job board) --- */
 const jobs = ref([])
 const selectedJobId = ref(null)
+const initialJobId = ref(null)
 const jobStatus = ref('active')
 const jobsLoading = ref(false)
 const jobsError = ref('')
+let didApplyInitialJob = false
 
 const noJobs = computed(() => !jobsLoading.value && jobs.value.length === 0)
 
 const totalLabel = computed(() => (searchQuery.value.trim() ? 'نتایج جستجو' : 'مجموع کاندیدها'))
 const emptyState = computed(() => !loading.value && !error.value && total.value === 0)
+
+function readInitialJobId() {
+    if (typeof window === 'undefined') return null
+    const fromWindow = window.__KANBAN_INITIAL_JOB_ID__
+    if (fromWindow !== null && fromWindow !== undefined && fromWindow !== '') {
+        const n = Number(fromWindow)
+        if (Number.isFinite(n) && n > 0) return n
+    }
+    const meta = document.querySelector('meta[name="kanban-initial-job-id"]')
+    const fromMeta = meta?.getAttribute('content')
+    if (fromMeta) {
+        const n = Number(fromMeta)
+        if (Number.isFinite(n) && n > 0) return n
+    }
+    const root = document.getElementById('app')
+    const fromAttr = root?.getAttribute('data-initial-job-id')
+    if (fromAttr) {
+        const n = Number(fromAttr)
+        if (Number.isFinite(n) && n > 0) return n
+    }
+    const m = window.location.pathname.match(/\/hr\/kanban\/job\/(\d+)/)
+    if (m) {
+        const n = Number(m[1])
+        if (Number.isFinite(n) && n > 0) return n
+    }
+    return null
+}
+
+function syncJobUrl(id, mode = 'replace') {
+    if (typeof window === 'undefined' || !window.history) return
+    const desired = id ? `/hr/kanban/job/${id}` : '/hr/kanban'
+    if (window.location.pathname === desired) return
+    try {
+        if (mode === 'push') window.history.pushState({ jobId: id }, '', desired)
+        else window.history.replaceState({ jobId: id }, '', desired)
+    } catch (e) {
+        // ignore history errors in non-browser/test contexts
+    }
+}
 
 /**
  * Build the ordered list of kanban columns for the selected job.
@@ -53,7 +94,9 @@ const emptyState = computed(() => !loading.value && !error.value && total.value 
  */
 const columns = computed(() => {
     const job = jobs.value.find((j) => j.id === selectedJobId.value)
-    const counts = job?.candidates_by_board_status ?? {}
+    const counts = (job?.candidates_by_board_status && Object.keys(job.candidates_by_board_status).length > 0)
+        ? job.candidates_by_board_status
+        : (job?.candidates_by_status ?? {})
 
     const canonical = CANONICAL_BOARD_STATUSES
         .filter((c) => counts[c.key] !== undefined)
@@ -73,10 +116,18 @@ function emptyGrouped() {
     return g
 }
 
+function effectiveBoardStatus(c) {
+    const board = c?.board_status
+    if (typeof board === 'string' && board.trim() !== '') return board.trim()
+    const status = c?.status
+    if (typeof status === 'string' && status.trim() !== '') return status.trim()
+    return 'applied'
+}
+
 function group() {
     const g = emptyGrouped()
     candidates.value.forEach((c) => {
-        const status = c.board_status || c.status || 'applied'
+        const status = effectiveBoardStatus(c)
         if (!g[status]) g[status] = []
         g[status].push(c)
     })
@@ -213,9 +264,28 @@ async function loadJobs() {
     try {
         const data = await apiGet('/api/v1/hr/jobs?status=' + encodeURIComponent(jobStatus.value))
         jobs.value = Array.isArray(data.data) ? data.data : []
-        const stillPresent = jobs.value.some((j) => j.id === selectedJobId.value)
+        const availableIds = new Set(jobs.value.map((j) => j.id))
+
+        if (!didApplyInitialJob) {
+            const wanted = initialJobId.value
+            if (wanted !== null && availableIds.has(wanted)) {
+                selectedJobId.value = wanted
+                didApplyInitialJob = true
+            } else if (wanted !== null && jobStatus.value !== 'all') {
+                // Initial job may be inactive/closed; retry once with all jobs.
+                jobStatus.value = 'all'
+                jobsLoading.value = false
+                await loadJobs()
+                return
+            } else {
+                didApplyInitialJob = true
+            }
+        }
+
+        const stillPresent = availableIds.has(selectedJobId.value)
         if (!stillPresent) {
             selectedJobId.value = jobs.value.length ? jobs.value[0].id : null
+            if (selectedJobId.value !== null) syncJobUrl(selectedJobId.value, 'replace')
         }
     } catch (e) {
         console.error('Jobs load error:', e)
@@ -230,6 +300,7 @@ async function loadJobs() {
 function setJobStatus(status) {
     if (status === jobStatus.value) return
     jobStatus.value = status
+    didApplyInitialJob = true
     loadJobs()
 }
 
@@ -237,13 +308,15 @@ function setJobStatus(status) {
 function onSelectJob() {
     sqlPage.value = 1
     esOffset.value = 0
+    syncJobUrl(selectedJobId.value, 'replace')
 }
 
-watch(selectedJobId, () => {
+watch(selectedJobId, (id) => {
     candidates.value = []
     sqlPage.value = 1
     esOffset.value = 0
-    if (selectedJobId.value !== null) {
+    if (id !== null) {
+        syncJobUrl(id, 'replace')
         loadSql(true)
     } else {
         total.value = 0
@@ -251,6 +324,15 @@ watch(selectedJobId, () => {
         group()
     }
 })
+
+function onPopState() {
+    const id = readInitialJobId()
+    if (id !== null && jobs.value.some((j) => j.id === id)) {
+        selectedJobId.value = id
+    } else if (jobs.value.length) {
+        selectedJobId.value = jobs.value[0].id
+    }
+}
 
 function onScroll() {
     const nearBottom = (window.innerHeight + window.scrollY) >= (document.body.offsetHeight - 240)
@@ -426,13 +508,16 @@ async function renderCandidateWidget(query) {
 
 /* --- Lifecycle --- */
 onMounted(() => {
+    initialJobId.value = readInitialJobId()
     // Load jobs first; selecting one triggers the candidate load via watcher.
     loadJobs()
     window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('popstate', onPopState)
 })
 
 onUnmounted(() => {
     window.removeEventListener('scroll', onScroll)
+    window.removeEventListener('popstate', onPopState)
     if (searchTimer) clearTimeout(searchTimer)
 })
 </script>

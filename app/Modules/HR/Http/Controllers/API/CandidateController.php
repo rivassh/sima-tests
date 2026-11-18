@@ -67,9 +67,21 @@ class CandidateController extends Controller
         $data = collect($candidates->items())
             ->map(static function (Candidate $candidate): array {
                 $row = $candidate->toArray();
-                // Surface the job-board status on every row so the kanban board
-                // can group candidates by their JobVision application status.
-                $row['board_status'] = $row['board_status'] ?? null;
+
+                // Keep authoritative board_status when present; derive from
+                // internal status when null/empty so cards land in sensible
+                // columns before migration/backfill parity.
+                $rawBoard = $candidate->board_status;
+                $effectiveBoard = (is_string($rawBoard) && trim($rawBoard) !== '')
+                    ? trim($rawBoard)
+                    : $candidate->resolvedBoardStatus();
+
+                $row['board_status'] = $effectiveBoard;
+                $row['board_status_label'] = (is_string($rawBoard) && trim($rawBoard) !== '')
+                    ? trim($rawBoard)
+                    : Candidate::boardLabelForStatus($effectiveBoard);
+                $row['board_updated_at'] = $candidate->updated_at?->toIso8601String();
+                $row['source'] = $candidate->source;
 
                 return $row;
             })

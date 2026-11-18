@@ -67,6 +67,14 @@ class JobPostController extends Controller
                 $candidateCount += $count;
             }
 
+            // Fallback for empty/unmigrated/unbackfilled board_status: derive a
+            // usable board column map from internal statuses so the kanban can
+            // render columns/cards when candidates exist but board_status is
+            // missing. Authoritative board_status remains preferred when present.
+            if ($boardStatusCounts === [] && $candidateCount > 0) {
+                $boardStatusCounts = $this->boardStatusFallbackFromStatusCounts($statusCounts);
+            }
+
             return [
                 'id' => $job->id,
                 'title' => $job->title,
@@ -134,5 +142,37 @@ class JobPostController extends Controller
         }
 
         return $byJob;
+    }
+
+    /**
+     * Build a fallback board-status column map from internal status counts.
+     *
+     * @param array<string, int> $statusCounts
+     * @return array<string, int>
+     */
+    private function boardStatusFallbackFromStatusCounts(array $statusCounts): array
+    {
+        $map = [];
+
+        foreach (self::BOARD_STATUSES as $statusKey) {
+            $count = (int) ($statusCounts[$statusKey] ?? 0);
+            if ($count > 0) {
+                $map[$statusKey] = $count;
+            }
+        }
+
+        if ($map !== []) {
+            return $map;
+        }
+
+        foreach ($statusCounts as $statusKey => $count) {
+            $count = (int) $count;
+            if ($count <= 0 || $statusKey === 'archived' || $statusKey === '') {
+                continue;
+            }
+            $map[(string) $statusKey] = $count;
+        }
+
+        return $map;
     }
 }

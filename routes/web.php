@@ -51,22 +51,18 @@ Route::middleware('ensureOtp')->group(function () {
         })->name('hr.candidates');
 
         Route::get('candidates/{id}', function (\Illuminate\Http\Request $request, string $id) {
-            $user = $request->user();
-            if (! $user || ! (method_exists($user, 'hasRole') && $user->hasRole('admin'))) {
-                return redirect('/chat');
+            if (! config('hr.kanban_auth_bypass', false)) {
+                $user = $request->user();
+                if (! $user || ! (method_exists($user, 'hasRole') && $user->hasRole('admin'))) {
+                    return redirect('/chat');
+                }
             }
 
             return app(\App\Modules\HR\Http\Controllers\CandidateProfileController::class)->show($id);
         })->name('hr.candidates.show');
 
-        Route::get('kanban', function (\Illuminate\Http\Request $request) {
-            $user = $request->user();
-            if (! $user || ! (method_exists($user, 'hasRole') && $user->hasRole('admin'))) {
-                return redirect('/chat');
-            }
-
-            return view('hr.kanban');
-        })->name('hr.kanban');
+        Route::get('kanban', [\App\Modules\HR\Http\Controllers\HRKanbanViewController::class, 'show'])->name('hr.kanban');
+        Route::get('kanban/job/{jobPost}', [\App\Modules\HR\Http\Controllers\HRKanbanViewController::class, 'show'])->name('hr.kanban.job');
     });
 
     /*

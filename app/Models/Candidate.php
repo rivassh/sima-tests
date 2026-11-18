@@ -101,4 +101,42 @@ class Candidate extends Model
             $this->status = $status;
         }
     }
+
+    /**
+     * Resolve an effective board status for kanban grouping/display.
+     *
+     * When the authoritative JobVision `board_status` is present, it wins.
+     * Otherwise derive a sensible column key from the internal `status` so the
+     * board remains usable before migration/backfill parity.
+     */
+    public function resolvedBoardStatus(): string
+    {
+        $board = $this->board_status;
+        if (is_string($board) && trim($board) !== '') {
+            return trim($board);
+        }
+
+        $status = is_string($this->status) && $this->status !== '' ? $this->status : self::STATUS_APPLIED;
+
+        return in_array($status, [
+            self::STATUS_APPLIED,
+            self::STATUS_REVIEWED,
+            self::STATUS_SHORTLISTED,
+            self::STATUS_REJECTED,
+            self::STATUS_HIRED,
+        ], true) ? $status : self::STATUS_APPLIED;
+    }
+
+    public static function boardLabelForStatus(string $status): string
+    {
+        $labels = [
+            self::STATUS_APPLIED => 'درخواست داده',
+            self::STATUS_REVIEWED => 'بررسی شده',
+            self::STATUS_SHORTLISTED => 'شورت‌لیست',
+            self::STATUS_REJECTED => 'رد شده',
+            self::STATUS_HIRED => 'پذیرفته شده',
+        ];
+
+        return $labels[$status] ?? $status;
+    }
 }

@@ -44,6 +44,13 @@ class EnsureOtpAuthenticated
     {
         $path = $request->path();
 
+        // Temporary, tightly-scoped dev/debug bypass for HR kanban inspection.
+        // Never enable by default; scoped to kanban/candidate HR views and
+        // HR APIs required by the kanban board.
+        if ($this->isKanbanBypassAllowed($request, $path)) {
+            return $next($request);
+        }
+
         // Check if path matches an exempt route
         $isExempt = false;
         foreach ($this->exemptRoutes as $exempt) {
@@ -71,5 +78,33 @@ class EnsureOtpAuthenticated
 
         // For all other requests: redirect to chat page for OTP login
         return redirect('/chat')->withErrors('ورود از طریق کد تایید الزامی است.');
+    }
+
+    private function isKanbanBypassAllowed(Request $request, string $path): bool
+    {
+        if (! config('hr.kanban_auth_bypass', false)) {
+            return false;
+        }
+
+        $normalized = '/' . ltrim($path, '/');
+
+        if ($normalized === '/hr/kanban' || str_starts_with($normalized, '/hr/kanban/')) {
+            return true;
+        }
+
+        if ($normalized === '/hr/candidates' || str_starts_with($normalized, '/hr/candidates/')) {
+            return true;
+        }
+
+        // HR API endpoints used by the kanban board (jobs + candidates/search).
+        if ($request->is('api/v1/hr/jobs') || $request->is('api/v1/hr/jobs/*')) {
+            return true;
+        }
+
+        if ($request->is('api/v1/hr/candidates') || $request->is('api/v1/hr/candidates/*')) {
+            return true;
+        }
+
+        return false;
     }
 }

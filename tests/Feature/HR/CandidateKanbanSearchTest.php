@@ -113,14 +113,14 @@ class CandidateKanbanSearchTest extends TestCase
         $response->assertJsonPath('results.0.status', 'shortlisted');
     }
 
-    public function test_es_decorate_results_adds_board_status_when_missing(): void
+    public function test_es_decorate_results_derives_board_status_when_missing(): void
     {
         $this->mock(SearchService::class, function (Mockery\MockInterface $mock) {
             $mock->shouldReceive('searchCandidates')
                 ->once()
                 ->andReturn([
                     'results' => [
-                        ['id' => 'abc', 'full_name' => 'No Board Status'],
+                        ['id' => 'abc', 'full_name' => 'No Board Status', 'status' => 'shortlisted'],
                         ['id' => 'def', 'full_name' => 'With Board Status', 'board_status' => 'پذیرفته شده'],
                     ],
                     'total' => 2,
@@ -133,7 +133,8 @@ class CandidateKanbanSearchTest extends TestCase
         $response = $this->getJson('/api/v1/hr/candidates/search?q=test');
 
         $response->assertStatus(200);
-        $response->assertJsonPath('results.0.board_status', null);
+        $response->assertJsonPath('results.0.board_status', 'shortlisted');
+        $response->assertJsonPath('results.0.board_status_label', 'شورت‌لیست');
         $response->assertJsonPath('results.1.board_status', 'پذیرفته شده');
     }
 
@@ -295,14 +296,16 @@ class CandidateKanbanSearchTest extends TestCase
         $response->assertJsonPath('meta.total', 2);
     }
 
-    public function test_sql_fallback_includes_board_status_in_results(): void
+    public function test_sql_fallback_includes_derived_board_status_when_missing(): void
     {
         $this->makeCandidate([
             'full_name' => 'Board Status One',
+            'status' => 'applied',
             'board_status' => 'در حال بررسی',
         ]);
         $this->makeCandidate([
             'full_name' => 'Board Status Two',
+            'status' => 'shortlisted',
             'board_status' => null,
         ]);
 
@@ -324,6 +327,7 @@ class CandidateKanbanSearchTest extends TestCase
 
         $two = $rows->firstWhere('full_name', 'Board Status Two');
         $this->assertNotNull($two);
-        $this->assertNull($two['board_status']);
+        $this->assertSame('shortlisted', $two['board_status']);
+        $this->assertNotEmpty($two['board_status_label']);
     }
 }

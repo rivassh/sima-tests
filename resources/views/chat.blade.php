@@ -2460,11 +2460,15 @@
             if (confirm('آیا از پاک کردن تاریخچه مطمئن هستید؟')) {
                 history = [];
                 currentChatId = null;
-                // Keep the previous /chat/{id} entry in the session history so
-                // the user can navigate back to the conversation they left.
-                if (window.location.pathname !== '/chat') {
-                    window.history.pushState({}, '', '/chat');
-                }
+                // Generate a new unique chat ID and URL for the fresh conversation.
+                // This ensures every new chat gets its own address immediately,
+                // making it reachable via browser back/forward navigation.
+                const newId = (window.crypto && typeof window.crypto.randomUUID === 'function')
+                    ? window.crypto.randomUUID()
+                    : 'c-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+                currentChatId = newId;
+                const target = CHAT_PATH_PREFIX + encodeURIComponent(newId);
+                window.history.pushState({ chatId: newId }, '', target);
                 showEmptyState();
             }
         }
@@ -2527,6 +2531,18 @@
 
     // Restore UI state based on stored token on page load.
     checkAuth();
+
+    // Assign a unique URL to every new chat session immediately.
+    // If the user lands on /chat without a chat ID, generate one so the
+    // conversation is addressable and supports browser back/forward navigation.
+    if (!chatIdFromPath(window.location.pathname) && !INITIAL_CHAT_ID) {
+        const newId = (window.crypto && typeof window.crypto.randomUUID === 'function')
+            ? window.crypto.randomUUID()
+            : 'c-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+        currentChatId = newId;
+        const target = CHAT_PATH_PREFIX + encodeURIComponent(newId);
+        window.history.replaceState({ chatId: newId }, '', target);
+    }
 
     // Restore the conversation referenced by the URL (/chat/{id}), if any.
     const initialChatId = chatIdFromPath(window.location.pathname) || INITIAL_CHAT_ID;
