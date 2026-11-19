@@ -25,6 +25,9 @@ class GuardrailSettingsController extends Controller
         'faq_enabled' => 'FAQ Interception',
         'cost_guard_enabled' => 'Cost Budget Guard',
         'candidate_names_enabled' => 'Candidate Names Detection',
+        'candidate_name_searchable' => 'Candidate Name Searchable',
+        'candidate_name_sendable_to_llm' => 'Candidate Name Sendable to LLM',
+        'candidate_name_displayable' => 'Candidate Name Displayable',
     ];
 
     protected GuardrailSettingsManager $settings;

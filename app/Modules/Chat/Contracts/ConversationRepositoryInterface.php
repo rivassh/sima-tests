@@ -45,4 +45,24 @@ interface ConversationRepositoryInterface
      * @param  array<string, mixed>  $context
      */
     public function saveContext(int $conversationId, array $context): void;
+
+    /**
+     * Search conversations for a user, optionally filtered by message metadata.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return \Illuminate\Database\Eloquent\Collection<int, ChatConversation>
+     */
+    public function searchConversations(string $userId, array $filters = [], int $limit = 20);
+
+    /**
+     * Get a conversation with its messages if owned by the given user.
+     *
+     * @return object|null
+     */
+    public function getConversationWithMessages(int $conversationId, string $userId, int $limit): ?object;
+
+    /**
+     * Delete a conversation and its messages if owned by the given user.
+     */
+    public function deleteConversation(int $conversationId, string $userId): bool;
 }

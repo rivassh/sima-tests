@@ -11,11 +11,13 @@ use App\Modules\Chat\Models\ChatConversation;
 use App\Modules\Chat\Repositories\PromptRepository;
 use App\Modules\Chat\Services\ChatQueryService;
 use App\Modules\Chat\Services\ConversationHistoryService;
+use App\Modules\Chat\Services\DomainRegistry;
 use App\Modules\Chat\Services\IntentParser;
 use App\Modules\Chat\Services\LLMClassifier;
 use App\Modules\Chat\Services\PromptBuilder;
 use App\Modules\Chat\Services\TopicRegistry;
 use App\Modules\Chat\Tools\ToolRegistry;
+use Mockery;
 use Tests\TestCase;
 
 /**
@@ -41,6 +43,8 @@ class ChatQueryServiceResponsePathTest extends TestCase
 
     protected ChatQueryService $service;
 
+    protected DomainRegistry $domainRegistry;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -51,10 +55,12 @@ class ChatQueryServiceResponsePathTest extends TestCase
         $intentParser = new IntentParser;
         $retriever = $this->createMock(RagRetrieverInterface::class);
         $promptBuilder = new PromptBuilder($retriever);
+        $this->domainRegistry = new DomainRegistry;
         $llmClassifier = new LLMClassifier(
             $this->mockProvider,
             new PromptRepository(300),
-            $intentParser
+            $intentParser,
+            $this->domainRegistry
         );
 
         $conversation = new ChatConversation;
@@ -79,7 +85,13 @@ class ChatQueryServiceResponsePathTest extends TestCase
 
         $this->history = new ConversationHistoryService($this->mockRepo);
         $this->toolRegistry = new ToolRegistry;
-        $this->topicRegistry = new TopicRegistry;
+        $this->topicRegistry = Mockery::mock(TopicRegistry::class);
+        $this->topicRegistry->shouldReceive('firstEnabledSlug')->andReturn('recruitment');
+        $this->topicRegistry->shouldReceive('get')->with('recruitment')->andReturn([
+            'allowed_tools' => ['retrieve_context', 'vector_search', 'hybrid_search', 'candidates', 'screen_candidate', 'test_tool'],
+            'default_collection' => 'jobvision-chat',
+        ]);
+        $this->topicRegistry->shouldReceive('resolveCollection')->andReturn('jobvision-chat');
 
         $this->service = new ChatQueryService(
             $this->mockProvider,
@@ -89,8 +101,15 @@ class ChatQueryServiceResponsePathTest extends TestCase
             $retriever,
             $this->history,
             $this->toolRegistry,
-            $this->topicRegistry
+            $this->topicRegistry,
+            $this->domainRegistry
         );
+    }
+
+    protected function tearDown(): void
+    {
+        Mockery::close();
+        parent::tearDown();
     }
 
     protected function cotResponse(string $content): array
@@ -209,10 +228,12 @@ class ChatQueryServiceResponsePathTest extends TestCase
         $repo->method('resolveConversation')->willReturn(new ChatConversation);
         $repo->method('recentMessages')->willReturn([]);
         $history = new ConversationHistoryService($repo);
+        $domainRegistry = new DomainRegistry;
         $llmClassifier = new LLMClassifier(
             $this->mockProvider,
             new PromptRepository(300),
-            new IntentParser
+            new IntentParser,
+            $domainRegistry
         );
 
         $service = new ChatQueryService(
@@ -223,7 +244,8 @@ class ChatQueryServiceResponsePathTest extends TestCase
             $retriever,
             $history,
             new ToolRegistry,
-            new TopicRegistry
+            new TopicRegistry,
+            $domainRegistry
         );
 
         $this->mockProvider->expects($this->atLeastOnce())

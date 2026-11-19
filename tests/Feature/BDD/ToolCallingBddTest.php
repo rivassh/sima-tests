@@ -146,7 +146,12 @@ class ToolCallingBddTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertJsonPath('data.choices.0.message.content', 'Here is the candidate table: | Name | Score |');
-        $this->assertCount(2, $captured);
+        
+        // Filter to only completion requests (those with tools), not classifier requests
+        $completionRequests = array_filter($captured, function ($req) {
+            return isset($req['tools']) && is_array($req['tools']);
+        });
+        $this->assertCount(2, $completionRequests);
     }
 
     #[Test]

@@ -47,6 +47,9 @@ class GuardrailSettingsManager
         'faq_enabled',
         'cost_guard_enabled',
         'candidate_names_enabled',
+        'candidate_name_searchable',
+        'candidate_name_sendable_to_llm',
+        'candidate_name_displayable',
     ];
 
     /**
@@ -132,6 +135,10 @@ class GuardrailSettingsManager
      * using `rules_json.allowed_intents`: a listed intent is enabled even when
      * the global flag is off, while any other intent falls back to the global
      * flag. Keys without an allowlist ignore the intent entirely.
+     *
+     * The new candidate name policy keys (`candidate_name_searchable`,
+     * `candidate_name_sendable_to_llm`, `candidate_name_displayable`) are
+     * simple boolean flags without intent-based overrides.
      *
      * @param  string  $key  Setting key (e.g. 'pii_enabled')
      * @param  string|null  $intent  Detected conversation intent, when known

@@ -11,7 +11,7 @@ return [
             'collections' => ['jobvision-chat', 'candidates'],
             'prompt_base_slug' => 'base.persona',
             'prompt_classifier_slug' => 'classifier.intent',
-            'allowed_tools' => ['retrieve_context', 'vector_search', 'hybrid_search', 'candidates', 'screen_candidate'],
+            'allowed_tools' => ['retrieve_context', 'vector_search', 'hybrid_search', 'candidates', 'screen_candidate', 'render_dynamic_ui'],
             'examples' => [
                 'چه شغل‌های فعالی داریم؟',
                 'تعداد متقاضیان آگهی X چقدر است؟',

@@ -14,6 +14,7 @@ use App\Modules\Chat\Repositories\DatabaseConversationRepository;
 use App\Modules\Chat\Repositories\PromptRepository;
 use App\Modules\Chat\Services\ChatQueryService;
 use App\Modules\Chat\Services\ConversationHistoryService;
+use App\Modules\Chat\Services\DomainRegistry;
 use App\Modules\Chat\Services\IntentParser;
 use App\Modules\Chat\Services\LLMClassifier;
 use App\Modules\Chat\Services\PromptBuilder;
@@ -240,7 +241,7 @@ class ToolCallingSpecTest extends TestCase
             ->once()
             ->andReturn($this->toolCallResponse('boom', '{}'));
 
-        $service = $this->service($provider, $registry);
+        $service = $this->service($provider, $registry, ['boom']);
         $response = $service->completeWithTools(
             messages: [['role' => 'user', 'content' => 'run boom']],
             model: 'test-model',
@@ -445,7 +446,7 @@ class ToolCallingSpecTest extends TestCase
         $provider->shouldReceive('complete')
             ->andReturn($this->textResponse(''));
 
-        $service = $this->service($provider, $registry);
+        $service = $this->service($provider, $registry, ['calculate_vat']);
         $response = $service->completeWithTools(
             messages: [['role' => 'user', 'content' => 'calculate 10']],
             model: 'test-model',
@@ -491,7 +492,7 @@ class ToolCallingSpecTest extends TestCase
         $provider->shouldReceive('complete')
             ->andReturn($this->textResponse('Reasoning about the answer. We need to call more tools.'));
 
-        $service = $this->service($provider, $registry);
+        $service = $this->service($provider, $registry, ['calculate_vat']);
         $response = $service->completeWithTools(
             messages: [['role' => 'user', 'content' => 'calculate 10']],
             model: 'test-model',
@@ -537,7 +538,7 @@ class ToolCallingSpecTest extends TestCase
         $provider->shouldReceive('complete')
             ->andReturn($this->textResponse('final answer'));
 
-        $service = $this->service($provider, $registry);
+        $service = $this->service($provider, $registry, ['calculate_vat']);
         $response = $service->completeWithTools(
             messages: [['role' => 'user', 'content' => 'calculate 10']],
             model: 'test-model',
@@ -584,7 +585,7 @@ class ToolCallingSpecTest extends TestCase
                 return $this->textResponse('done');
             });
 
-        $service = $this->service($provider, $registry);
+        $service = $this->service($provider, $registry, ['calculate_vat']);
         $service->completeWithTools(
             messages: [['role' => 'user', 'content' => 'calculate 10']],
             model: 'test-model',
@@ -644,7 +645,7 @@ class ToolCallingSpecTest extends TestCase
                 return $this->textResponse('done');
             });
 
-        $service = $this->service($provider, $registry);
+        $service = $this->service($provider, $registry, ['candidate_lookup']);
         $events = iterator_to_array($service->completeWithToolsStreaming(
             messages: [['role' => 'user', 'content' => 'lookup candidate']],
             model: 'test-model',
@@ -666,7 +667,7 @@ class ToolCallingSpecTest extends TestCase
         $this->assertStringNotContainsString('ali@example.com', json_encode($toolEnd));
     }
 
-    protected function service(ChatProviderInterface $provider, ToolRegistry $registry): ChatQueryService
+    protected function service(ChatProviderInterface $provider, ToolRegistry $registry, array $allowedTools = []): ChatQueryService
     {
         $repository = Mockery::mock(ConversationRepositoryInterface::class);
         $conversation = new ChatConversation;
@@ -682,11 +683,21 @@ class ToolCallingSpecTest extends TestCase
         $history = new ConversationHistoryService($repository);
         $retriever = Mockery::mock(RagRetrieverInterface::class);
         $promptBuilder = new PromptBuilder($retriever);
+        $domainRegistry = new DomainRegistry;
         $llmClassifier = new LLMClassifier(
             $provider,
             new PromptRepository(300),
             new IntentParser,
+            $domainRegistry,
         );
+
+        $topicRegistry = Mockery::mock(TopicRegistry::class);
+        $topicRegistry->shouldReceive('firstEnabledSlug')->andReturn('recruitment');
+        $topicRegistry->shouldReceive('get')->with('recruitment')->andReturn([
+            'allowed_tools' => array_merge(['retrieve_context', 'vector_search', 'hybrid_search', 'candidates', 'screen_candidate'], $allowedTools),
+            'default_collection' => 'jobvision-chat',
+        ]);
+        $topicRegistry->shouldReceive('resolveCollection')->andReturn('jobvision-chat');
 
         return new ChatQueryService(
             llmProvider: $provider,
@@ -696,7 +707,8 @@ class ToolCallingSpecTest extends TestCase
             retriever: $retriever,
             history: $history,
             toolRegistry: $registry,
-            topicRegistry: new TopicRegistry,
+            topicRegistry: $topicRegistry,
+            domainRegistry: $domainRegistry,
         );
     }
 

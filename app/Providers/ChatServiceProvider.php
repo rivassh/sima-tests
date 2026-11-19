@@ -10,6 +10,7 @@ use App\Modules\Chat\Contracts\CollectionRegistryInterface;
 use App\Modules\Chat\Contracts\ConversationRepositoryInterface;
 use App\Modules\Chat\Contracts\EmbeddingProviderInterface;
 use App\Modules\Chat\Contracts\RagRetrieverInterface;
+use App\Modules\Chat\Domains\Talent\TalentDomainProvider;
 use App\Modules\Chat\Rag\CollectionRegistry;
 use App\Modules\Chat\Rag\DatabaseRetrieval;
 use App\Modules\Chat\Rag\DocumentChunker;
@@ -22,7 +23,9 @@ use App\Modules\Chat\Services\ChatObservability;
 use App\Modules\Chat\Services\ChatQueryService;
 use App\Modules\Chat\Services\CollectionIndexer;
 use App\Modules\Chat\Services\ConversationHistoryService;
+use App\Modules\Chat\Services\DomainRegistry;
 use App\Modules\Chat\Services\Embedding\HashingEmbeddingProvider;
+use App\Modules\Chat\Services\GuardrailSettingsManager;
 use App\Modules\Chat\Services\IntentParser;
 use App\Modules\Chat\Services\JobProfileRegistry;
 use App\Modules\Chat\Services\LLMClassifier;
@@ -103,13 +106,37 @@ class ChatServiceProvider extends ServiceProvider
             return new PromptRepository((int) config('chat.prompts.cache_ttl', 300));
         });
 
+        // Domain Registry (singleton, registered once at boot)
+        $this->app->singleton(DomainRegistry::class, function ($app) {
+            return new DomainRegistry;
+        });
+
+        // Talent Domain Provider - registered in DomainRegistry
+        $this->app->singleton(TalentDomainProvider::class, function ($app) {
+            return new TalentDomainProvider;
+        });
+
+        // Register domain providers and their tools
+        $this->app->booted(function ($app) {
+            $domainRegistry = $app->make(DomainRegistry::class);
+            $toolRegistry = $app->make(ToolRegistry::class);
+
+            // Register Talent domain provider
+            $talentProvider = $app->make(TalentDomainProvider::class);
+            $domainRegistry->register($talentProvider->domain(), $talentProvider);
+            $talentProvider->registerTools($toolRegistry);
+
+            // Future domain providers would be registered here similarly
+        });
+
         // LLM intent classifier — low-temperature JSON classification with
-        // deterministic fallback.
+        // deterministic fallback. Uses DomainRegistry for dynamic intent list.
         $this->app->bind(LLMClassifier::class, function ($app) {
             return new LLMClassifier(
                 $app->make(ChatProviderInterface::class),
                 $app->make(PromptRepository::class),
-                $app->make(IntentParser::class)
+                $app->make(IntentParser::class),
+                $app->make(DomainRegistry::class),
             );
         });
 
@@ -126,22 +153,18 @@ class ChatServiceProvider extends ServiceProvider
         });
 
         // Tool registry (singleton so tools persist across the request).
-        // Existing tools are registered via their ToolInterface implementations
-        // so the orchestrator can treat every tool uniformly.
+        // Tools are registered via DomainProvider::registerTools() at boot time.
+        // General/search tools are registered here directly.
         $this->app->singleton(ToolRegistry::class, function ($app) {
             $registry = new ToolRegistry($app->make(Repository::class));
 
-            $candidatesTool = new CandidatesTool;
-            $registry->registerTool($candidatesTool);
-            $screenTool = $app->make(ScreenCandidateTool::class);
-            $registry->registerTool($screenTool);
+            // General/UI tools
             $renderTool = new RenderDynamicUiTool;
             $registry->registerTool($renderTool);
             $retrieveTool = new RetrieveContextTool($app->make(PromptBuilder::class));
             $registry->registerTool($retrieveTool);
 
-            // Vector search tools — semantic (pgvector) and hybrid (keyword +
-            // vector with RRF fusion) search over any registered collection.
+            // Search tools — semantic (pgvector) and hybrid (keyword + vector with RRF fusion)
             $registry->registerTool(new VectorSearchTool(
                 $app->make(VectorRetrieval::class),
                 $app->make(CollectionRegistryInterface::class),
@@ -151,11 +174,9 @@ class ChatServiceProvider extends ServiceProvider
                 $app->make(CollectionRegistryInterface::class),
             ));
 
-            // Job analysis — parses a free-form job description into the
-            // requirements matrix consumed by the `candidates` tool.
-            $registry->registerTool(new JobAnalysisTool(
-                $app->make(ChatProviderInterface::class),
-            ));
+            // Talent tools (candidates, screen_candidate, job_analysis) are registered
+            // via TalentDomainProvider::registerTools() in the booted callback above.
+            // Do NOT register them here to avoid double registration.
 
             return $registry;
         });
@@ -172,7 +193,7 @@ class ChatServiceProvider extends ServiceProvider
 
         // ToolSanitizer — sanitizes tool results before sending them to the model.
         $this->app->bind(ToolSanitizer::class, function ($app) {
-            return new ToolSanitizer;
+            return new ToolSanitizer($app->make(GuardrailSettingsManager::class));
         });
 
         // Chat Query Service (orchestrator)
@@ -186,6 +207,7 @@ class ChatServiceProvider extends ServiceProvider
                 history: $app->make(ConversationHistoryService::class),
                 toolRegistry: $app->make(ToolRegistry::class),
                 topicRegistry: $app->make(TopicRegistry::class),
+                domainRegistry: $app->make(DomainRegistry::class),
                 observability: $app->make(ChatObservability::class),
                 sanitizer: $app->make(ToolSanitizer::class),
             );

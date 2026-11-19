@@ -174,10 +174,11 @@ class ToolRegistry
      *   1. Reject unknown tools.
      *   2. Validate arguments against the strict JSON Schema.
      *   3. Verify authorization.
-     *   4. Execute inside Laravel.
+     *   4. Check allowed_tools from context (domain enforcement).
+     *   5. Execute inside Laravel.
      *
      * @param  array<string, mixed>  $arguments
-     * @param  mixed  $context  Authorization context (authenticated user, tenant, role).
+     * @param  mixed  $context  Authorization context (authenticated user, tenant, role, allowed_tools).
      *
      * @throws UnknownToolException When the tool is not registered or disabled.
      * @throws ToolValidationException When arguments fail schema validation.
@@ -190,6 +191,12 @@ class ToolRegistry
         }
 
         $tool = $this->get($name);
+
+        // Domain enforcement: if context has allowed_tools, tool must be in the list
+        $allowedTools = $this->extractAllowedTools($context);
+        if ($allowedTools !== null && ! in_array($name, $allowedTools, true)) {
+            throw new ToolAuthorizationException($name);
+        }
 
         $errors = $this->validateArguments($name, $arguments);
         if ($errors !== []) {
@@ -220,10 +227,34 @@ class ToolRegistry
     }
 
     /**
+     * Extract allowed_tools from context.
+     *
+     * Context can be:
+     * - array with 'allowed_tools' key
+     * - null (no restriction)
+     *
+     * @param mixed $context
+     * @return array<int, string>|null
+     */
+    protected function extractAllowedTools(mixed $context): ?array
+    {
+        if (! is_array($context)) {
+            return null;
+        }
+
+        $allowed = $context['allowed_tools'] ?? null;
+        if (! is_array($allowed)) {
+            return null;
+        }
+
+        return array_values(array_filter($allowed, 'is_string'));
+    }
+
+    /**
      * The list of OpenAI tool definitions for every enabled and authorized tool.
      * This is what gets sent to the LLM inside the `tools` array.
      *
-     * @param  mixed  $context  Authorization context (authenticated user, tenant, role).
+     * @param  mixed  $context  Authorization context (authenticated user, tenant, role, allowed_tools).
      * @param  string|null  $domain  When given, only tools in this domain (plus
      *                               domain-agnostic "general" tools) are exported.
      * @param  bool  $withProtocol  When true, each function definition also
@@ -236,8 +267,15 @@ class ToolRegistry
     {
         $out = [];
 
+        $allowedTools = $this->extractAllowedTools($context);
+
         foreach ($this->tools as $name => $tool) {
             if (! $this->isEnabled($name)) {
+                continue;
+            }
+
+            // Domain enforcement: if allowed_tools is provided, only export tools in the list
+            if ($allowedTools !== null && ! in_array($name, $allowedTools, true)) {
                 continue;
             }
 

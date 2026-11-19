@@ -1,507 +1,1271 @@
 {
-    "version": "1.1.0-dev.152+99bc991",
-    "commit": "99bc991",
-    "count": 152,
+    "version": "1.1.0-dev.158+25b85f1",
+    "commit": "25b85f1",
+    "count": 158,
     "history": [
+        {
+            "hash": "25b85f1",
+            "date": "2026-11-18",
+            "subject": "test(chat): cover intent-aware guardrails and pin telescope to sqlite in tests",
+            "subject_fa": "افزودن تست برای گاردریل‌های مبتنی بر نیت و اجرای Telescope روی SQLite در تست‌ها",
+            "date_fa": "۲۷ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۷"
+        },
+        {
+            "hash": "bd5805f",
+            "date": "2026-11-18",
+            "subject": "feat(chat): candidate-name privacy via guardrail + DB-backed topic registry",
+            "subject_fa": "افزودن حریم خصوصی نام کاندیدا با گاردریل و رجیستری موضوعات مبتنی بر دیتابیس",
+            "date_fa": "۲۷ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۷"
+        },
+        {
+            "hash": "a545f0b",
+            "date": "2026-11-18",
+            "subject": "docs(changelog): record unfinished work audit and HR kanban per-job updates",
+            "subject_fa": "ثبت ممیزی کارهای ناتمام و به‌روزرسانی‌های کانبان به تفکیک شغل در تغییرات",
+            "date_fa": "۲۷ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۷"
+        },
+        {
+            "hash": "e3a151b",
+            "date": "2026-11-18",
+            "subject": "feat(search): add Elasticsearch search stack with indexer, adapters and chat/admin auth",
+            "subject_fa": "افزودن زیرساخت جست‌وجوی Elasticsearch همراه ایندکسر، آداپتورها و احراز هویت چت و مدیر",
+            "date_fa": "۲۷ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۷"
+        },
+        {
+            "hash": "6799f55",
+            "date": "2026-11-18",
+            "subject": "fix(auth): establish web session on OTP login and restrict kanban to admin",
+            "subject_fa": "ایجاد نشست وب هنگام ورود با رمز یکبارمصرف و محدود کردن کانبان به مدیر",
+            "date_fa": "۲۷ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۷"
+        },
+        {
+            "hash": "f2a7d69",
+            "date": "2026-11-18",
+            "subject": "feat(hr): add board_status job-board columns and complete per-job kanban profile",
+            "subject_fa": "افزودن ستون‌های وضعیت آگهی شغلی و تکمیل پروفایل کانبان هر شغل",
+            "date_fa": "۲۷ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۷"
+        },
         {
             "hash": "99bc991",
             "date": "2026-11-17",
-            "subject": "fix(api): validate Sanctum tokens on hr API routes (401 on /api/v1/hr/candidates)"
+            "subject": "fix(api): validate Sanctum tokens on hr API routes (401 on /api/v1/hr/candidates)",
+            "subject_fa": "اعتبارسنجی توکن‌های Sanctum در مسیرهای API منابع انسانی (رفع خطای ۴۰۱)",
+            "date_fa": "۲۶ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۶"
         },
         {
             "hash": "9ea906f",
             "date": "2026-11-17",
-            "subject": "feat(collections): add collections:create artisan command"
+            "subject": "feat(collections): add collections:create artisan command",
+            "subject_fa": "افزودن دستور artisan برای ساخت مجموعه",
+            "date_fa": "۲۶ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۶"
         },
         {
             "hash": "18e88ac",
             "date": "2026-11-17",
-            "subject": "feat(hr): add kanban board with circular chat widget and generative UI"
+            "subject": "feat(hr): add kanban board with circular chat widget and generative UI",
+            "subject_fa": "افزودن بورد کانبان با ویجت چت شناور و رابط کاربری مولد",
+            "date_fa": "۲۶ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۶"
         },
         {
             "hash": "a28c840",
             "date": "2026-11-17",
-            "subject": "feat(topics): add topics:create artisan command"
+            "subject": "feat(topics): add topics:create artisan command",
+            "subject_fa": "افزودن دستور artisan برای ساخت موضوع",
+            "date_fa": "۲۶ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۶"
         },
         {
             "hash": "a923965",
             "date": "2026-11-17",
-            "subject": "feat(chat): modular prompt architecture + tool_loop limit fix"
+            "subject": "feat(chat): modular prompt architecture + tool_loop limit fix",
+            "subject_fa": "معماری ماژولار پرامپت و رفع محدودیت حلقه ابزارها",
+            "date_fa": "۲۶ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۶"
         },
         {
             "hash": "c3af439",
             "date": "2026-11-17",
-            "subject": "repair tools"
+            "subject": "repair tools",
+            "subject_fa": "اصلاح ابزارها",
+            "date_fa": "۲۶ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۶"
         },
         {
             "hash": "1d2f92d",
             "date": "2026-11-17",
-            "subject": "new tools"
+            "subject": "new tools",
+            "subject_fa": "افزودن ابزارهای جدید",
+            "date_fa": "۲۶ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۶"
         },
         {
             "hash": "34656e6",
             "date": "2026-11-17",
-            "subject": "fix(chat): add reasoning_details to forbidden fields, fix frontend regressions"
+            "subject": "fix(chat): add reasoning_details to forbidden fields, fix frontend regressions",
+            "subject_fa": "افزودن جزئیات استدلال به فیلدهای ممنوع و رفع خطاهای ظاهری فرانت‌اند",
+            "date_fa": "۲۶ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۶"
         },
         {
             "hash": "56b55a3",
             "date": "2026-11-16",
-            "subject": "repair screening"
+            "subject": "repair screening",
+            "subject_fa": "اصلاح سامانه غربالگری",
+            "date_fa": "۲۵ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۵"
         },
         {
             "hash": "419b275",
             "date": "2026-11-16",
-            "subject": "feat(chat): canonical safe progress statuses and reasoning hardening"
+            "subject": "feat(chat): canonical safe progress statuses and reasoning hardening",
+            "subject_fa": "وضعیت‌های پیشرفت ایمن استاندارد و سخت‌سازی استدلال",
+            "date_fa": "۲۵ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۵"
         },
         {
             "hash": "4f0d5f4",
             "date": "2026-11-15",
-            "subject": "feat(chat): implement backward-compatible native tool calling"
+            "subject": "feat(chat): implement backward-compatible native tool calling",
+            "subject_fa": "پیاده‌سازی فراخوانی بومی ابزارها با حفظ سازگاری",
+            "date_fa": "۲۴ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۴"
         },
         {
             "hash": "477ce2f",
             "date": "2026-11-15",
-            "subject": "new implementaion"
+            "subject": "new implementaion",
+            "subject_fa": "پیاده‌سازی جدید",
+            "date_fa": "۲۴ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۴"
         },
         {
             "hash": "58c21c1",
             "date": "2026-11-14",
-            "subject": "merge(main): merge origin/main into develop"
+            "subject": "merge(main): merge origin/main into develop",
+            "subject_fa": "ادغام شاخه main در develop",
+            "date_fa": "۲۳ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۳"
         },
         {
             "hash": "ab51050",
             "date": "2026-11-14",
-            "subject": "repair auth"
+            "subject": "repair auth",
+            "subject_fa": "اصلاح احراز هویت",
+            "date_fa": "۲۳ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۳"
         },
         {
             "hash": "9cfabef",
             "date": "2026-11-14",
-            "subject": "chat.blade.php: fix HTML entities in JS strings"
+            "subject": "chat.blade.php: fix HTML entities in JS strings",
+            "subject_fa": "رفع کدهای HTML در رشته‌های جاوااسکریپت صفحه چت",
+            "date_fa": "۲۳ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۳"
         },
         {
             "hash": "04d70b7",
             "date": "2026-11-14",
-            "subject": "chat.blade.php: fix JS syntax issues"
+            "subject": "chat.blade.php: fix JS syntax issues",
+            "subject_fa": "رفع خطاهای نحوی جاوااسکریپت صفحه چت",
+            "date_fa": "۲۳ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۳"
         },
         {
             "hash": "3358468",
             "date": "2026-11-14",
-            "subject": "docker-compose: read all env vars from .env with defaults"
+            "subject": "docker-compose: read all env vars from .env with defaults",
+            "subject_fa": "خواندن همه متغیرهای محیطی از فایل .env با مقادیر پیش‌فرض",
+            "date_fa": "۲۳ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۳"
         },
         {
             "hash": "c5496e4",
             "date": "2026-11-14",
-            "subject": "refactor: add master layout with env-toggled debug and clarity"
+            "subject": "refactor: add master layout with env-toggled debug and clarity",
+            "subject_fa": "افزودن قالب اصلی با اشکال‌زدایی وابسته به محیط",
+            "date_fa": "۲۳ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۳"
         },
         {
             "hash": "4f0c7e0",
             "date": "2026-11-14",
-            "subject": "chore: replace brand/new assets with current brand images"
+            "subject": "chore: replace brand/new assets with current brand images",
+            "subject_fa": "جایگزینی دارایی‌های برند با تصاویر فعلی برند",
+            "date_fa": "۲۳ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۳"
         },
         {
             "hash": "f2a6713",
             "date": "2026-11-14",
-            "subject": "fix: parse chat last_sync_at aggregate before formatting"
+            "subject": "fix: parse chat last_sync_at aggregate before formatting",
+            "subject_fa": "تبدیل مقدار آخرین همگام‌سازی چت پیش از قالب‌بندی",
+            "date_fa": "۲۳ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۳"
         },
         {
             "hash": "de69944",
             "date": "2026-11-14",
-            "subject": "refactor: extract debug widget script to reusable Blade component"
+            "subject": "refactor: extract debug widget script to reusable Blade component",
+            "subject_fa": "انتقال اسکریپت ویجت اشکال‌زدایی به کامپوننت قابل استفاده مجدد Blade",
+            "date_fa": "۲۳ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۳"
         },
         {
             "hash": "cfdbab1",
             "date": "2026-11-14",
-            "subject": "fix: make /api/v1/app/version endpoint public to fix 401/HTML response issue"
+            "subject": "fix: make /api/v1/app/version endpoint public to fix 401/HTML response issue",
+            "subject_fa": "عمومی کردن نقطه پایانی نسخه برنامه برای رفع خطای ۴۰۱",
+            "date_fa": "۲۳ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۳"
         },
         {
             "hash": "95d0412",
             "date": "2026-11-11",
-            "subject": "docs(screening): v3.0 SPEC, RUNBOOK, STAGE evidence checklist (TASK-107)"
+            "subject": "docs(screening): v3.0 SPEC, RUNBOOK, STAGE evidence checklist (TASK-107)",
+            "subject_fa": "مستندات غربالگری نسخه ۳: مشخصات، راهنمای اجرا و چک‌لیست شواهد",
+            "date_fa": "۲۰ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۰"
         },
         {
             "hash": "c59a636",
             "date": "2026-11-11",
-            "subject": "feat(screening): v3.0 security/privacy/abuse hardening (TASK-106)"
+            "subject": "feat(screening): v3.0 security/privacy/abuse hardening (TASK-106)",
+            "subject_fa": "سخت‌سازی امنیت، حریم خصوصی و جلوگیری از سوءاستفاده در غربالگری نسخه ۳",
+            "date_fa": "۲۰ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۰"
         },
         {
             "hash": "b4e3007",
             "date": "2026-11-11",
-            "subject": "feat(screening): v3.0 API controller exposure (TASK-105)"
+            "subject": "feat(screening): v3.0 API controller exposure (TASK-105)",
+            "subject_fa": "افزودن کنترلر API غربالگری نسخه ۳",
+            "date_fa": "۲۰ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۰"
         },
         {
             "hash": "0a35f2f",
             "date": "2026-11-11",
-            "subject": "feat(screening): v3.0 SIMA integration adapter (TASK-104)"
+            "subject": "feat(screening): v3.0 SIMA integration adapter (TASK-104)",
+            "subject_fa": "آداپتور یکپارچه‌سازی سامانه غربالگری نسخه ۳ با سیما",
+            "date_fa": "۲۰ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۰"
         },
         {
             "hash": "7708cc0",
             "date": "2026-11-11",
-            "subject": "merge: upstream develop + v3.0 screening engine"
+            "subject": "merge: upstream develop + v3.0 screening engine",
+            "subject_fa": "ادغام شاخه develop بالادست با موتور غربالگری نسخه ۳",
+            "date_fa": "۲۰ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۰"
         },
         {
             "hash": "6808209",
             "date": "2026-11-11",
-            "subject": "Merge branch 'develop' of https://github.com/rivassh/sima into develop"
+            "subject": "Merge branch 'develop' of https://github.com/rivassh/sima into develop",
+            "subject_fa": "ادغام شاخه develop مخزن پروژه",
+            "date_fa": "۲۰ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۰"
         },
         {
             "hash": "b925cc7",
             "date": "2026-11-11",
-            "subject": "feat(screening): v3.0 deterministic multi-source verification engine (TASK-096..TASK-103)"
+            "subject": "feat(screening): v3.0 deterministic multi-source verification engine (TASK-096..TASK-103)",
+            "subject_fa": "موتور اعتبارسنجی چندمنبعی قطعی در غربالگری نسخه ۳",
+            "date_fa": "۲۰ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۲۰"
         },
         {
             "hash": "3fd2f8a",
             "date": "2026-11-10",
-            "subject": "Fix frontend auth state not restored after Docker restart"
+            "subject": "Fix frontend auth state not restored after Docker restart",
+            "subject_fa": "رفع بازنشدن وضعیت ورود فرانت‌اند پس از راه‌اندازی مجدد Docker",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "6ed9eeb",
             "date": "2026-11-10",
-            "subject": "repair disable otp for production too"
+            "subject": "repair disable otp for production too",
+            "subject_fa": "اصلاح غیرفعالسازی رمز یکبارمصرف برای محیط عملیاتی",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "b143b37",
             "date": "2026-11-10",
-            "subject": "Add Persian descriptions for version history in UI and generated data"
+            "subject": "Add Persian descriptions for version history in UI and generated data",
+            "subject_fa": "افزودن توضیحات فارسی برای تاریخچه نسخه‌ها در رابط کاربری و داده‌های تولیدشده",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "30ba75b",
             "date": "2026-11-10",
-            "subject": "Generate version info from git into version.json and use as UI fallback"
+            "subject": "Generate version info from git into version.json and use as UI fallback",
+            "subject_fa": "تولید اطلاعات نسخه از git در version.json و استفاده به‌عنوان جایگزین در رابط کاربری",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "9f94a00",
             "date": "2026-11-10",
-            "subject": "Add fixed corner version badge that opens version details modal"
+            "subject": "Add fixed corner version badge that opens version details modal",
+            "subject_fa": "افزودن نشان نسخه ثابت در گوشه صفحه با مودال جزئیات",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "59a4767",
             "date": "2026-11-10",
-            "subject": "Hide login button and show hamburger menu after authentication"
+            "subject": "Hide login button and show hamburger menu after authentication",
+            "subject_fa": "پنهان‌سازی دکمه ورود و نمایش منوی همبرگری پس از احراز هویت",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "18e3ca1",
             "date": "2026-11-10",
-            "subject": "Route login links to chat auth modal via query flag"
+            "subject": "Route login links to chat auth modal via query flag",
+            "subject_fa": "هدایت لینک‌های ورود به مودال احراز هویت چت",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "8dce7d9",
             "date": "2026-11-10",
-            "subject": "Show login toast, hide menu before auth, and open login modal from entry points"
+            "subject": "Show login toast, hide menu before auth, and open login modal from entry points",
+            "subject_fa": "نمایش اعلان ورود، پنهان‌سازی منو پیش از ورود و باز کردن مودال ورود",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "afa5333",
             "date": "2026-11-10",
-            "subject": "Keep chat footer fixed at bottom of viewport"
+            "subject": "Keep chat footer fixed at bottom of viewport",
+            "subject_fa": "ثابت نگه داشتن فوتر چت در پایین صفحه",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "6bd84c3",
             "date": "2026-11-10",
-            "subject": "Guard missing logout button listener in chat page"
+            "subject": "Guard missing logout button listener in chat page",
+            "subject_fa": "جلوگیری از خطا در نبود دکمه خروج صفحه چت",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "a30a629",
             "date": "2026-11-10",
-            "subject": "Use hamburger top menu on chat and chat history pages"
+            "subject": "Use hamburger top menu on chat and chat history pages",
+            "subject_fa": "استفاده از منوی همبرگری در صفحات چت و سوابق گفتگو",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "1a6d19a",
             "date": "2026-11-10",
-            "subject": "Use hamburger top menu on dashboard with profile and version access"
+            "subject": "Use hamburger top menu on dashboard with profile and version access",
+            "subject_fa": "استفاده از منوی همبرگری در داشبورد با دسترسی به پروفایل و نسخه",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "65493dd",
             "date": "2026-11-10",
-            "subject": "Add user profile page and shared hamburger menu with version modal"
+            "subject": "Add user profile page and shared hamburger menu with version modal",
+            "subject_fa": "افزودن صفحه پروفایل کاربر و منوی همبرگری مشترک با مودال نسخه",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "ed88b21",
             "date": "2026-11-10",
-            "subject": "Add authenticated profile API endpoints"
+            "subject": "Add authenticated profile API endpoints",
+            "subject_fa": "افزودن نقاط پایانی API پروفایل با احراز هویت",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "b4ff85e",
             "date": "2026-11-10",
-            "subject": "Add app version endpoint derived from git history"
+            "subject": "Add app version endpoint derived from git history",
+            "subject_fa": "افزودن نقطه پایانی نسخه برنامه بر اساس تاریخچه git",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "562742a",
             "date": "2026-11-10",
-            "subject": "Submit OTP code on Enter in chat login modal"
+            "subject": "Submit OTP code on Enter in chat login modal",
+            "subject_fa": "ارسال کد تایید با کلید Enter در مودال ورود چت",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "bad7b6a",
             "date": "2026-11-10",
-            "subject": "Add dashboard link to top navigation menu"
+            "subject": "Add dashboard link to top navigation menu",
+            "subject_fa": "افزودن لینک داشبورد به منوی بالای صفحه",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "20c8723",
             "date": "2026-11-10",
-            "subject": "Show recent chat conversations on dashboard"
+            "subject": "Show recent chat conversations on dashboard",
+            "subject_fa": "نمایش گفتگوهای اخیر در داشبورد",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "83441aa",
             "date": "2026-11-10",
-            "subject": "Show JobVision collection progress when run is in progress or request times out"
+            "subject": "Show JobVision collection progress when run is in progress or request times out",
+            "subject_fa": "نمایش پیشرفت دریافت داده‌های JobVision هنگام اجرا یا پایان مهلت درخواست",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "433f35c",
             "date": "2026-11-10",
-            "subject": "Accept dev OTP code 123456 without requiring valid cached OTP in dev mode"
+            "subject": "Accept dev OTP code 123456 without requiring valid cached OTP in dev mode",
+            "subject_fa": "پذیرش کد آزمایشی ۱۲۳۴۵۶ بدون نیاز به کد معتبر در محیط توسعه",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "bb1d383",
             "date": "2026-11-10",
-            "subject": "Use sima-dev-db host and sima database for dev compose stack"
+            "subject": "Use sima-dev-db host and sima database for dev compose stack",
+            "subject_fa": "استفاده از میزبان sima-dev-db و دیتابیس sima در استک توسعه",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "ac70fd0",
             "date": "2026-11-10",
-            "subject": "Focus OTP input after sending chat login code"
+            "subject": "Focus OTP input after sending chat login code",
+            "subject_fa": "تمرکز روی فیلد کد تایید پس از ارسال کد ورود",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "b66b967",
             "date": "2026-11-10",
-            "subject": "Submit phone number on Enter in chat login modal"
+            "subject": "Submit phone number on Enter in chat login modal",
+            "subject_fa": "ارسال شماره موبایل با کلید Enter در مودال ورود چت",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "d752451",
             "date": "2026-11-10",
-            "subject": "Use 0-prefixed placeholder for chat login phone input"
+            "subject": "Use 0-prefixed placeholder for chat login phone input",
+            "subject_fa": "استفاده از نمونه شماره با شروع از صفر در ورودی موبایل",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "501b006",
             "date": "2026-11-10",
-            "subject": "Add persistent storage volumes and bump mimo-adapter submodule"
+            "subject": "Add persistent storage volumes and bump mimo-adapter submodule",
+            "subject_fa": "افزودن حجم‌های ذخیره‌سازی پایدار و به‌روزرسانی زیرماژول mimo-adapter",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "7905b48",
             "date": "2026-11-10",
-            "subject": "Make chat auth prompt a modal overlay"
+            "subject": "Make chat auth prompt a modal overlay",
+            "subject_fa": "تبدیل صفحه ورود چت به لایه مودال",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "6f1895c",
             "date": "2026-11-10",
-            "subject": "some changes"
+            "subject": "some changes",
+            "subject_fa": "تغییرات متفرقه",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "5c0a8be",
             "date": "2026-11-10",
-            "subject": "Fix tempnam() warning in Docker containers"
+            "subject": "Fix tempnam() warning in Docker containers",
+            "subject_fa": "رفع هشدار tempnam() در کانتینرهای Docker",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "f8d0203",
             "date": "2026-11-10",
-            "subject": "Update docker-compose for dev environment"
+            "subject": "Update docker-compose for dev environment",
+            "subject_fa": "به‌روزرسانی docker-compose برای محیط توسعه",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "3532e11",
             "date": "2026-11-10",
-            "subject": "merge: fetures/core into develop"
+            "subject": "merge: fetures/core into develop",
+            "subject_fa": "ادغام شاخه features/core در develop",
+            "date_fa": "۱۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۹"
         },
         {
             "hash": "620e298",
             "date": "2026-11-08",
-            "subject": "core base file"
+            "subject": "core base file",
+            "subject_fa": "افزودن فایل‌های پایه هسته",
+            "date_fa": "۱۷ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۷"
         },
         {
             "hash": "c66fcc0",
             "date": "2026-11-08",
-            "subject": "chore: sync working tree from corrupted repo"
+            "subject": "chore: sync working tree from corrupted repo",
+            "subject_fa": "همگام‌سازی درخت کاری از مخزن آسیب‌دیده",
+            "date_fa": "۱۷ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۱۷"
         },
         {
             "hash": "9e2c3de",
             "date": "2026-10-31",
-            "subject": "fix(otp): enforce OTP login on all pages, fix bypass vulnerability"
+            "subject": "fix(otp): enforce OTP login on all pages, fix bypass vulnerability",
+            "subject_fa": "اجبار ورود با رمز یکبارمصرف در همه صفحات و رفع آسیب‌پذیری دورزدن",
+            "date_fa": "۹ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۹"
         },
         {
             "hash": "ee22ac1",
             "date": "2026-10-30",
-            "subject": "feat(TASK-078): implement all 91 BDD step definitions in FeatureContext.php wiring existing services (JobVisionCrawler, NLPExtractionPipeline, ScreeningOrchestrator, GenericScreeningEngine, ShortlistGenerator, 7 screening rules)"
+            "subject": "feat(TASK-078): implement all 91 BDD step definitions in FeatureContext.php wiring existing services (JobVisionCrawler, NLPExtractionPipeline, ScreeningOrchestrator, GenericScreeningEngine, ShortlistGenerator, 7 screening rules)",
+            "subject_fa": "پیاده‌سازی ۹۱ تعریف گام BDD و اتصال سرویس‌های موجود (کراولر JobVision، خط لوله استخراج NLP، هماهنگ‌کننده غربالگری و ۷ قانون غربالگری)",
+            "date_fa": "۸ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۸"
         },
         {
             "hash": "6edc663",
             "date": "2026-10-30",
-            "subject": "feat(task-078): implement all BDD step definitions in FeatureContext.php for 27 Behat scenarios"
+            "subject": "feat(task-078): implement all BDD step definitions in FeatureContext.php for 27 Behat scenarios",
+            "subject_fa": "پیاده‌سازی گام‌های BDD برای ۲۷ سناریوی Behat",
+            "date_fa": "۸ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۸"
         },
         {
             "hash": "a7c07b7",
             "date": "2026-10-30",
-            "subject": "some changes"
+            "subject": "some changes",
+            "subject_fa": "تغییرات متفرقه",
+            "date_fa": "۸ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۸"
         },
         {
             "hash": "e5243ef",
             "date": "2026-10-29",
-            "subject": "feat(TASK-060): add comprehensive BDD feature files for 0.req AI talent analysis and 0-2.req HPHT screening"
+            "subject": "feat(TASK-060): add comprehensive BDD feature files for 0.req AI talent analysis and 0-2.req HPHT screening",
+            "subject_fa": "افزودن فایل‌های BDD جامع برای تحلیل استعداد و غربالگری HPHT",
+            "date_fa": "۷ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۷"
         },
         {
             "hash": "5e6e950",
             "date": "2026-10-28",
-            "subject": "feat: SSE streaming progress indicators (TASK-055)"
+            "subject": "feat: SSE streaming progress indicators (TASK-055)",
+            "subject_fa": "نمایشگرهای پیشرفت جریان SSE",
+            "date_fa": "۶ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۶"
         },
         {
             "hash": "5e60c0f",
             "date": "2026-10-28",
-            "subject": "fix: sticky footer at bottom of chat page (TASK-054)"
+            "subject": "fix: sticky footer at bottom of chat page (TASK-054)",
+            "subject_fa": "چسبیدن فوتر به پایین صفحه چت",
+            "date_fa": "۶ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۶"
         },
         {
             "hash": "6a2e3b4",
             "date": "2026-10-28",
-            "subject": "fix: suppress candidate name leakage in chat responses (TASK-053)"
+            "subject": "fix: suppress candidate name leakage in chat responses (TASK-053)",
+            "subject_fa": "جلوگیری از افشای نام کاندیدا در پاسخ‌های چت",
+            "date_fa": "۶ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۶"
         },
         {
             "hash": "e833796",
             "date": "2026-10-28",
-            "subject": "fix: remove candidate personal data from candidates tool responses"
+            "subject": "fix: remove candidate personal data from candidates tool responses",
+            "subject_fa": "حذف داده‌های شخصی کاندیدا از پاسخ‌های ابزار کاندیداها",
+            "date_fa": "۶ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۶"
         },
         {
             "hash": "5cddb3e",
             "date": "2026-10-28",
-            "subject": "fix: remove duplicate route registrations breaking route cache"
+            "subject": "fix: remove duplicate route registrations breaking route cache",
+            "subject_fa": "حذف ثبت مسیرهای تکراری که کش مسیرها را مختل می‌کرد",
+            "date_fa": "۶ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۶"
         },
         {
             "hash": "5571f82",
             "date": "2026-10-28",
-            "subject": "fix: add copy button to public/chat.html TASK-050"
+            "subject": "fix: add copy button to public/chat.html TASK-050",
+            "subject_fa": "افزودن دکمه کپی به صفحه چت عمومی",
+            "date_fa": "۶ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۶"
         },
         {
             "hash": "2c34753",
             "date": "2026-10-28",
-            "subject": "fix: add CORS config for debug.adlr.ir widget integration TASK-051"
+            "subject": "fix: add CORS config for debug.adlr.ir widget integration TASK-051",
+            "subject_fa": "افزودن تنظیمات CORS برای یکپارچه‌سازی ویجت",
+            "date_fa": "۶ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۶"
         },
         {
             "hash": "40cb9ae",
             "date": "2026-10-28",
-            "subject": "fix: add accessible copy button for assistant messages TASK-050"
+            "subject": "fix: add accessible copy button for assistant messages TASK-050",
+            "subject_fa": "افزودن دکمه کپی دسترس‌پذیر برای پیام‌های دستیار",
+            "date_fa": "۶ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۶"
         },
         {
             "hash": "75821c8",
             "date": "2026-10-28",
-            "subject": "feat: add JobVision polling commands to Kernel.php (5min job posts, 10min candidates)"
+            "subject": "feat: add JobVision polling commands to Kernel.php (5min job posts, 10min candidates)",
+            "subject_fa": "افزودن دستورهای زمان‌بندی دریافت آگهی‌ها و کاندیداها از JobVision",
+            "date_fa": "۶ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۶"
         },
         {
             "hash": "5ad798e",
             "date": "2026-10-28",
-            "subject": "fix: JS const->let emptyEl + candidate pipeline direct candidate IDs support (chat TASK-049, screening TASK-052)"
+            "subject": "fix: JS const->let emptyEl + candidate pipeline direct candidate IDs support (chat TASK-049, screening TASK-052)",
+            "subject_fa": "رفع خطای جاوااسکریپت در عنصر خالی و پشتیبانی از شناسه مستقیم کاندیدا در خط لوله",
+            "date_fa": "۶ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۶"
         },
         {
             "hash": "02b7b8e",
             "date": "2026-10-28",
-            "subject": "fix: pin CDN versions + defensive renderMarkdown fallback in public/chat.html TASK-049"
+            "subject": "fix: pin CDN versions + defensive renderMarkdown fallback in public/chat.html TASK-049",
+            "subject_fa": "تثبیت نسخه کتابخانه‌های CDN و جایگزین ایمن برای رندر Markdown",
+            "date_fa": "۶ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۶"
         },
         {
             "hash": "1fdd470",
             "date": "2026-10-28",
-            "subject": "feat: pin marked.js/CDN URLs + defensive renderMarkdown fallback for chat.md TASK-049"
+            "subject": "feat: pin marked.js/CDN URLs + defensive renderMarkdown fallback for chat.md TASK-049",
+            "subject_fa": "تثبیت آدرس marked.js و جایگزین ایمن رندر Markdown در صفحه چت",
+            "date_fa": "۶ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۶"
         },
         {
             "hash": "4dbb974",
             "date": "2026-10-28",
-            "subject": "fix: SQLite NOT NULL constraint on float/decimal columns - changed float to decimal with default(null)->nullable(); string columns for FK instead of uuid; removed foreign constraints from candidate_assessments migration; AssessmentSchedulingService score values default to 0 for SQLite compatibility; AssessmentSchedulingTest + AssessmentModuleTest unit tests pass"
+            "subject": "fix: SQLite NOT NULL constraint on float/decimal columns - changed float to decimal with default(null)->nullable(); string columns for FK instead of uuid; removed foreign constraints from candidate_assessments migration; AssessmentSchedulingService score values default to 0 for SQLite compatibility; AssessmentSchedulingTest + AssessmentModuleTest unit tests pass",
+            "subject_fa": "رفع محدودیت NOT NULL در ستون‌های اعشاری SQLite و اصلاح مهاجرت‌های ماژول ارزیابی",
+            "date_fa": "۶ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۶"
         },
         {
             "hash": "2e226f8",
             "date": "2026-10-28",
-            "subject": "Move BDD tests to sima-bdd directory and update assessment module"
+            "subject": "Move BDD tests to sima-bdd directory and update assessment module",
+            "subject_fa": "انتقال تست‌های BDD به پوشه sima-bdd و به‌روزرسانی ماژول ارزیابی",
+            "date_fa": "۶ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۶"
         },
         {
             "hash": "c13c040",
             "date": "2026-10-27",
-            "subject": "some changes"
+            "subject": "some changes",
+            "subject_fa": "تغییرات متفرقه",
+            "date_fa": "۵ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۵"
         },
         {
             "hash": "caf63d8",
             "date": "2026-10-27",
-            "subject": "fix(chat): resolve SSE streaming 500 by clearing RateLimiter cache store in setUp"
+            "subject": "fix(chat): resolve SSE streaming 500 by clearing RateLimiter cache store in setUp",
+            "subject_fa": "رفع خطای ۵۰۰ جریان SSE با پاکسازی کش محدودکننده نرخ",
+            "date_fa": "۵ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۵"
         },
         {
             "hash": "6f594f5",
             "date": "2026-10-27",
-            "subject": "feat(TASK-038): implement ShortlistGenerator service and BDD tests"
+            "subject": "feat(TASK-038): implement ShortlistGenerator service and BDD tests",
+            "subject_fa": "پیاده‌سازی سرویس تولید فهرست برگزیدگان و تست‌های BDD",
+            "date_fa": "۵ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۵"
         },
         {
             "hash": "d482b74",
             "date": "2026-10-27",
-            "subject": "feat(TASK-037): implement CrawlerOrchestrator.importCandidates and add BDD tests"
+            "subject": "feat(TASK-037): implement CrawlerOrchestrator.importCandidates and add BDD tests",
+            "subject_fa": "پیاده‌سازی ورود کاندیداها در هماهنگ‌کننده کراولر و افزودن تست‌های BDD",
+            "date_fa": "۵ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۵"
         },
         {
             "hash": "ed5556a",
             "date": "2026-10-27",
-            "subject": "feat(TASK-036): implement ScreeningOrchestrator.screenJobPost and add BDD test"
+            "subject": "feat(TASK-036): implement ScreeningOrchestrator.screenJobPost and add BDD test",
+            "subject_fa": "پیاده‌سازی غربالگری آگهی شغلی و افزودن تست BDD",
+            "date_fa": "۵ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۵"
         },
         {
             "hash": "2d22194",
             "date": "2026-10-27",
-            "subject": "fix: update mimo-adapter submodule URL to bare repo"
+            "subject": "fix: update mimo-adapter submodule URL to bare repo",
+            "subject_fa": "به‌روزرسانی آدرس زیرماژول mimo-adapter به مخزن خالی",
+            "date_fa": "۵ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۵"
         },
         {
             "hash": "2ff6545",
             "date": "2026-10-27",
-            "subject": "feat: add mimo-adapter as git submodule (modular-mimo-adapter service)"
+            "subject": "feat: add mimo-adapter as git submodule (modular-mimo-adapter service)",
+            "subject_fa": "افزودن mimo-adapter به‌عنوان زیرماژول git",
+            "date_fa": "۵ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۵"
         },
         {
             "hash": "80153aa",
             "date": "2026-10-27",
-            "subject": "feat(TASK-029): create ATS module structure (ATSController, Models, Orchestrators, BDD tests)"
+            "subject": "feat(TASK-029): create ATS module structure (ATSController, Models, Orchestrators, BDD tests)",
+            "subject_fa": "ایجاد ساختار ماژول ATS همراه کنترلر، مدل‌ها، هماهنگ‌کننده‌ها و تست‌های BDD",
+            "date_fa": "۵ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۵"
         },
         {
             "hash": "58fc1d7",
             "date": "2026-10-27",
-            "subject": "fix(sima): resolve chatbot 500 — add config/app.php providers array + fix circular DI binding"
+            "subject": "fix(sima): resolve chatbot 500 — add config/app.php providers array + fix circular DI binding",
+            "subject_fa": "رفع خطای ۵۰۰ چت‌بات با افزودن آرایه ارائه‌دهنده‌ها و اصلاح وابستگی حلقه‌ای",
+            "date_fa": "۵ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۵"
         },
         {
             "hash": "5eed714",
             "date": "2026-10-27",
-            "subject": "feat(chat): add proper error handling for LLM provider calls"
+            "subject": "feat(chat): add proper error handling for LLM provider calls",
+            "subject_fa": "افزودن مدیریت خطای مناسب برای فراخوانی ارائه‌دهنده مدل زبانی",
+            "date_fa": "۵ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۵"
         },
         {
             "hash": "2f8f6ff",
             "date": "2026-10-27",
-            "subject": "docs: add changelog and changelog rules"
+            "subject": "docs: add changelog and changelog rules",
+            "subject_fa": "افزودن فایل تغییرات و قواعد ثبت آن",
+            "date_fa": "۵ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۵"
         },
         {
             "hash": "3f293ce",
             "date": "2026-10-27",
-            "subject": "some changes"
+            "subject": "some changes",
+            "subject_fa": "تغییرات متفرقه",
+            "date_fa": "۵ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۵"
         },
         {
             "hash": "33a06e0",
             "date": "2026-10-26",
-            "subject": "fix(TASK-024): preserve candidate_id through shortlist generation in GenericScreeningEngine"
+            "subject": "fix(TASK-024): preserve candidate_id through shortlist generation in GenericScreeningEngine",
+            "subject_fa": "حفظ شناسه کاندیدا در تولید فهرست برگزیدگان موتور غربالگری عمومی",
+            "date_fa": "۴ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۴"
         },
         {
             "hash": "f2683fc",
             "date": "2026-10-26",
-            "subject": "Merge branch 'main' of github.com:rivassh/sima"
+            "subject": "Merge branch 'main' of github.com:rivassh/sima",
+            "subject_fa": "ادغام شاخه main مخزن پروژه",
+            "date_fa": "۴ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۴"
         },
         {
             "hash": "5235312",
             "date": "2026-10-26",
-            "subject": "fix(rag): fix CollectionIndexer constructor params, bind HybridRetrieval, register collections in tests"
+            "subject": "fix(rag): fix CollectionIndexer constructor params, bind HybridRetrieval, register collections in tests",
+            "subject_fa": "اصلاح پارامترهای سازنده ایندکسر مجموعه‌ها، اتصال بازیابی ترکیبی و ثبت مجموعه‌ها در تست‌ها",
+            "date_fa": "۴ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۴"
         },
         {
             "hash": "ee1a8ff",
             "date": "2026-10-26",
-            "subject": "feat(TASK-024): add generic broad agentic screening engine with BDD tests"
+            "subject": "feat(TASK-024): add generic broad agentic screening engine with BDD tests",
+            "subject_fa": "افزودن موتور غربالگری عمومی عامل‌گرا همراه تست‌های BDD",
+            "date_fa": "۴ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۴"
         },
         {
             "hash": "fdba08d",
             "date": "2026-10-26",
-            "subject": "feat(TASK-016): implement EducationScreeningRule with degree-based filtering"
+            "subject": "feat(TASK-016): implement EducationScreeningRule with degree-based filtering",
+            "subject_fa": "پیاده‌سازی قانون غربالگری تحصیلات با فیلتر مدرک",
+            "date_fa": "۴ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۴"
         },
         {
             "hash": "adebb1f",
             "date": "2026-10-26",
-            "subject": "feat(TASK-015): add mobile-only authentication with OTP"
+            "subject": "feat(TASK-015): add mobile-only authentication with OTP",
+            "subject_fa": "افزودن احراز هویت فقط با موبایل و رمز یکبارمصرف",
+            "date_fa": "۴ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۴"
         },
         {
             "hash": "6613bf6",
             "date": "2026-10-26",
-            "subject": "feat(TASK-014): Add chat conversation persistence API"
+            "subject": "feat(TASK-014): Add chat conversation persistence API",
+            "subject_fa": "افزودن API ذخیره‌سازی گفتگوهای چت",
+            "date_fa": "۴ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۴"
         },
         {
             "hash": "333e70c",
             "date": "2026-10-26",
-            "subject": "feat(TASK-011): Add queue integration"
+            "subject": "feat(TASK-011): Add queue integration",
+            "subject_fa": "افزودن یکپارچه‌سازی صف",
+            "date_fa": "۴ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۴"
+        },
+        {
+            "hash": "917ca28",
+            "date": "2026-10-26",
+            "subject": "test(TASK-014): add chat history persistence BDD tests",
+            "subject_fa": "افزودن تست‌های BDD ذخیره‌سازی سوابق گفتگو",
+            "date_fa": "۴ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۴"
+        },
+        {
+            "hash": "da81d47",
+            "date": "2026-10-26",
+            "subject": "feat(TASK-009): Optimize database queries",
+            "subject_fa": "بهینه‌سازی پرس‌وجوهای دیتابیس",
+            "date_fa": "۴ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۴"
+        },
+        {
+            "hash": "7e59d66",
+            "date": "2026-10-26",
+            "subject": "feat(TASK-009): optimize database queries with select() column constraints",
+            "subject_fa": "بهینه‌سازی پرس‌وجوها با محدودکردن ستون‌های انتخابی",
+            "date_fa": "۴ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۴"
+        },
+        {
+            "hash": "f900bd6",
+            "date": "2026-10-26",
+            "subject": "feat(TASK-006): Add API Versioning",
+            "subject_fa": "افزودن نسخه‌بندی API",
+            "date_fa": "۴ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۴"
+        },
+        {
+            "hash": "5153be3",
+            "date": "2026-10-26",
+            "subject": "feat(TASK-008): add JobCacheService caching layer with Cache::remember and invalidation",
+            "subject_fa": "افزودن لایه کش سرویس آگهی‌ها با Cache::remember و باطل‌سازی",
+            "date_fa": "۴ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۴"
+        },
+        {
+            "hash": "b9e9561",
+            "date": "2026-10-26",
+            "subject": "feat(TASK-007): add health check endpoint at /api/v1/health",
+            "subject_fa": "افزودن نقطه پایانی بررسی سلامت سامانه",
+            "date_fa": "۴ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۴"
+        },
+        {
+            "hash": "c43a7ec",
+            "date": "2026-10-26",
+            "subject": "feat(TASK-003): fix SSE Handler namespace references",
+            "subject_fa": "اصلاح ارجاع‌های فضای نام در مدیریت جریان SSE",
+            "date_fa": "۴ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۴"
+        },
+        {
+            "hash": "911668a",
+            "date": "2026-10-25",
+            "subject": "feat(TASK-006): add API versioning with v2 routes, ApiVersionMiddleware, and X-API-Version header",
+            "subject_fa": "افزودن نسخه‌بندی API با مسیرهای نسخه ۲ و میدل‌ور نسخه",
+            "date_fa": "۳ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۳"
+        },
+        {
+            "hash": "ae6179e",
+            "date": "2026-10-25",
+            "subject": "feat(TASK-004): implement JobVisionCrawler, JobinjaCrawler, LinkedinCrawler with retry logic",
+            "subject_fa": "پیاده‌سازی کراولرهای JobVision، Jobinja و LinkedIn با منطق تلاش مجدد",
+            "date_fa": "۳ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۳"
+        },
+        {
+            "hash": "08f4722",
+            "date": "2026-10-25",
+            "subject": "test(TASK-004): add crawler controller bdd tests",
+            "subject_fa": "افزودن تست‌های BDD کنترلر کراولر",
+            "date_fa": "۳ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۳"
+        },
+        {
+            "hash": "2db103a",
+            "date": "2026-10-25",
+            "subject": "fix(TASK-003): update SseStreamingController to use correct SSEHandler path",
+            "subject_fa": "به‌روزرسانی کنترلر جریان SSE با مسیر صحیح مدیریت آن",
+            "date_fa": "۳ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۳"
+        },
+        {
+            "hash": "69b0bef",
+            "date": "2026-10-25",
+            "subject": "Add project conventions via infer-conventions skill — 14 rules across 7 categories",
+            "subject_fa": "افزودن قواعد پروژه (۱۴ قاعده در ۷ دسته)",
+            "date_fa": "۳ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۳"
+        },
+        {
+            "hash": "1a811bc",
+            "date": "2026-10-25",
+            "subject": "fix(TASK-002): remove stale artisan kernel bootstrap",
+            "subject_fa": "حذف بوت‌استرپ قدیمی هسته artisan",
+            "date_fa": "۳ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۳"
+        },
+        {
+            "hash": "72c359f",
+            "date": "2026-10-25",
+            "subject": "retry",
+            "subject_fa": "تلاش مجدد",
+            "date_fa": "۳ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۳"
+        },
+        {
+            "hash": "f448b36",
+            "date": "2026-10-25",
+            "subject": "guard and layers",
+            "subject_fa": "گاردها و لایه‌ها",
+            "date_fa": "۳ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۳"
+        },
+        {
+            "hash": "e7db247",
+            "date": "2026-10-25",
+            "subject": "repair 504",
+            "subject_fa": "رفع خطای ۵۰۴",
+            "date_fa": "۳ آبان ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۸/۰۳"
+        },
+        {
+            "hash": "7665c7c",
+            "date": "2026-10-22",
+            "subject": "Add collection topic picker to chat.html (dropdown loads from /api/v1/chat/collections, send context_collection)",
+            "subject_fa": "افزودن انتخابگر مجموعه به چت و ارسال مجموعه زمینه",
+            "date_fa": "۳۰ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۳۰"
+        },
+        {
+            "hash": "4cabb92",
+            "date": "2026-10-22",
+            "subject": "Fix chat routing: IntentParser returns intent+collection, groundWithContext resolves collection, API returns sources",
+            "subject_fa": "اصلاح مسیریابی چت: تشخیص نیت، تعیین مجموعه و بازگرداندن منابع",
+            "date_fa": "۳۰ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۳۰"
+        },
+        {
+            "hash": "2ccd3e7",
+            "date": "2026-10-22",
+            "subject": "Add optional docker-compose.metabase.yml (separate, SQLite app DB)",
+            "subject_fa": "افزودن فایل اختیاری docker-compose برای Metabase",
+            "date_fa": "۳۰ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۳۰"
+        },
+        {
+            "hash": "d111efd",
+            "date": "2026-10-21",
+            "subject": "seo evaluation",
+            "subject_fa": "ارزیابی سئو",
+            "date_fa": "۲۹ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۹"
+        },
+        {
+            "hash": "e0e63b8",
+            "date": "2026-10-21",
+            "subject": "fix(guard): pin php artisan test to sqlite :memory: + array cache (phpunit.xml <server> entries + tests/TestCase override); also hardened public/chat.html with keydown+IME guard, single-flight busy flag, 429 message restore, escape-first markdown rendering",
+            "subject_fa": "تثبیت اجرای تست‌ها روی SQLite در حافظه و سخت‌سازی ورودی صفحه چت",
+            "date_fa": "۲۹ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۹"
+        },
+        {
+            "hash": "37372de",
+            "date": "2026-10-21",
+            "subject": "fix(deps): restore laravel/sanctum, correct Horizon v5 config, add missing HR user columns",
+            "subject_fa": "بازگرداندن Sanctum، اصلاح تنظیمات Horizon و افزودن ستون‌های کاربر منابع انسانی",
+            "date_fa": "۲۹ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۹"
+        },
+        {
+            "hash": "07a2565",
+            "date": "2026-10-21",
+            "subject": "fix(rbac): restore spatie/laravel-permission dependency",
+            "subject_fa": "بازگرداندن وابستگی مدیریت نقش و دسترسی",
+            "date_fa": "۲۹ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۹"
+        },
+        {
+            "hash": "861d961",
+            "date": "2026-10-21",
+            "subject": "fix(config): disable APP_DEBUG to stop leaking Laravel stack traces",
+            "subject_fa": "غیرفعال‌سازی حالت اشکال‌زدایی برای جلوگیری از افشای خطاها",
+            "date_fa": "۲۹ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۹"
+        },
+        {
+            "hash": "902cc54",
+            "date": "2026-10-21",
+            "subject": "fix(ui): layout, 422 error handling and input preservation in chat.html",
+            "subject_fa": "اصلاح چیدمان، مدیریت خطای ۴۲۲ و حفظ ورودی در صفحه چت",
+            "date_fa": "۲۹ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۹"
+        },
+        {
+            "hash": "608efa2",
+            "date": "2026-10-21",
+            "subject": "fix(chat): accept the integer conversation_id the API itself returns",
+            "subject_fa": "پذیرش شناسه عددی گفتگو که خود API بازمی‌گرداند",
+            "date_fa": "۲۹ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۹"
+        },
+        {
+            "hash": "e86c2fb",
+            "date": "2026-10-21",
+            "subject": "fix(chat): wire CollectionRegistry DB overrides",
+            "subject_fa": "اتصال بازنویسی‌های دیتابیسی رجیستری مجموعه‌ها",
+            "date_fa": "۲۹ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۹"
+        },
+        {
+            "hash": "a82058e",
+            "date": "2026-10-21",
+            "subject": "fix(api): close the 13 pre-existing BDD failures — routes, auth and schema",
+            "subject_fa": "رفع ۱۳ خطای BDD موجود در مسیرها، احراز هویت و اسکیما",
+            "date_fa": "۲۹ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۹"
+        },
+        {
+            "hash": "d6380e0",
+            "date": "2026-10-21",
+            "subject": "feat(chat): Phase 3 vector RAG + multi-topic domain configs — defect fixes and tests",
+            "subject_fa": "بازیابی برداری فاز ۳ و پیکربندی موضوعات چندگانه همراه رفع اشکال و تست",
+            "date_fa": "۲۹ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۹"
+        },
+        {
+            "hash": "887fd4f",
+            "date": "2026-10-21",
+            "subject": "complete evaluation 0",
+            "subject_fa": "تکمیل ارزیابی اولیه",
+            "date_fa": "۲۹ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۹"
+        },
+        {
+            "hash": "34cbedf",
+            "date": "2026-10-20",
+            "subject": "chore(gitignore): ignore dev scratch artifacts (probe_llm.php, seed_candidates*, stray sima SQLite)",
+            "subject_fa": "نادیده‌گرفتن فایل‌های موقت توسعه در gitignore",
+            "date_fa": "۲۸ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۸"
+        },
+        {
+            "hash": "dbc3352",
+            "date": "2026-10-20",
+            "subject": "refactor(api): align response contracts with BDD expectations",
+            "subject_fa": "هماهنگ‌سازی قرارداد پاسخ‌های API با انتظارات BDD",
+            "date_fa": "۲۸ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۸"
+        },
+        {
+            "hash": "a3e43d0",
+            "date": "2026-10-20",
+            "subject": "feat(chat): port Chat module from cchat.adlr.ir",
+            "subject_fa": "انتقال ماژول چت از نسخه پیشین",
+            "date_fa": "۲۸ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۸"
+        },
+        {
+            "hash": "84bb7b5",
+            "date": "2026-10-20",
+            "subject": "feat(sima-core): decouple into sima-core and sima-nlp-worker submodule with offline artifact handshake",
+            "subject_fa": "جداسازی هسته سیما و کارگر پردازش زبان با تبادل آفلاین داده",
+            "date_fa": "۲۸ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۸"
+        },
+        {
+            "hash": "86a508b",
+            "date": "2026-10-19",
+            "subject": "bdd trys",
+            "subject_fa": "تلاش‌های BDD",
+            "date_fa": "۲۷ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۷"
+        },
+        {
+            "hash": "b24223e",
+            "date": "2026-10-19",
+            "subject": "some changes about bdd test",
+            "subject_fa": "تغییرات مربوط به تست‌های BDD",
+            "date_fa": "۲۷ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۷"
+        },
+        {
+            "hash": "53680a4",
+            "date": "2026-10-19",
+            "subject": "some changes",
+            "subject_fa": "تغییرات متفرقه",
+            "date_fa": "۲۷ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۷"
+        },
+        {
+            "hash": "529ef3b",
+            "date": "2026-10-19",
+            "subject": "Fix app boot: remove erroneous ->create() in withExceptions; fix AIServiceProvider route path; add root route / to Vue router",
+            "subject_fa": "رفع راه‌اندازی برنامه، اصلاح مسیر سرویس هوش مصنوعی و افزودن مسیر ریشه",
+            "date_fa": "۲۷ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۷"
+        },
+        {
+            "hash": "2949614",
+            "date": "2026-10-18",
+            "subject": "feat: Implement CandidateScreeningAgent with tool-calling and test suite",
+            "subject_fa": "پیاده‌سازی عامل غربالگری کاندیدا با فراخوانی ابزار و مجموعه تست",
+            "date_fa": "۲۶ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۶"
+        },
+        {
+            "hash": "104d9f1",
+            "date": "2026-10-18",
+            "subject": "latest laravel",
+            "subject_fa": "به‌روزرسانی به آخرین نسخه Laravel",
+            "date_fa": "۲۶ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۶"
+        },
+        {
+            "hash": "53dac47",
+            "date": "2026-10-18",
+            "subject": "Merge branch 'mainn'",
+            "subject_fa": "ادغام شاخه mainn",
+            "date_fa": "۲۶ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۶"
+        },
+        {
+            "hash": "b52434a",
+            "date": "2026-10-18",
+            "subject": "complete candidates",
+            "subject_fa": "تکمیل بخش کاندیداها",
+            "date_fa": "۲۶ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۶"
+        },
+        {
+            "hash": "9fa4e06",
+            "date": "2026-10-18",
+            "subject": "Merge branch 'main2'",
+            "subject_fa": "ادغام شاخه main2",
+            "date_fa": "۲۶ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۶"
+        },
+        {
+            "hash": "1b2f18b",
+            "date": "2026-10-18",
+            "subject": "repair docker",
+            "subject_fa": "اصلاح تنظیمات Docker",
+            "date_fa": "۲۶ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۶"
+        },
+        {
+            "hash": "5a33408",
+            "date": "2026-10-18",
+            "subject": "some changes in kiro",
+            "subject_fa": "تغییرات در ابزار Kiro",
+            "date_fa": "۲۶ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۶"
+        },
+        {
+            "hash": "53c4b57",
+            "date": "2026-10-18",
+            "subject": "some changes",
+            "subject_fa": "تغییرات متفرقه",
+            "date_fa": "۲۶ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۶"
+        },
+        {
+            "hash": "1dd2367",
+            "date": "2026-10-18",
+            "subject": "some changes",
+            "subject_fa": "تغییرات متفرقه",
+            "date_fa": "۲۶ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۶"
+        },
+        {
+            "hash": "6cfc7da",
+            "date": "2026-10-18",
+            "subject": "2nd prompt",
+            "subject_fa": "پرامپت دوم",
+            "date_fa": "۲۶ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۶"
+        },
+        {
+            "hash": "95050e7",
+            "date": "2026-10-17",
+            "subject": "some changes",
+            "subject_fa": "تغییرات متفرقه",
+            "date_fa": "۲۵ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۵"
+        },
+        {
+            "hash": "dde5287",
+            "date": "2026-10-17",
+            "subject": "repair structure",
+            "subject_fa": "اصلاح ساختار",
+            "date_fa": "۲۵ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۵"
+        },
+        {
+            "hash": "90791bf",
+            "date": "2026-10-16",
+            "subject": "everything",
+            "subject_fa": "افزودن محتوای اولیه پروژه",
+            "date_fa": "۲۴ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۴"
+        },
+        {
+            "hash": "0f2aa71",
+            "date": "2026-10-15",
+            "subject": "initial",
+            "subject_fa": "نسخه آغازین پروژه",
+            "date_fa": "۲۳ مهر ۱۴۰۵",
+            "date_jalali": "۱۴۰۵/۰۷/۲۳"
         }
     ]
 }

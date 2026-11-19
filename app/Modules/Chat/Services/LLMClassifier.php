@@ -12,21 +12,20 @@ use App\Modules\Chat\Repositories\PromptRepository;
  * `classifier.intent` prompt template and parses a strict JSON response.
  * On any failure (provider error, unparseable JSON, low confidence) it falls
  * back to the deterministic IntentParser so chat never hard-fails.
+ *
+ * The list of known intents is sourced from DomainRegistry, making the
+ * classifier extensible without code changes when new DomainProviders
+ * are registered.
  */
 class LLMClassifier
 {
-    protected const DEFAULT_CLASSIFIER_PROMPT = <<<'JSON'
-You are an intent classifier for JobVision's ســـیــمـا assistant.
-Analyze the user's message. Return ONLY a JSON object:
-{"intent":"candidate_search|job_count|job_description|active_jobs|job_title_search|job_history|job_changes|job_application_count|chat","confidence":0.0-1.0,"reasoning":"brief","suggested_tools":[],"extracted_params":{"skills":[],"location":null,"experience_level":null,"job_title":null}}
-Rules: candidate_search=finding/recruiting candidates; job_count=job statistics; job_description=job post details; active_jobs=open positions; job_title_search=search by title; job_history/job_changes=history/diffs; job_application_count=applicant count; chat=general conversation. Persian-first.
-JSON;
-
     protected ChatProviderInterface $provider;
 
     protected PromptRepository $prompts;
 
     protected IntentParser $intentParser;
+
+    protected DomainRegistry $domainRegistry;
 
     protected array $config;
 
@@ -45,11 +44,13 @@ JSON;
     public function __construct(
         ChatProviderInterface $provider,
         PromptRepository $prompts,
-        IntentParser $intentParser
+        IntentParser $intentParser,
+        DomainRegistry $domainRegistry
     ) {
         $this->provider = $provider;
         $this->prompts = $prompts;
         $this->intentParser = $intentParser;
+        $this->domainRegistry = $domainRegistry;
         $this->config = [
             'enabled' => (bool) config('chat.classifier.enabled', true),
             'model' => config('chat.classifier.model', 'youse'),
@@ -72,7 +73,7 @@ JSON;
 
         try {
             $prompt = $this->prompts->getClassifierPrompt();
-            $systemContent = $prompt?->content ?? self::DEFAULT_CLASSIFIER_PROMPT;
+            $systemContent = $prompt?->content ?? $this->buildDefaultClassifierPrompt();
             $lastUser = $this->lastUserMessage($messages);
 
             $response = $this->provider->complete(
@@ -97,9 +98,15 @@ JSON;
                 return $this->intentParser->classify($messages);
             }
 
+            // If classifier returns an intent not in DomainRegistry, fall back to general chat
+            $intent = $data['intent'];
+            if (! $this->domainRegistry->hasIntent($intent)) {
+                return $this->intentParser->classify($messages);
+            }
+
             return [
-                'intent' => $data['intent'],
-                'collection' => $this->intentCollections[$data['intent']] ?? null,
+                'intent' => $intent,
+                'collection' => $this->intentCollections[$intent] ?? null,
                 'query' => $lastUser,
                 'confidence' => $confidence,
                 'reasoning' => is_string($data['reasoning'] ?? null) ? $data['reasoning'] : '',
@@ -113,6 +120,31 @@ JSON;
 
             throw $e;
         }
+    }
+
+    /**
+     * Build the default classifier prompt with intents from DomainRegistry.
+     */
+    protected function buildDefaultClassifierPrompt(): string
+    {
+        $intents = $this->domainRegistry->intentNames();
+        $intentList = implode('|', $intents);
+        $metadata = $this->domainRegistry->allIntentMetadata();
+
+        $descriptions = [];
+        foreach ($metadata as $intent => $meta) {
+            $descriptions[] = "- {$intent}: {$meta['description']}";
+        }
+        $descriptionText = implode("\n", $descriptions);
+
+        return <<<JSON
+You are an intent classifier for JobVision's ســـیــمـا assistant.
+Analyze the user's message. Return ONLY a JSON object:
+{"intent":"{$intentList}|chat","confidence":0.0-1.0,"reasoning":"brief","suggested_tools":[],"extracted_params":{"skills":[],"location":null,"experience_level":null,"job_title":null}}
+Known intents:
+{$descriptionText}
+chat=general conversation. Persian-first.
+JSON;
     }
 
     protected function buildClassifierInput(string $lastUser, array $messages): string
