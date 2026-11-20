@@ -1,0 +1,32 @@
+services:
+  e2e-remote:
+    image: mcr.microsoft.com/playwright:v1.65.1-noble
+    container_name: sima-e2e-remote
+    working_dir: /tests
+    volumes:
+      - ./tests/e2e:/tests
+    environment:
+      BASE_URL: https://dev2.sima.adlr.ir
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+      CI: "true"
+      SPEC: ${SPEC:-}
+    network_mode: host
+    command:
+      - /bin/sh
+      - -lc
+      - |
+        set -eu
+        echo "=== E2E: waiting for $${BASE_URL} ==="
+        i=0
+        until node -e "fetch(process.env.BASE_URL + '/up').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))" 2>/dev/null; do
+          i=$$((i + 1))
+          if [ "$$i" -ge 30 ]; then
+            echo "=== E2E: app not ready after $$((i * 2))s, aborting ==="
+            exit 1
+          fi
+          sleep 2
+        done
+        echo "=== E2E: installing test deps ==="
+        npm init -y && npm install @playwright/test@1.65.1
+        echo "=== E2E: running Playwright ($${SPEC:-all specs}) ==="
+        exec npx playwright test $${SPEC:-} --reporter=line

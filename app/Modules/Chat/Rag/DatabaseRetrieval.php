@@ -68,8 +68,12 @@ class DatabaseRetrieval implements RagRetrieverInterface
             return [];
         }
 
-        $rows = DB::table($source['table'])
-            ->select(array_merge(['id'], $source['display']))
+        $query = DB::table($source['table'])
+            ->select(array_merge(['id'], $source['display']));
+        if ($source['table'] === 'document_chunks') {
+            $query->where('collection', $collectionName);
+        }
+        $rows = $query
             ->where(function ($q) use ($terms, $source) {
                 foreach ($terms as $term) {
                     foreach ($source['text'] as $field) {
@@ -157,7 +161,13 @@ class DatabaseRetrieval implements RagRetrieverInterface
 
         if ($registry !== null) {
             if (($registry['source_type'] ?? 'table') === 'files') {
-                return null;
+                return [
+                    'table' => 'document_chunks',
+                    'text' => ['content'],
+                    'display' => ['content'],
+                    'label' => 'source_id',
+                    'doc_type' => (string) ($registry['doc_type'] ?? 'document'),
+                ];
             }
 
             $table = (string) ($registry['source_table'] ?? '');

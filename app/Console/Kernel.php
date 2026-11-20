@@ -21,6 +21,11 @@ class Kernel extends ConsoleKernel
         $schedule->command('jobvision:collect --applications')
             ->everyTenMinutes()
             ->runInBackground();
+
+        // Rebuild chat candidate corpus after applicant crawl
+        $schedule->command('chat:index candidates')
+            ->everyTenMinutes()
+            ->runInBackground();
     }
 
     /**

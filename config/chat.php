@@ -109,7 +109,7 @@ return [
         'defaults' => [
             'vector_search' => [
                 'top_k' => (int) env('CHAT_VECTOR_SEARCH_TOP_K', 10),
-                'score_threshold' => (float) env('CHAT_VECTOR_SEARCH_SCORE_THRESHOLD', 0.75),
+                'score_threshold' => (float) env('CHAT_VECTOR_SEARCH_SCORE_THRESHOLD', 0.95),
             ],
             'hybrid_search' => [
                 'top_k' => (int) env('CHAT_HYBRID_SEARCH_TOP_K', 10),
@@ -236,6 +236,7 @@ return [
         'language_enabled' => true,
         'faq_enabled' => true,
         'cost_guard_enabled' => true,
+        'candidate_names_enabled' => false,
         'pii_regex' => [
             'email' => '/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/i',
             'mobile_iran' => '/(\+?98|0)?9\d{9}/i',

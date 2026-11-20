@@ -13,17 +13,21 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 class GuardrailSettingsController extends Controller
 {
     /**
-     * Guardrail keys exposed in the admin UI, mapped to human-readable labels.
+     * Human-readable labels for the admin-exposed guardrail keys.
      *
      * @var array<string, string>
      */
-    protected const GUARDRAIL_KEYS = [
+    protected const LABELS = [
         'pii_enabled' => 'PII Detection',
         'injection_enabled' => 'Prompt Injection Detection',
         'toxicity_enabled' => 'Toxicity Detection',
         'language_enabled' => 'Language Filter',
         'faq_enabled' => 'FAQ Interception',
         'cost_guard_enabled' => 'Cost Budget Guard',
+        'candidate_names_enabled' => 'Candidate Names Detection',
+        'candidate_name_searchable' => 'Candidate Name Searchable',
+        'candidate_name_sendable_to_llm' => 'Candidate Name Sendable to LLM',
+        'candidate_name_displayable' => 'Candidate Name Displayable',
     ];
 
     protected GuardrailSettingsManager $settings;
@@ -40,15 +44,15 @@ class GuardrailSettingsController extends Controller
     {
         $settings = [];
 
-        foreach (self::GUARDRAIL_KEYS as $key => $label) {
+        foreach (GuardrailSettingsManager::ADMIN_KEYS as $key) {
             $resolved = $this->settings->get($key);
             $settings[] = [
                 'key' => $key,
-                'label' => $label,
+                'label' => self::LABELS[$key] ?? $key,
                 'is_enabled' => $resolved['is_enabled'],
                 'rules_json' => $resolved['rules_json'],
                 'updated_by' => $resolved['updated_by'],
-                'updated_at' => $resolved['updated_at']?->toIso8601String(),
+                'updated_at' => $resolved['updated_at'],
             ];
         }
 
@@ -72,7 +76,7 @@ class GuardrailSettingsController extends Controller
      */
     public function update(Request $request, string $key): JsonResponse
     {
-        if (! array_key_exists($key, self::GUARDRAIL_KEYS)) {
+        if (! in_array($key, GuardrailSettingsManager::ADMIN_KEYS, true)) {
             throw new HttpException(404, 'Unknown guardrail setting.');
         }
 

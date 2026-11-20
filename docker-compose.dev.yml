@@ -125,6 +125,30 @@ services:
             retries: 5
 
     # ----------------------------------------------------------------------
+    # Optional: Ollama for local LLM inference (fallback provider)
+    # Enable with: docker compose -f docker-compose.dev.yml --profile llm up -d
+    # ----------------------------------------------------------------------
+    sima-ollama:
+        image: ollama/ollama:latest
+        container_name: sima-ollama-dev
+        restart: unless-stopped
+        profiles: ["llm"]
+        mem_limit: 4g
+        volumes:
+            - sima-ollama-data:/root/.ollama
+        networks:
+            - sima-dev
+        ports:
+            - "11434:11434"
+        healthcheck:
+            test: ["CMD", "ollama", "list"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+        entrypoint: >
+            sh -c "ollama serve & sleep 5 && ollama pull llama3.1:8b && wait"
+
+    # ----------------------------------------------------------------------
     # Optional: Elasticsearch for advanced search
     # Enable with: docker compose -f docker-compose.dev.yml --profile search up -d
     # ----------------------------------------------------------------------
@@ -181,3 +205,4 @@ networks:
 volumes:
     sima-db-dev-data:
     sima-es-data:
+    sima-ollama-data:

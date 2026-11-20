@@ -2,8 +2,7 @@
 
 namespace App\Modules\Chat\Services;
 
-use App\Models\ChatGuardrailSetting;
-use Carbon\CarbonInterface;
+use App\Modules\Chat\Models\ChatGuardrailSetting;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
@@ -36,24 +35,28 @@ class GuardrailSettingsManager
     protected const CACHE_TTL_SECONDS = 86400;
 
     /**
-     * Setting keys that map to config/chat.php 'guardrails' section.
+     * Setting keys exposed in the admin UI and resolved by all().
      *
      * @var array<string>
      */
-    protected const DEFAULT_KEYS = [
+    public const ADMIN_KEYS = [
         'pii_enabled',
         'injection_enabled',
         'toxicity_enabled',
         'language_enabled',
         'faq_enabled',
         'cost_guard_enabled',
+        'candidate_names_enabled',
+        'candidate_name_searchable',
+        'candidate_name_sendable_to_llm',
+        'candidate_name_displayable',
     ];
 
     /**
      * Resolve a single guardrail setting.
      *
      * @param  string  $key  Setting key (e.g. 'pii_enabled')
-     * @return array{key: string, is_enabled: bool, rules_json: array|null, updated_by: int|null, updated_at: CarbonInterface|null}
+     * @return array{key: string, is_enabled: bool, rules_json: array|null, updated_by: int|null, updated_at: string|null}
      */
     public function get(string $key): array
     {
@@ -96,7 +99,7 @@ class GuardrailSettingsManager
             'is_enabled' => (bool) $setting->is_enabled,
             'rules_json' => $setting->rules_json,
             'updated_by' => $setting->updated_by,
-            'updated_at' => $setting->updated_at,
+            'updated_at' => $setting->updated_at?->toIso8601String(),
         ];
 
         Cache::tags(self::CACHE_TAG)->put($key, $result, self::CACHE_TTL_SECONDS);
@@ -128,11 +131,31 @@ class GuardrailSettingsManager
     /**
      * Whether a guardrail check is currently enabled.
      *
+     * For `candidate_names_enabled`, an optional intent narrows the decision
+     * using `rules_json.allowed_intents`: a listed intent is enabled even when
+     * the global flag is off, while any other intent falls back to the global
+     * flag. Keys without an allowlist ignore the intent entirely.
+     *
+     * The new candidate name policy keys (`candidate_name_searchable`,
+     * `candidate_name_sendable_to_llm`, `candidate_name_displayable`) are
+     * simple boolean flags without intent-based overrides.
+     *
      * @param  string  $key  Setting key (e.g. 'pii_enabled')
+     * @param  string|null  $intent  Detected conversation intent, when known
      */
-    public function isEnabled(string $key): bool
+    public function isEnabled(string $key, ?string $intent = null): bool
     {
-        return $this->get($key)['is_enabled'] === true;
+        $setting = $this->get($key);
+
+        if ($key === 'candidate_names_enabled' && $intent !== null && is_array($setting['rules_json'])) {
+            $allowedIntents = $setting['rules_json']['allowed_intents'] ?? [];
+
+            if (is_array($allowedIntents) && $allowedIntents !== [] && in_array($intent, $allowedIntents, true)) {
+                return true;
+            }
+        }
+
+        return $setting['is_enabled'] === true;
     }
 
     /**
@@ -144,7 +167,7 @@ class GuardrailSettingsManager
     {
         $settings = [];
 
-        foreach (self::DEFAULT_KEYS as $key) {
+        foreach (self::ADMIN_KEYS as $key) {
             $settings[$key] = $this->get($key);
         }
 

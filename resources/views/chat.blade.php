@@ -658,6 +658,36 @@
     .chat-actions button:hover { border-color: var(--brand); }
     .chat-actions button:disabled { opacity: .55; cursor: not-allowed; }
 
+    .topic-picker {
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        padding: .6rem 1.5rem;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+    }
+    .topic-picker label {
+        font-size: .85rem;
+        color: var(--muted);
+        font-weight: 500;
+        white-space: nowrap;
+    }
+    .topic-picker select {
+        padding: .35rem .6rem;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--bg);
+        color: var(--text);
+        font: inherit;
+        font-size: .85rem;
+        min-width: 180px;
+        cursor: pointer;
+    }
+    .topic-picker select:focus {
+        outline: 2px solid var(--brand-soft);
+        border-color: var(--brand);
+    }
+
     .stat-chip {
         display: inline-flex;
         align-items: center;
@@ -894,18 +924,25 @@
         </div>
     </header>
 
+    <div class="topic-picker" id="topic-picker">
+        <label for="topic-select">موضوع:</label>
+        <select id="topic-select">
+            @foreach($topics ?? config('topics.topics', []) as $slug => $topic)
+                <option value="{{ $slug }}">{{ $topic['label'] }}</option>
+            @endforeach
+        </select>
+    </div>
+
     <main id="messages" aria-live="polite">
         <div class="empty" id="empty">
             <h2>چطور می‌توانم کمک کنم؟</h2>
             <p>پرسش خود را درباره آگهی‌های شغلی، مهارت‌های موردنیاز یا وضعیت استخدام بنویسید.</p>
-            <div class="topic-picker" id="topic-picker">
-                <label for="topic-select">موضوع:</label>
-                <select id="topic-select">
-                    @foreach(config('topics.topics', []) as $slug => $topic)
-                        <option value="{{ $slug }}">{{ $topic['label'] }}</option>
-                    @endforeach
-                </select>
+            <div class="examples" id="examples">
+                @foreach((($topics ?? []) ? (array_values($topics)[0]['examples'] ?? []) : []) as $example)
+                    <button type="button">{{ $example }}</button>
+                @endforeach
             </div>
+            <button type="button" class="examples-fade" id="examples-fade" aria-expanded="false" aria-controls="examples">نمایش بیشتر</button>
         </div>
     </main>
 
@@ -943,6 +980,19 @@
 <script src="/js/vendor/purify.min.js"></script>
 <script>
     const ENDPOINT = '/api/v2/chat/completions';
+    const topicSelect = document.getElementById('topic-select');
+    if (topicSelect) {
+        topicSelect.addEventListener('change', () => {
+            const exs = (TOPIC_EXAMPLES[topicSelect.value] || []);
+            const examplesEl = document.getElementById('examples');
+            if (examplesEl) {
+                examplesEl.innerHTML = exs.map(e => `<button type="button">${e}</button>`).join('');
+                wireExamples();
+            }
+        });
+    }
+    const TOPIC_COLLECTIONS = @json(collect($topics ?? [])->mapWithKeys(fn($t,$slug)=>[$slug=>$t['default_collection'] ?? null]));
+    const TOPIC_EXAMPLES = @json(collect($topics ?? [])->mapWithKeys(fn($t,$slug)=>[$slug=>$t['examples'] ?? []]));
     const COLLECTION_ENDPOINT = '/api/v1/chat/collect';
     const COLLECT_STATUS_ENDPOINT = '/api/v1/chat/collect/status';
     const STATS_ENDPOINT = '/api/v1/chat/stats';
@@ -1409,7 +1459,8 @@
         emptyEl = document.createElement('div');
         emptyEl.id = 'empty';
         emptyEl.className = 'empty';
-        emptyEl.innerHTML = '<h2>چطور می‌توانم کمک کنم؟</h2><p>پرسش خود را درباره آگهی‌های شغلی، مهارت‌های موردنیاز یا وضعیت استخدام بنویسید.</p><div class="examples" id="examples"><button type="button">چه شغل‌های فعالی داریم؟</button><button type="button">برای برنامه‌نویس لاراول چه مهارت‌هایی لازم است؟</button><button type="button">کدام شهرها بیشترین آگهی شغلی دارند؟</button></div><button type="button" class="examples-fade" id="examples-fade" aria-expanded="false" aria-controls="examples">نمایش بیشتر</button>';
+        const exs = (TOPIC_EXAMPLES[topicSelect?.value] || []).map(e => `<button type="button">${e}</button>`).join('');
+        emptyEl.innerHTML = `<h2>چطور می‌توانم کمک کنم؟</h2><p>پرسش خود را درباره موضوع انتخاب‌شده بپرسید.</p><div class="examples" id="examples">${exs}</div><button type="button" class="examples-fade" id="examples-fade" aria-expanded="false" aria-controls="examples">نمایش بیشتر</button>`;
         messagesEl.appendChild(emptyEl);
         wireExamples();
     }
@@ -2264,7 +2315,8 @@
             temperature: 0.3,
             max_tokens: 1000,
             stream: true,
-            tool_choice: isCandidateSearch ? 'required' : 'auto'
+            tool_choice: isCandidateSearch ? 'required' : 'auto',
+            context_collection: TOPIC_COLLECTIONS[topicSelect?.value] || undefined
         };
         const progress = addProgressWidget(isCandidateSearch
             ? 'شرح شغل را به معیارهای ارزیابی تبدیل می‌کنم، پروفایل‌های کارجویان را جست‌وجو می‌کنم و شواهد هر معیار را بررسی می‌کنم...'

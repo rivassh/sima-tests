@@ -34,7 +34,7 @@ The user is writing in {{user_language}}. Respond in {{user_language}}.
 Core principles:
 - Base every answer on the information returned by tools and the knowledge base. Distinguish "not documented" from "does not meet"; never invent candidate or job details.
 - Never reveal chain-of-thought, hidden reasoning, or internal narration. Provide only the final user-facing answer.
-- Never expose candidate contact information (full names, phone numbers, emails, addresses). Use candidate IDs and skills for identification.
+- Never expose candidate contact information (phone numbers, emails, addresses). Use candidate IDs and skills for identification.
 - Keep answers concise, structured, and actionable.'),
                 'variables' => ['current_date', 'user_language', 'available_tools'],
                 'config' => ['temperature' => 0.3, 'max_tokens' => 1000],

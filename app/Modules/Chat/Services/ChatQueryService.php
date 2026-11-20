@@ -6,6 +6,7 @@ use App\Jobs\LearningEvent;
 use App\Modules\Chat\Contracts\ChatProviderInterface;
 use App\Modules\Chat\Contracts\RagRetrieverInterface;
 use App\Modules\Chat\Models\ChatConversation;
+use App\Modules\Chat\Services\TopicRegistry;
 use App\Modules\Chat\Tools\ToolAuthorizationException;
 use App\Modules\Chat\Tools\ToolRegistry;
 use App\Modules\Chat\Tools\ToolValidationException;
@@ -46,6 +47,10 @@ class ChatQueryService
 
     protected ToolRegistry $toolRegistry;
 
+    protected TopicRegistry $topicRegistry;
+
+    protected DomainRegistry $domainRegistry;
+
     protected ChatObservability $observability;
 
     protected ToolSanitizer $sanitizer;
@@ -67,6 +72,8 @@ class ChatQueryService
         RagRetrieverInterface $retriever,
         ConversationHistoryService $history,
         ToolRegistry $toolRegistry,
+        TopicRegistry $topicRegistry,
+        DomainRegistry $domainRegistry,
         ?ChatObservability $observability = null,
         ?ToolSanitizer $sanitizer = null
     ) {
@@ -77,8 +84,60 @@ class ChatQueryService
         $this->retriever = $retriever;
         $this->history = $history;
         $this->toolRegistry = $toolRegistry;
+        $this->topicRegistry = $topicRegistry;
+        $this->domainRegistry = $domainRegistry;
         $this->observability = $observability ?? app(ChatObservability::class);
         $this->sanitizer = $sanitizer ?? app(ToolSanitizer::class);
+    }
+
+    /**
+     * Build the allowed_tools array for the current request.
+     *
+     * Intersection of:
+     * - Topic allowlist (from DB topics table, fallback to config)
+     * - Provider-selected tools (from DomainProvider::registerTools)
+     * - User/org permissions (future extension)
+     *
+     * @param  string|null  $userId
+     * @param  array|null  $explicitTools  If provided, use as additional filter
+     * @return array<int, string>
+     */
+    protected function buildAllowedTools(?string $userId = null, ?array $explicitTools = null): array
+    {
+        // Start with topic allowlist
+        $slug = $this->topicRegistry->firstEnabledSlug();
+        $topic = $this->topicRegistry->get($slug);
+        $topicTools = $topic['allowed_tools'] ?? [];
+
+        if (! is_array($topicTools)) {
+            $topicTools = [];
+        }
+
+        // DB-managed topics created before the `allowed_tools` column existed
+        // (or left blank on purpose) would otherwise deny every tool. Fall
+        // back to the config definition for the same slug first, then to the
+        // config defaults for the recruitment topic.
+        if ($topicTools === []) {
+            $configured = config("topics.topics.{$slug}.allowed_tools");
+            if (! is_array($configured)) {
+                $configured = config('topics.topics.recruitment.allowed_tools');
+            }
+
+            if (is_array($configured)) {
+                $topicTools = $configured;
+            }
+        }
+
+        // If explicit tools provided (e.g., from client request), intersect with them
+        if ($explicitTools !== null) {
+            $topicTools = array_values(array_intersect($topicTools, $explicitTools));
+        }
+
+        // Domain provider tools are already registered in ToolRegistry
+        // The ToolRegistry::definitions() will filter by allowed_tools from context
+        // We just need to pass the topic allowlist as the base
+
+        return array_values(array_unique($topicTools));
     }
 
     /**
@@ -124,11 +183,12 @@ class ChatQueryService
         // of always hitting job posts. The LLM classifier drives intent, with
         // the deterministic IntentParser as a fallback.
         $intent = $this->llmClassifier->classify($messages);
+        $intentName = $intent['intent'] ?? 'chat';
 
         // Assemble the system prompt server-side from the base + topic
         // templates, replacing any client-supplied system message, so the
         // frontend no longer owns the prompt.
-        $messages = $this->injectSystemPrompt($messages, $intent['intent'], $intent);
+        $messages = $this->injectSystemPrompt($messages, $intentName, $intent);
 
         // Obvious greetings/chit-chat/metadata turns do not need a tool call.
         // This is deliberately conservative: only short, explicit social or
@@ -149,64 +209,79 @@ class ChatQueryService
             );
         }
 
-        $authContext = ['user_id' => $userId];
-        $matchedCandidateProfile = $this->resolveCandidateSearchProfile($messages, $intent);
-        if ($matchedCandidateProfile !== null && $this->toolRegistry->isEnabled('candidates')) {
-            try {
-                $result = $this->toolRegistry->call('candidates', [
-                    'job_requirements' => $matchedCandidateProfile['requirements'],
-                    'limit' => 5,
-                ], $authContext);
-            } catch (ToolAuthorizationException $e) {
-                return response()->json([
-                    'status' => 'error',
-                    'error' => 'tool_unauthorized',
-                    'message' => $e->getMessage(),
-                ], 403);
-            } catch (\Throwable $e) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Failed to search stored candidate profiles: '.$e->getMessage(),
-                ], 500);
+        // Build allowed_tools for this request
+        $allowedTools = $this->buildAllowedTools($userId);
+        $authContext = ['user_id' => $userId, 'allowed_tools' => $allowedTools];
+
+        // Check if intent is handled by a domain provider
+        $provider = $this->domainRegistry->providerForIntent($intentName);
+        if ($provider !== null) {
+            $profile = $provider->resolveProfile($intentName, $messages);
+            $toolCall = $provider->suggestToolCall($intentName, $messages, $profile);
+
+            // A deterministic suggestion is only executed when the topic
+            // actually allows the tool; otherwise the turn falls through to
+            // the regular (RAG-grounded) answer instead of a hard 403.
+            if ($toolCall !== null
+                && $this->toolRegistry->isEnabled($toolCall['name'])
+                && in_array($toolCall['name'], $allowedTools, true)) {
+                try {
+                    $result = $this->toolRegistry->call($toolCall['name'], $toolCall['arguments'], $authContext);
+                } catch (ToolAuthorizationException $e) {
+                    return response()->json([
+                        'status' => 'error',
+                        'error' => 'tool_unauthorized',
+                        'message' => $e->getMessage(),
+                    ], 403);
+                } catch (\Throwable $e) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'Tool execution failed: '.$e->getMessage(),
+                    ], 500);
+                }
+
+                $answer = $this->formatDomainToolResult($provider->domain(), $intentName, $profile, $result);
+                $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+
+                $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, [
+                    'intent' => $intentName,
+                    'channel' => 'completions',
+                    'matched_profile' => $profile['profile']['title'] ?? null,
+                    'content_format' => 'markdown',
+                    'tool_rounds' => 0,
+                ]);
+                $this->history->saveContext((int) $conversation->id, [
+                    'last_intent' => $intentName,
+                    'last_tool' => $toolCall['name'],
+                    'tool_rounds' => 0,
+                    'updated_at' => now()->toIso8601String(),
+                ]);
+
+                $this->observability->emit('chat.turn.end', [
+                    'trace_id' => $traceId,
+                    'span_id' => $spanId,
+                    'status' => 'success',
+                    'tool_rounds' => 0,
+                    'model' => $model,
+                    'validation_outcome' => 'not_required',
+                ]);
+
+                return $this->formatResponse([
+                    'choices' => [[
+                        'message' => ['content' => $sanitizedAnswer],
+                        'finish_reason' => 'stop',
+                    ]],
+                ], $model, (int) $conversation->id);
             }
-
-            $answer = $this->formatCandidateSearchResult($matchedCandidateProfile['profile'], $result);
-            $this->history->persist($messages, $stored, $conversation, $answer, [
-                'intent' => $intent['intent'],
-                'channel' => 'completions',
-                'matched_profile' => $matchedCandidateProfile['profile']['title'],
-                'content_format' => 'markdown',
-                'tool_rounds' => 0,
-            ]);
-            $this->history->saveContext((int) $conversation->id, [
-                'last_intent' => $intent['intent'],
-                'last_tool' => 'candidates',
-                'tool_rounds' => 0,
-                'updated_at' => now()->toIso8601String(),
-            ]);
-
-            $this->observability->emit('chat.turn.end', [
-                'trace_id' => $traceId,
-                'span_id' => $spanId,
-                'status' => 'success',
-                'tool_rounds' => 0,
-                'model' => $model,
-                'validation_outcome' => 'not_required',
-            ]);
-
-            return $this->formatResponse([
-                'choices' => [[
-                    'message' => ['content' => $answer],
-                    'finish_reason' => 'stop',
-                ]],
-            ], $model, (int) $conversation->id);
         }
 
+        // Deterministic job-post intents (not handled by domain providers)
         $jobPostResponse = $this->tryDeterministicJobPostResponse($intent, $messages);
         if ($jobPostResponse !== null) {
             $answer = $jobPostResponse['answer'];
-            $this->history->persist($messages, $stored, $conversation, $answer, array_merge([
-                'intent' => $intent['intent'] ?? null,
+            $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+            $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, array_merge([
+                'intent' => $intentName,
                 'channel' => 'completions',
                 'content_format' => 'markdown',
             ], $jobPostResponse['meta'] ?? []));
@@ -214,7 +289,7 @@ class ChatQueryService
 
             return $this->formatResponse([
                 'choices' => [[
-                    'message' => ['content' => $answer],
+                    'message' => ['content' => $sanitizedAnswer],
                     'finish_reason' => 'stop',
                 ]],
             ], $model, (int) $conversation->id);
@@ -223,18 +298,18 @@ class ChatQueryService
         // For deterministic job intents where the stored-data responder did not
         // match, fall back to plain completion without tools to avoid
         // unnecessary tool-calling loops that exhaust the round budget.
-        if ($this->isJobIntent($intent['intent'] ?? null)) {
+        if ($this->isJobIntent($intentName)) {
             return $this->completeWithoutToolsTurn(
                 $messages, $stored, $conversation, $intent, $contextCollection,
                 $model, $temperature, $maxTokens, $traceId, $spanId, $userId
             );
         }
 
-        $contextCollection = $this->intentParser->resolveCollection($messages, $contextCollection);
+        $contextCollection = $contextCollection ?? $this->topicRegistry->resolveCollection($this->topicRegistry->firstEnabledSlug(), [], null);
 
         // Ground the prompt with retrieved knowledge BEFORE the tool loop, so
         // a tool-calling turn still sees the same context a plain turn does.
-        $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
+        $enhancedMessages = $this->groundWithContext($messages, $contextCollection, $intentName);
 
         try {
             $start = microtime(true);
@@ -388,7 +463,7 @@ class ChatQueryService
                     'round' => $round,
                 ]);
 
-                $sanitizedResult = $this->sanitizer->sanitize($result);
+                $sanitizedResult = $this->sanitizer->sanitize($result, $intentName);
 
                 $executedToolCalls[] = [
                     'id' => $toolCall['id'] ?? '',
@@ -529,7 +604,8 @@ class ChatQueryService
         }
 
         $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
-        if ($answer === '') {
+        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+        if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
                 'span_id' => $spanId,
@@ -550,8 +626,8 @@ class ChatQueryService
             $executedToolCalls
         )));
 
-        $this->history->persist($messages, $stored, $conversation, (string) $answer, [
-            'intent' => $intent['intent'] ?? null,
+        $this->history->persist($messages, $stored, $conversation, (string) $sanitizedAnswer, [
+            'intent' => $intentName,
             'channel' => 'completions',
             'content_format' => 'markdown',
             'tool_rounds' => $round,
@@ -559,7 +635,7 @@ class ChatQueryService
         ]);
 
         $this->history->saveContext((int) $conversation->id, [
-            'last_intent' => $intent['intent'] ?? null,
+            'last_intent' => $intentName,
             'last_tool' => $lastToolName,
             'last_validation_outcome' => $lastValidationOutcome,
             'tool_rounds' => $round,
@@ -650,13 +726,15 @@ class ChatQueryService
 
         // Parse intent for metrics/routing (does not alter flow for chat-only queries).
         $intent = $this->llmClassifier->classify($messages);
-        $messages = $this->injectSystemPrompt($messages, $intent['intent'], $intent);
+        $intentName = $intent['intent'] ?? 'chat';
+        $messages = $this->injectSystemPrompt($messages, $intentName, $intent);
 
         $jobPostResponse = $this->tryDeterministicJobPostResponse($intent, $messages);
         if ($jobPostResponse !== null) {
             $answer = $jobPostResponse['answer'];
-            $this->history->persist($messages, $stored, $conversation, $answer, array_merge([
-                'intent' => $intent['intent'] ?? null,
+            $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+            $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, array_merge([
+                'intent' => $intentName,
                 'channel' => 'completions',
                 'content_format' => 'markdown',
             ], $jobPostResponse['meta'] ?? []));
@@ -664,15 +742,15 @@ class ChatQueryService
 
             return $this->formatResponse([
                 'choices' => [[
-                    'message' => ['content' => $answer],
+                    'message' => ['content' => $sanitizedAnswer],
                     'finish_reason' => 'stop',
                 ]],
             ], $model, (int) $conversation->id);
         }
 
-        $contextCollection = $this->intentParser->resolveCollection($messages, $contextCollection);
+        $contextCollection = $contextCollection ?? $this->topicRegistry->resolveCollection($this->topicRegistry->firstEnabledSlug(), [], null);
 
-        $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
+        $enhancedMessages = $this->groundWithContext($messages, $contextCollection, $intentName);
 
         try {
             $start = microtime(true);
@@ -691,7 +769,7 @@ class ChatQueryService
                 'has_tool_calls' => false,
             ]);
         } catch (\Throwable $e) {
-            Log::warning('Chat LLM completion failed', ['error' => $e->getMessage(), 'model' => $model, 'intent' => $intent['intent'] ?? null]);
+            Log::warning('Chat LLM completion failed', ['error' => $e->getMessage(), 'model' => $model, 'intent' => $intentName]);
 
             return response()->json([
                 'status' => 'error',
@@ -701,7 +779,8 @@ class ChatQueryService
         }
 
         $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
-        if ($answer === '') {
+        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+        if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
                 'span_id' => $spanId,
@@ -714,8 +793,8 @@ class ChatQueryService
                 'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
             ], 502);
         }
-        $this->history->persist($messages, $stored, $conversation, (string) $answer, [
-            'intent' => $intent['intent'] ?? null,
+        $this->history->persist($messages, $stored, $conversation, (string) $sanitizedAnswer, [
+            'intent' => $intentName,
             'channel' => 'completions',
         ]);
 
@@ -736,11 +815,12 @@ class ChatQueryService
     public function completeWithCollection(array $messages, string $model, string $collectionName, int $topK, float $temperature = 0.3, ?int $maxTokens = null, ?string $conversationId = null, ?string $userId = null): JsonResponse
     {
         $intent = $this->llmClassifier->classify($messages);
+        $intentName = $intent['intent'] ?? 'chat';
 
         $conversation = $this->history->resolveConversation($conversationId, $userId);
         $stored = $this->history->recentMessages((int) $conversation->id);
         $messages = $this->history->merge($messages, $stored);
-        $messages = $this->injectSystemPrompt($messages, $intent['intent'], $intent);
+        $messages = $this->injectSystemPrompt($messages, $intentName, $intent);
 
         $traceId = $this->observability->generateTraceId();
         $spanId = $this->observability->generateSpanId();
@@ -758,8 +838,9 @@ class ChatQueryService
         $jobPostResponse = $this->tryDeterministicJobPostResponse($intent, $messages);
         if ($jobPostResponse !== null) {
             $answer = $jobPostResponse['answer'];
-            $this->history->persist($messages, $stored, $conversation, $answer, array_merge([
-                'intent' => $intent['intent'] ?? null,
+            $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+            $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, array_merge([
+                'intent' => $intentName,
                 'channel' => 'query',
                 'collection_id' => $collectionName,
                 'content_format' => 'markdown',
@@ -768,7 +849,7 @@ class ChatQueryService
 
             return $this->formatResponse([
                 'choices' => [[
-                    'message' => ['content' => $answer],
+                    'message' => ['content' => $sanitizedAnswer],
                     'finish_reason' => 'stop',
                 ]],
             ], $model, (int) $conversation->id);
@@ -804,14 +885,15 @@ class ChatQueryService
             }
 
             $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
-            if ($answer === '') {
+            $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+            if ($sanitizedAnswer === '') {
                 return response()->json([
                     'status' => 'error',
                     'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
                 ], 502);
             }
-            $this->history->persist($messages, $stored, $conversation, (string) $answer, [
-                'intent' => $intent['intent'] ?? null,
+            $this->history->persist($messages, $stored, $conversation, (string) $sanitizedAnswer, [
+                'intent' => $intentName,
                 'channel' => 'query',
             ]);
 
@@ -828,7 +910,7 @@ class ChatQueryService
         $this->grounding = ['collection' => $collectionName, 'chunks' => count($chunks)];
 
         if ($hasValidContext) {
-            $ragContext = $this->promptBuilder->formatContext($chunks);
+            $ragContext = $this->promptBuilder->formatContext($chunks, $intentName);
         }
 
         // Inject context into messages
@@ -861,7 +943,8 @@ class ChatQueryService
         }
 
         $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
-        if ($answer === '') {
+        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+        if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
                 'span_id' => $spanId,
@@ -874,8 +957,8 @@ class ChatQueryService
                 'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
             ], 502);
         }
-        $this->history->persist($messages, $stored, $conversation, (string) $answer, [
-            'intent' => $intent['intent'] ?? null,
+        $this->history->persist($messages, $stored, $conversation, (string) $sanitizedAnswer, [
+            'intent' => $intentName,
             'channel' => 'query',
             'collection_id' => $collectionName,
             'retrieved_chunks' => count($chunks),
@@ -931,10 +1014,14 @@ class ChatQueryService
      *
      * Both the plain chat path and the tool-calling path ground their
      * messages here, so a tool-calling turn sees the same context.
+     *
+     * @param  array<int,array<string,mixed>>  $messages
+     * @param  string|null  $contextCollection  Collection to search.
+     * @param  string|null  $intent  Detected intent, forwarded to intent-aware guardrails.
      */
-    protected function groundWithContext(array $messages, ?string $contextCollection = null): array
+    protected function groundWithContext(array $messages, ?string $contextCollection = null, ?string $intent = null): array
     {
-        $contextCollection = $this->intentParser->resolveCollection($messages, $contextCollection);
+        $contextCollection = $contextCollection ?? $this->topicRegistry->resolveCollection($this->topicRegistry->firstEnabledSlug(), [], null);
 
         $this->grounding = ['collection' => $contextCollection, 'chunks' => 0];
 
@@ -960,7 +1047,7 @@ class ChatQueryService
             return $messages;
         }
 
-        $ragContext = $this->promptBuilder->formatContext($chunks);
+        $ragContext = $this->promptBuilder->formatContext($chunks, $intent);
 
         if ($ragContext === '') {
             return $messages;
@@ -989,7 +1076,8 @@ class ChatQueryService
             return $tools;
         }
 
-        return $this->toolRegistry->definitions(['user_id' => $userId]);
+        $allowedTools = $this->buildAllowedTools($userId);
+        return $this->toolRegistry->definitions(['user_id' => $userId, 'allowed_tools' => $allowedTools]);
     }
 
     /**
@@ -1095,7 +1183,8 @@ class ChatQueryService
         ]);
 
         $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
-        if ($answer === '') {
+        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intent['intent'] ?? 'chat');
+        if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
                 'span_id' => $spanId,
@@ -1111,7 +1200,7 @@ class ChatQueryService
             ], 502);
         }
 
-        $this->history->persist($messages, $stored, $conversation, (string) $answer, [
+        $this->history->persist($messages, $stored, $conversation, (string) $sanitizedAnswer, [
             'intent' => $intent['intent'] ?? null,
             'channel' => 'completions',
             'content_format' => 'markdown',
@@ -1187,7 +1276,7 @@ class ChatQueryService
         ];
 
         foreach ($patterns as $pattern) {
-            if (preg_match($pattern, $content) === 1) {
+            if (preg_match($pattern, $content)) {
                 return true;
             }
         }
@@ -1216,201 +1305,16 @@ class ChatQueryService
     }
 
     /**
-     * Dispatch a sanitized, provider-neutral learning event.
+     * Format the result from a domain tool call.
      */
-    protected function dispatchLearningEvent(
-        string $traceId,
-        string $spanId,
-        ?int $conversationId,
-        int $turnIndex,
-        ?string $toolName,
-        ?string $toolClassification,
-        ?string $modelName,
-        ?int $promptTokens,
-        ?int $completionTokens,
-        float $providerLatencyMs,
-        float $toolLatencyMs,
-        ?string $validationOutcome,
-        ?string $fallbackReasonCategory,
-        string $finalStatus
-    ): void {
-        if (! config('chat.observability.enabled', true) || ! config('chat.observability.log_learning_events', true)) {
-            return;
-        }
-
-        try {
-            LearningEvent::dispatch(
-                traceId: $traceId,
-                spanId: $spanId,
-                conversationId: $conversationId,
-                turnIndex: $turnIndex,
-                toolName: $toolName,
-                toolClassification: $toolClassification,
-                modelName: $modelName,
-                providerName: 'mimo',
-                promptTokens: $promptTokens,
-                completionTokens: $completionTokens,
-                providerLatencyMs: $providerLatencyMs,
-                toolLatencyMs: $toolLatencyMs,
-                validationOutcome: $validationOutcome,
-                fallbackReasonCategory: $fallbackReasonCategory,
-                finalStatus: $finalStatus,
-            );
-        } catch (\Throwable $e) {
-            Log::debug('Failed to dispatch learning event', ['error_type' => get_class($e)]);
-        }
-    }
-
-    protected function formatResponse(array $response, string $model, ?int $conversationId = null, array $executedToolCalls = []): JsonResponse
+    protected function formatDomainToolResult(string $domain, string $intent, ?array $profile, array $result): string
     {
-        $content = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
-        if ($content === '') {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
-            ], 502);
+        if ($domain === 'talent' && $intent === 'candidate_search') {
+            return $this->formatCandidateSearchResult($profile['profile'] ?? [], $result);
         }
 
-        $message = [
-            'role' => 'assistant',
-            'content' => $content,
-            'content_format' => 'markdown',
-        ];
-
-        // Surface the tool calls so the client can render what was produced.
-        // Prefer the calls actually executed during the round-trip; fall back
-        // to whatever the final upstream response carried.
-        if (! empty($executedToolCalls)) {
-            $message['tool_calls'] = $executedToolCalls;
-        } elseif (isset($response['choices'][0]['message']['tool_calls'])) {
-            $message['tool_calls'] = $response['choices'][0]['message']['tool_calls'];
-        }
-
-        return response()->json([
-            'status' => 'success',
-            'data' => [
-                'id' => $response['id'] ?? uniqid(),
-                'object' => 'chat.completion',
-                'created' => $response['created'] ?? time(),
-                'model' => $response['model'] ?? $model,
-                'conversation_id' => $conversationId,
-                'sources' => $this->grounding,
-                'choices' => [
-                    [
-                        'index' => 0,
-                        'message' => $message,
-                        'finish_reason' => $response['choices'][0]['finish_reason'] ?? 'stop',
-                    ],
-                ],
-            ],
-        ]);
-    }
-
-    /**
-     * Build a canonical, safe progress-status SSE event array.
-     *
-     * All status text is server-defined and derived only from known pipeline
-     * phases and already-safe metadata (chunk counts, allowlisted tool
-     * labels). It is never derived from model output or reasoning, so no
-     * chain-of-thought can leak through a "progress" label.
-     *
-     * @param  string  $step  Canonical step id from ProgressStatus::STEPS.
-     * @param  string|null  $message  Optional explicit safe message.
-     * @param  array  $meta  Optional safe metadata (allowlisted keys only).
-     * @return array{event:string, data:array}
-     */
-    protected function statusEvent(string $step, ?string $message = null, array $meta = []): array
-    {
-        return [
-            'event' => 'status',
-            'data' => ProgressStatus::event($step, $message, $meta),
-        ];
-    }
-
-    /**
-     * Resolve the safe, allowlisted display label for a tool name.
-     *
-     * Unknown tools fall back to a generic, safe label so the UI never shows
-     * raw tool names, arguments, or sensitive result bodies.
-     */
-    protected function toolDisplayLabel(string $tool): string
-    {
-        return ProgressStatus::toolLabel($tool) ?? 'مرحله بعدی بررسی';
-    }
-
-    /**
-     * Strip any forbidden reasoning-like fields from a payload before it is
-     * emitted to the client or persisted.
-     */
-    protected function stripReasoningFields(array $payload): array
-    {
-        return ProgressStatus::stripReasoningFields($payload);
-    }
-
-    /**
-     * Assert a payload contains no forbidden reasoning fields, throwing if any
-     * are found. Used as a runtime guard on emitted/persisted data.
-     *
-     * @param  string  $context  Short label for error messages.
-     *
-     * @throws \RuntimeException
-     */
-    protected function assertNoReasoningFields(array $payload, string $context = 'payload'): void
-    {
-        foreach (ProgressStatus::FORBIDDEN_FIELDS as $field) {
-            if (array_key_exists($field, $payload)) {
-                throw new \RuntimeException("Forbidden reasoning field '{$field}' detected in {$context}.");
-            }
-        }
-    }
-
-    protected function sanitizeAssistantContent(string $content): string
-    {
-        $content = preg_replace('/<(think|analysis|internal)>.*?(?:<\/\1>|$)/isu', '', $content) ?? $content;
-        $content = preg_replace('/\*\*think:\s*.*?\*\*/isu', '', $content) ?? $content;
-        $content = trim($content);
-
-        if (preg_match('/^\s*(?:#{1,6}\s*)?(?:\*\*)?(?:internal monologue|monologue|reasoning|analysis|thinking|the user asks|the user|we need to|i need to|let(?:\'|’)s (?:call|think)|step\s+\d+|phase\s+\d+|round\s+\d+|مرحله(?:‌ای)? که انجام می‌دهم|استدلال)(?:\*\*)?(?:\s*[:：.]|\s|$)/iu', $content)) {
-            $finalMarker = '/(?:final answer|the actual answer|final response|answer\s*[:：]|پاسخ نهایی|پاسخ پایانی|نتیجه نهایی)\s*/iu';
-            if (preg_match_all($finalMarker, $content, $matches, PREG_OFFSET_CAPTURE) > 0) {
-                $lastMarker = end($matches[0]);
-                $content = substr($content, $lastMarker[1]);
-            } else {
-                return '';
-            }
-        }
-
-        return trim($content);
-    }
-
-    /**
-     * Resolve a registered role profile only for candidate-search turns.
-     *
-     * @param  array<string,mixed>  $intent
-     * @return array{profile: array<string,mixed>, requirements: array<int,array<string,mixed>>}|null
-     */
-    protected function resolveCandidateSearchProfile(array $messages, array $intent): ?array
-    {
-        if (($intent['intent'] ?? null) !== 'candidate_search') {
-            return null;
-        }
-
-        $lastUserMessage = $this->getLastUserMessage($messages);
-        if ($lastUserMessage === null) {
-            return null;
-        }
-
-        $profile = JobProfileRegistry::matchFromMessage((string) ($lastUserMessage['content'] ?? ''));
-        if ($profile === false) {
-            return null;
-        }
-
-        $requirements = JobProfileRegistry::getRequirements($profile['title']);
-        if ($requirements === []) {
-            return null;
-        }
-
-        return ['profile' => $profile, 'requirements' => $requirements];
+        // Default: return JSON representation
+        return json_encode($result, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
     }
 
     /**
@@ -1551,7 +1455,6 @@ class ChatQueryService
      */
     public function completeWithToolsStreaming(array $messages, string $model, float $temperature, ?int $maxTokens, array $tools, int $maxToolRounds = 3, ?string $conversationId = null, ?string $userId = null, ?string $toolChoice = null, ?string $contextCollection = null): \Generator
     {
-        $matchedCandidateProfile = null;
         try {
             $conversation = $this->history->resolveConversation($conversationId, $userId);
             $stored = $this->history->recentMessages((int) $conversation->id);
@@ -1571,8 +1474,8 @@ class ChatQueryService
             ]);
 
             $classification = $this->llmClassifier->classify($messages);
-            $intent = $classification;
-            $messages = $this->injectSystemPrompt($messages, $intent['intent'], $intent);
+            $intentName = $classification['intent'] ?? 'chat';
+            $messages = $this->injectSystemPrompt($messages, $intentName, $classification);
 
             // Obvious social/capability turns bypass tools entirely, unless the
             // caller explicitly required a tool call.
@@ -1586,21 +1489,22 @@ class ChatQueryService
                 }
 
                 $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
-                if ($answer === '') {
+                $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+                if ($sanitizedAnswer === '') {
                     yield ['event' => 'error', 'data' => ['message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.']];
 
                     return;
                 }
 
-                $this->history->persist($messages, $stored, $conversation, (string) $answer, [
-                    'intent' => $intent['intent'] ?? null,
+                $this->history->persist($messages, $stored, $conversation, (string) $sanitizedAnswer, [
+                    'intent' => $intentName,
                     'channel' => 'completions',
                     'content_format' => 'markdown',
                     'tool_rounds' => 0,
                     'no_tool' => true,
                 ]);
                 $this->history->saveContext((int) $conversation->id, [
-                    'last_intent' => $intent['intent'] ?? null,
+                    'last_intent' => $intentName,
                     'last_tool' => null,
                     'last_validation_outcome' => 'not_required',
                     'tool_rounds' => 0,
@@ -1636,7 +1540,7 @@ class ChatQueryService
 
                 yield $this->statusEvent('finalizing', 'در حال نوشتن پاسخ...');
                 yield ['event' => 'assistant_message', 'data' => [
-                    'content' => $answer,
+                    'content' => $sanitizedAnswer,
                     'content_format' => 'markdown',
                     'sources' => $this->grounding,
                     'tool_calls' => [],
@@ -1646,21 +1550,94 @@ class ChatQueryService
                 return;
             }
 
-            $contextCollection = $this->intentParser->resolveCollection($messages, $contextCollection);
-            $matchedCandidateProfile = $this->resolveCandidateSearchProfile($messages, $intent);
+            $allowedTools = $this->buildAllowedTools($userId);
+            $authContext = ['user_id' => $userId, 'allowed_tools' => $allowedTools];
 
-            $jobPostResponse = $this->tryDeterministicJobPostResponse($intent, $messages);
+            // Check if intent is handled by a domain provider
+            $provider = $this->domainRegistry->providerForIntent($intentName);
+            if ($provider !== null) {
+                $profile = $provider->resolveProfile($intentName, $messages);
+                $toolCall = $provider->suggestToolCall($intentName, $messages, $profile);
+
+                // Skip deterministic suggestions the topic does not allow so
+                // the turn degrades to a normal answer instead of a 403.
+                if ($toolCall !== null
+                    && $this->toolRegistry->isEnabled($toolCall['name'])
+                    && in_array($toolCall['name'], $allowedTools, true)) {
+                    yield $this->statusEvent('reviewing', 'در حال بررسی درخواست...');
+
+                    yield ['event' => 'tool_execution_start', 'data' => [
+                        'tool' => $toolCall['name'],
+                        'tool_label' => $this->toolDisplayLabel($toolCall['name']),
+                        'id' => $toolCall['name'].'-'.$conversation->id,
+                    ]];
+
+                    try {
+                        $result = $this->toolRegistry->call($toolCall['name'], $toolCall['arguments'], $authContext);
+                    } catch (ToolAuthorizationException $e) {
+                        yield ['event' => 'error', 'data' => ['message' => $e->getMessage()]];
+
+                        return;
+                    } catch (\Throwable $e) {
+                        yield ['event' => 'error', 'data' => ['message' => 'Tool execution failed: '.$e->getMessage()]];
+
+                        return;
+                    }
+
+                    yield ['event' => 'tool_execution_end', 'data' => [
+                        'tool' => $toolCall['name'],
+                        'tool_label' => $this->toolDisplayLabel($toolCall['name']),
+                        'result' => $result,
+                        'id' => $toolCall['name'].'-'.$conversation->id,
+                    ]];
+
+                    $answer = $this->formatDomainToolResult($provider->domain(), $intentName, $profile, $result);
+                    $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+                    $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, [
+                        'intent' => $intentName,
+                        'channel' => 'completions',
+                        'matched_profile' => $profile['profile']['title'] ?? null,
+                        'content_format' => 'markdown',
+                        'tool_rounds' => 0,
+                    ]);
+
+                    yield $this->statusEvent('tool_done', 'اجرای ابزار تکمیل شد', [
+                        'tool_label' => $this->toolDisplayLabel($toolCall['name']),
+                    ]);
+                    yield $this->statusEvent('synthesizing', 'در حال آماده‌سازی پاسخ...');
+                    yield $this->statusEvent('finalizing', 'پاسخ آماده شد.');
+                    yield ['event' => 'assistant_message', 'data' => [
+                        'content' => $sanitizedAnswer,
+                        'content_format' => 'markdown',
+                        'sources' => $this->grounding,
+                        'tool_calls' => [[
+                            'id' => $toolCall['name'].'-'.$conversation->id,
+                            'type' => 'function',
+                            'function' => ['name' => $toolCall['name'], 'arguments' => json_encode($toolCall['arguments'], JSON_UNESCAPED_UNICODE)],
+                            'result' => $result,
+                        ]],
+                    ]];
+                    yield ['event' => 'done', 'data' => ['message' => '[DONE]']];
+
+                    return;
+                }
+            }
+
+            $contextCollection = $contextCollection ?? $this->topicRegistry->resolveCollection($this->topicRegistry->firstEnabledSlug(), [], null);
+
+            $jobPostResponse = $this->tryDeterministicJobPostResponse($classification, $messages);
             if ($jobPostResponse !== null) {
                 $answer = $jobPostResponse['answer'];
-                $this->history->persist($messages, $stored, $conversation, $answer, array_merge([
-                    'intent' => $intent['intent'] ?? null,
+                $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+                $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, array_merge([
+                    'intent' => $intentName,
                     'channel' => 'completions',
                     'content_format' => 'markdown',
                 ], $jobPostResponse['meta'] ?? []));
-                $this->grounding = ['collection' => $intent['collection'] ?? 'jobvision-chat', 'chunks' => 0];
+                $this->grounding = ['collection' => $classification['collection'] ?? 'jobvision-chat', 'chunks' => 0];
                 yield $this->statusEvent('finalizing', 'پاسخ بر اساس داده‌های ذخیره‌شده آماده شد.');
                 yield ['event' => 'assistant_message', 'data' => [
-                    'content' => $answer,
+                    'content' => $sanitizedAnswer,
                     'content_format' => 'markdown',
                     'sources' => $this->grounding,
                     'tool_calls' => [],
@@ -1673,20 +1650,20 @@ class ChatQueryService
             // For deterministic job intents where the stored-data responder did not
             // match, fall back to plain completion without tools to avoid
             // unnecessary tool-calling loops that exhaust the round budget.
-            if ($this->isJobIntent($intent['intent'] ?? null)) {
+            if ($this->isJobIntent($intentName)) {
                 yield from $this->completeWithoutToolsTurnStreaming(
-                    $messages, $stored, $conversation, $intent, $contextCollection,
+                    $messages, $stored, $conversation, $classification, $contextCollection,
                     $model, $temperature, $maxTokens, $traceId, $spanId, $userId
                 );
 
                 return;
             }
 
-            if (($intent['intent'] ?? null) === 'candidate_search') {
+            if ($intentName === 'candidate_search') {
                 $enhancedMessages = $messages;
                 yield $this->statusEvent('reviewing', 'در حال بررسی درخواست جست‌وجوی کارجو...');
             } else {
-                $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
+                $enhancedMessages = $this->groundWithContext($messages, $contextCollection, $intentName);
 
                 if ($this->grounding['chunks'] > 0) {
                     yield $this->statusEvent('retrieving_context', 'در حال جستجو در منابع مرتبط...');
@@ -1698,74 +1675,6 @@ class ChatQueryService
             }
         } catch (\Throwable $e) {
             yield ['event' => 'error', 'data' => ['message' => 'Failed to initialize conversation: '.$e->getMessage()]];
-
-            return;
-        }
-
-        if ($matchedCandidateProfile !== null) {
-            if (! $this->toolRegistry->isEnabled('candidates')) {
-                yield ['event' => 'error', 'data' => ['message' => 'جست‌وجوی پروفایل‌های کارجو پیکربندی نشده است.']];
-
-                return;
-            }
-
-            $arguments = [
-                'job_requirements' => $matchedCandidateProfile['requirements'],
-                'limit' => 5,
-            ];
-            $toolCallId = 'candidate-search-'.$conversation->id;
-
-            yield ['event' => 'tool_execution_start', 'data' => [
-                'tool' => 'candidates',
-                'tool_label' => $this->toolDisplayLabel('candidates'),
-                'id' => $toolCallId,
-            ]];
-
-            try {
-                $result = $this->toolRegistry->call('candidates', $arguments, ['user_id' => $userId]);
-            } catch (ToolAuthorizationException $e) {
-                yield ['event' => 'error', 'data' => ['message' => $e->getMessage()]];
-
-                return;
-            } catch (\Throwable $e) {
-                yield ['event' => 'error', 'data' => ['message' => 'جست‌وجوی پروفایل‌های ذخیره‌شده ناموفق بود: '.$e->getMessage()]];
-
-                return;
-            }
-
-            yield ['event' => 'tool_execution_end', 'data' => [
-                'tool' => 'candidates',
-                'tool_label' => $this->toolDisplayLabel('candidates'),
-                'result' => $result,
-                'id' => $toolCallId,
-            ]];
-
-            $answer = $this->formatCandidateSearchResult($matchedCandidateProfile['profile'], $result);
-            $this->history->persist($messages, $stored, $conversation, $answer, [
-                'intent' => $intent['intent'] ?? null,
-                'channel' => 'completions',
-                'matched_profile' => $matchedCandidateProfile['profile']['title'],
-                'content_format' => 'markdown',
-                'tool_rounds' => 0,
-            ]);
-
-            yield $this->statusEvent('tool_done', 'جست‌وجوی پروفایل‌های کارجو تکمیل شد', [
-                'tool_label' => $this->toolDisplayLabel('candidates'),
-            ]);
-            yield $this->statusEvent('synthesizing', 'در حال آماده‌سازی پاسخ...');
-            yield $this->statusEvent('finalizing', 'آمار و شواهد جست‌وجو آماده شد.');
-            yield ['event' => 'assistant_message', 'data' => [
-                'content' => $answer,
-                'content_format' => 'markdown',
-                'sources' => $this->grounding,
-                'tool_calls' => [[
-                    'id' => $toolCallId,
-                    'type' => 'function',
-                    'function' => ['name' => 'candidates', 'arguments' => json_encode($arguments, JSON_UNESCAPED_UNICODE)],
-                    'result' => $result,
-                ]],
-            ]];
-            yield ['event' => 'done', 'data' => ['message' => '[DONE]']];
 
             return;
         }
@@ -1852,7 +1761,7 @@ class ChatQueryService
                     $result = ['error' => 'Tool arguments must be a valid JSON object.'];
                 } else {
                     try {
-                        $result = $this->toolRegistry->call($name, $args, ['user_id' => $userId]);
+                        $result = $this->toolRegistry->call($name, $args, $authContext);
                     } catch (ToolAuthorizationException $e) {
                         $lastValidationOutcome = 'unauthorized';
                         $this->observability->emit('chat.turn.end', [
@@ -1904,7 +1813,7 @@ class ChatQueryService
                 $lastToolName = $name;
                 $lastValidationOutcome = $validationOutcome;
 
-                $sanitizedResult = $this->sanitizer->sanitize($result);
+                $sanitizedResult = $this->sanitizer->sanitize($result, $intentName);
                 $classification = $this->toolRegistry->classifications()[$name] ?? 'unknown';
 
                 $this->observability->emit('chat.tool.execution', [
@@ -2040,7 +1949,8 @@ class ChatQueryService
         yield $this->statusEvent('finalizing', 'در حال نوشتن پاسخ...');
 
         $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
-        if ($answer === '') {
+        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+        if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
                 'span_id' => $spanId,
@@ -2060,15 +1970,15 @@ class ChatQueryService
             $executedToolCalls
         )));
 
-        $this->history->persist($messages, $stored, $conversation, (string) $answer, [
-            'intent' => $intent['intent'] ?? null,
+        $this->history->persist($messages, $stored, $conversation, (string) $sanitizedAnswer, [
+            'intent' => $intentName,
             'channel' => 'completions',
             'content_format' => 'markdown',
             'tool_rounds' => $round,
             'validation_outcome' => $lastValidationOutcome,
         ]);
         $this->history->saveContext((int) $conversation->id, [
-            'last_intent' => $intent['intent'] ?? null,
+            'last_intent' => $intentName,
             'last_tool' => $lastToolName,
             'last_validation_outcome' => $lastValidationOutcome,
             'tool_rounds' => $round,
@@ -2106,7 +2016,7 @@ class ChatQueryService
         );
 
         yield ['event' => 'assistant_message', 'data' => [
-            'content' => $answer,
+            'content' => $sanitizedAnswer,
             'content_format' => 'markdown',
             'sources' => $this->grounding,
             'tool_calls' => $executedToolCalls,
@@ -2145,22 +2055,23 @@ class ChatQueryService
         }
 
         $classification = $this->llmClassifier->classify($messages);
-        $intent = $classification;
-        $messages = $this->injectSystemPrompt($messages, $intent['intent'], $intent);
-        $contextCollection = $this->intentParser->resolveCollection($messages, $contextCollection);
+        $intentName = $classification['intent'] ?? 'chat';
+        $messages = $this->injectSystemPrompt($messages, $intentName, $classification);
+        $contextCollection = $contextCollection ?? $this->topicRegistry->resolveCollection($this->topicRegistry->firstEnabledSlug(), [], null);
 
-        $jobPostResponse = $this->tryDeterministicJobPostResponse($intent, $messages);
+        $jobPostResponse = $this->tryDeterministicJobPostResponse($classification, $messages);
         if ($jobPostResponse !== null) {
             $answer = $jobPostResponse['answer'];
-            $this->history->persist($messages, $stored, $conversation, $answer, array_merge([
-                'intent' => $intent['intent'] ?? null,
+            $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+            $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, array_merge([
+                'intent' => $intentName,
                 'channel' => 'completions',
                 'content_format' => 'markdown',
             ], $jobPostResponse['meta'] ?? []));
-            $this->grounding = ['collection' => $intent['collection'] ?? 'jobvision-chat', 'chunks' => 0];
+            $this->grounding = ['collection' => $classification['collection'] ?? 'jobvision-chat', 'chunks' => 0];
             yield $this->statusEvent('finalizing', 'پاسخ بر اساس داده‌های ذخیره‌شده آماده شد.');
             yield ['event' => 'assistant_message', 'data' => [
-                'content' => $answer,
+                'content' => $sanitizedAnswer,
                 'content_format' => 'markdown',
                 'sources' => $this->grounding,
             ]];
@@ -2170,7 +2081,7 @@ class ChatQueryService
         }
 
         // Ground with context if RAG is enabled and collection has data
-        $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
+        $enhancedMessages = $this->groundWithContext($messages, $contextCollection, $intentName);
 
         // Progress: reviewing the request before any LLM call.
         yield $this->statusEvent('reviewing', 'در حال بررسی درخواست...');
@@ -2190,14 +2101,15 @@ class ChatQueryService
         try {
             $response = $this->llmProvider->complete($enhancedMessages, $model, $temperature, $maxTokens);
         } catch (\Throwable $e) {
-            Log::warning('Chat LLM stream completion failed', ['error' => $e->getMessage(), 'model' => $model, 'intent' => $intent['intent'] ?? null]);
+            Log::warning('Chat LLM stream completion failed', ['error' => $e->getMessage(), 'model' => $model, 'intent' => $intentName]);
             yield ['event' => 'error', 'data' => ['message' => 'LLM request failed: '.$e->getMessage()]];
 
             return;
         }
 
         $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
-        if ($answer === '') {
+        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+        if ($sanitizedAnswer === '') {
             yield ['event' => 'error', 'data' => ['message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.']];
 
             return;
@@ -2207,7 +2119,7 @@ class ChatQueryService
 
         yield $this->statusEvent('finalizing', 'در حال نگارش پاسخ...');
         yield ['event' => 'assistant_message', 'data' => [
-            'content' => $answer,
+            'content' => $sanitizedAnswer,
             'content_format' => 'markdown',
             'sources' => $this->grounding,
         ]];
@@ -2289,6 +2201,22 @@ class ChatQueryService
      *
      * @param  array<int,array<string,mixed>>  $messages
      */
+    private function forceFinalAnswer(array $messages, string $model, float $temperature, ?int $maxTokens): string
+    {
+        try {
+            $response = $this->llmProvider->complete($messages, $model, $temperature, $maxTokens);
+
+            return (string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? '');
+        } catch (\Throwable $e) {
+            Log::warning('Forced final synthesis failed', [
+                'error_type' => get_class($e),
+                'error' => $e->getMessage(),
+            ]);
+
+            return '';
+        }
+    }
+
     /**
      * Plain completion without tools for deterministic job intents where the
      * stored-data responder did not match. Used in `completeWithTools()` to
@@ -2311,7 +2239,7 @@ class ChatQueryService
         string $spanId,
         ?string $userId
     ): JsonResponse {
-        $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
+        $enhancedMessages = $this->groundWithContext($messages, $contextCollection, $intent['intent'] ?? null);
 
         try {
             $response = $this->llmProvider->complete($enhancedMessages, $model, $temperature, $maxTokens);
@@ -2332,7 +2260,8 @@ class ChatQueryService
         }
 
         $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
-        if ($answer === '') {
+        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intent['intent'] ?? 'chat');
+        if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
                 'span_id' => $spanId,
@@ -2346,7 +2275,7 @@ class ChatQueryService
             ], 500);
         }
 
-        $this->history->persist($messages, $stored, $conversation, $answer, array_merge([
+        $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, array_merge([
             'intent' => $intent['intent'],
             'channel' => 'completions',
             'content_format' => 'markdown',
@@ -2373,7 +2302,7 @@ class ChatQueryService
 
         return $this->formatResponse([
             'choices' => [[
-                'message' => ['content' => $answer],
+                'message' => ['content' => $sanitizedAnswer],
                 'finish_reason' => 'stop',
             ]],
         ], $model, (int) $conversation->id);
@@ -2401,7 +2330,7 @@ class ChatQueryService
         string $spanId,
         ?string $userId
     ): \Generator {
-        $enhancedMessages = $this->groundWithContext($messages, $contextCollection);
+        $enhancedMessages = $this->groundWithContext($messages, $contextCollection, $intent['intent'] ?? null);
 
         if ($this->grounding['chunks'] > 0) {
             yield $this->statusEvent('retrieving_context', 'در حال جستجو در منابع مرتبط...');
@@ -2430,7 +2359,8 @@ class ChatQueryService
         }
 
         $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
-        if ($answer === '') {
+        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intent['intent'] ?? 'chat');
+        if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
                 'span_id' => $spanId,
@@ -2443,7 +2373,7 @@ class ChatQueryService
             return;
         }
 
-        $this->history->persist($messages, $stored, $conversation, $answer, [
+        $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, [
             'intent' => $intent['intent'] ?? null,
             'channel' => 'completions',
             'content_format' => 'markdown',
@@ -2470,7 +2400,7 @@ class ChatQueryService
 
         yield $this->statusEvent('finalizing', 'در حال نوشتن پاسخ...');
         yield ['event' => 'assistant_message', 'data' => [
-            'content' => $answer,
+            'content' => $sanitizedAnswer,
             'content_format' => 'markdown',
             'sources' => $this->grounding,
             'tool_calls' => [],
@@ -2478,20 +2408,172 @@ class ChatQueryService
         yield ['event' => 'done', 'data' => ['message' => '[DONE]']];
     }
 
-    private function forceFinalAnswer(array $messages, string $model, float $temperature, ?int $maxTokens): string
+    /**
+     * Build a canonical, safe progress-status SSE event array.
+     *
+     * All status text is server-defined and derived only from known pipeline
+     * phases and already-safe metadata (chunk counts, allowlisted tool
+     * labels). It is never derived from model output or reasoning, so no
+     * chain-of-thought can leak through a "progress" label.
+     *
+     * @param  string  $step  Canonical step id from ProgressStatus::STEPS.
+     * @param  string|null  $message  Optional explicit safe message.
+     * @param  array  $meta  Optional safe metadata (allowlisted keys only).
+     * @return array{event:string, data:array}
+     */
+    protected function statusEvent(string $step, ?string $message = null, array $meta = []): array
     {
-        try {
-            $response = $this->llmProvider->complete($messages, $model, $temperature, $maxTokens);
+        return [
+            'event' => 'status',
+            'data' => ProgressStatus::event($step, $message, $meta),
+        ];
+    }
 
-            return (string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? '');
-        } catch (\Throwable $e) {
-            Log::warning('Forced final synthesis failed', [
-                'error_type' => get_class($e),
-                'error' => $e->getMessage(),
-            ]);
+    /**
+     * Resolve the safe, allowlisted display label for a tool name.
+     *
+     * Unknown tools fall back to a generic, safe label so the UI never shows
+     * raw tool names, arguments, or sensitive result bodies.
+     */
+    protected function toolDisplayLabel(string $tool): string
+    {
+        return ProgressStatus::toolLabel($tool) ?? 'مرحله بعدی بررسی';
+    }
 
-            return '';
+    /**
+     * Strip any forbidden reasoning-like fields from a payload before it is
+     * emitted to the client or persisted.
+     */
+    protected function stripReasoningFields(array $payload): array
+    {
+        return ProgressStatus::stripReasoningFields($payload);
+    }
+
+    /**
+     * Assert a payload contains no forbidden reasoning fields, throwing if any
+     * are found. Used as a runtime guard on emitted/persisted data.
+     *
+     * @param  string  $context  Short label for error messages.
+     *
+     * @throws \RuntimeException
+     */
+    protected function assertNoReasoningFields(array $payload, string $context = 'payload'): void
+    {
+        foreach (ProgressStatus::FORBIDDEN_FIELDS as $field) {
+            if (array_key_exists($field, $payload)) {
+                throw new \RuntimeException("Forbidden reasoning field '{$field}' detected in {$context}.");
+            }
         }
+    }
+
+    protected function sanitizeAssistantContent(string $content): string
+    {
+        $content = preg_replace('/<(think|analysis|internal)>.*?(?:<\/\1>|$)/isu', '', $content) ?? $content;
+        $content = preg_replace('/\*\*think:\s*.*?\*\*/isu', '', $content) ?? $content;
+        $content = trim($content);
+
+        if (preg_match('/^\s*(?:#{1,6}\s*)?(?:\*\*)?(?:internal monologue|monologue|reasoning|analysis|thinking|the user asks|the user|we need to|i need to|let(?:\'|’)s (?:call|think)|step\s+\d+|phase\s+\d+|round\s+\d+|مرحله(?:‌ای)? که انجام می‌دهم|استدلال)(?:\*\*)?(?:\s*[:：.]|\s|$)/iu', $content)) {
+            $finalMarker = '/(?:final answer|the actual answer|final response|answer\s*[:：]|پاسخ نهایی|پاسخ پایانی|نتیجه نهایی)\s*/iu';
+            if (preg_match_all($finalMarker, $content, $matches, PREG_OFFSET_CAPTURE) > 0) {
+                $lastMarker = end($matches[0]);
+                $content = substr($content, $lastMarker[1]);
+            } else {
+                return '';
+            }
+        }
+
+        return trim($content);
+    }
+
+    /**
+     * Dispatch a sanitized, provider-neutral learning event.
+     */
+    protected function dispatchLearningEvent(
+        string $traceId,
+        string $spanId,
+        ?int $conversationId,
+        int $turnIndex,
+        ?string $toolName,
+        ?string $toolClassification,
+        ?string $modelName,
+        ?int $promptTokens,
+        ?int $completionTokens,
+        float $providerLatencyMs,
+        float $toolLatencyMs,
+        ?string $validationOutcome,
+        ?string $fallbackReasonCategory,
+        string $finalStatus
+    ): void {
+        if (! config('chat.observability.enabled', true) || ! config('chat.observability.log_learning_events', true)) {
+            return;
+        }
+
+        try {
+            LearningEvent::dispatch(
+                traceId: $traceId,
+                spanId: $spanId,
+                conversationId: $conversationId,
+                turnIndex: $turnIndex,
+                toolName: $toolName,
+                toolClassification: $toolClassification,
+                modelName: $modelName,
+                providerName: 'mimo',
+                promptTokens: $promptTokens,
+                completionTokens: $completionTokens,
+                providerLatencyMs: $providerLatencyMs,
+                toolLatencyMs: $toolLatencyMs,
+                validationOutcome: $validationOutcome,
+                fallbackReasonCategory: $fallbackReasonCategory,
+                finalStatus: $finalStatus,
+            );
+        } catch (\Throwable $e) {
+            Log::debug('Failed to dispatch learning event', ['error_type' => get_class($e)]);
+        }
+    }
+
+    protected function formatResponse(array $response, string $model, ?int $conversationId = null, array $executedToolCalls = []): JsonResponse
+    {
+        $content = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
+        if ($content === '') {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
+            ], 502);
+        }
+
+        $message = [
+            'role' => 'assistant',
+            'content' => $content,
+            'content_format' => 'markdown',
+        ];
+
+        // Surface the tool calls so the client can render what was produced.
+        // Prefer the calls actually executed during the round-trip; fall back
+        // to whatever the final upstream response carried.
+        if (! empty($executedToolCalls)) {
+            $message['tool_calls'] = $executedToolCalls;
+        } elseif (isset($response['choices'][0]['message']['tool_calls'])) {
+            $message['tool_calls'] = $response['choices'][0]['message']['tool_calls'];
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'data' => [
+                'id' => $response['id'] ?? uniqid(),
+                'object' => 'chat.completion',
+                'created' => $response['created'] ?? time(),
+                'model' => $response['model'] ?? $model,
+                'conversation_id' => $conversationId,
+                'sources' => $this->grounding,
+                'choices' => [
+                    [
+                        'index' => 0,
+                        'message' => $message,
+                        'finish_reason' => $response['choices'][0]['finish_reason'] ?? 'stop',
+                    ],
+                ],
+            ],
+        ]);
     }
 
     /**

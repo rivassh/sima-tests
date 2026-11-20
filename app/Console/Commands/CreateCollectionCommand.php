@@ -11,9 +11,9 @@ use Illuminate\Support\Str;
 
 class CreateCollectionCommand extends Command
 {
-    protected $signature = 'collections:create {name? : The collection key (auto-slugged if omitted)}';
+    protected $signature = 'collections:create {name? : The collection key (auto-slugged if omitted)} {--write|w : Write directly to config/collections.php}';
 
-    protected $description = 'Interactively create a chat collection and store it in the collections table';
+    protected $description = 'Interactively create a chat collection and store it in the collections table and config/collections.php';
 
     public function handle(): int
     {
@@ -121,7 +121,20 @@ class CreateCollectionCommand extends Command
             $this->info("Collection '{$name}' created.");
         }
 
-        $this->printConfigSnippet($name, $record, $textColumns, $displayColumns);
+        $writeToConfig = $this->option('write');
+        if (! $writeToConfig) {
+            $writeToConfig = $this->confirm('Write to config/collections.php?', true);
+        }
+
+        if ($writeToConfig) {
+            $this->writeToConfig($name, $record, $textColumns, $displayColumns);
+        } else {
+            $this->printConfigSnippet($name, $record, $textColumns, $displayColumns);
+        }
+
+        if ($sourceType === 'files') {
+            $this->warn("Don't forget to place your files in {$sourceDir} and run `make index`.");
+        }
 
         return self::SUCCESS;
     }
@@ -179,4 +192,60 @@ class CreateCollectionCommand extends Command
         $this->line('    ],');
         $this->line('');
     }
+
+    protected function writeToConfig(string $name, array $record, array $textColumns, array $displayColumns): void
+    {
+        $configPath = config_path('collections.php');
+
+        if (! file_exists($configPath)) {
+            $this->error("Config file '{$configPath}' does not exist.");
+            $this->printConfigSnippet($name, $record, $textColumns, $displayColumns);
+            return;
+        }
+
+        $content = file_get_contents($configPath);
+        if ($content === false) {
+            $this->error("Could not read '{$configPath}'.");
+            $this->printConfigSnippet($name, $record, $textColumns, $displayColumns);
+            return;
+        }
+
+        $entry = $this->buildEntry($name, $record, $textColumns, $displayColumns);
+
+        // Insert before the closing ];
+        $newContent = preg_replace('/\n\s*\]\s*;\s*$/', "\n".$entry."\n];", $content);
+
+        if ($newContent === $content) {
+            $this->error("Could not find insertion point in '{$configPath}'. Please paste the snippet manually:");
+            $this->printConfigSnippet($name, $record, $textColumns, $displayColumns);
+            return;
+        }
+
+        if (file_put_contents($configPath, $newContent) === false) {
+            $this->error("Could not write to '{$configPath}'. Please paste the snippet manually:");
+            $this->printConfigSnippet($name, $record, $textColumns, $displayColumns);
+            return;
+        }
+
+        $this->info("Collection '{$name}' written to config/collections.php.");
+    }
+
+    protected function buildEntry(string $name, array $record, array $textColumns, array $displayColumns): string
+    {
+        $lines = [];
+        $lines[] = "    '{$name}' => [";
+        $lines[] = "        'label' => ".var_export($record['label'], true).',';
+        $lines[] = "        'description' => ".var_export($record['description'], true).',';
+        $lines[] = "        'source_type' => ".var_export($record['source_type'], true).',';
+        $lines[] = "        'source_table' => ".var_export($record['source_table'], true).',';
+        $lines[] = "        'source_dir' => ".var_export($record['source_dir'], true).',';
+        $lines[] = "        'text_columns' => ".var_export($textColumns, true).',';
+        $lines[] = "        'display_columns' => ".var_export($displayColumns, true).',';
+        $lines[] = "        'label_column' => ".var_export($record['label_column'], true).',';
+        $lines[] = "        'doc_type' => ".var_export($record['doc_type'], true).',';
+        $lines[] = "        'enabled' => ".var_export($record['enabled'], true).',';
+        $lines[] = '    ],';
+
+        return implode("\n", $lines)."\n";
+}
 }

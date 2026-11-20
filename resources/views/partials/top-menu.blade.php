@@ -25,7 +25,12 @@
         </div>
         <div class="sima-modal-b">
             <div id="simaVersionInfo" style="margin-bottom:.75rem;color:#64748b;font-size:.9rem">در حال بارگذاری...</div>
-            <ul class="sima-history" id="simaVersionHistory"></ul>
+            <p class="sima-version-hint">تاریخ‌ها شمسی هستند. با اسکرول تا انتهای فهرست می‌توانید اولین نسخه (روز اول توسعه) را ببینید.</p>
+            <ul class="sima-history" id="simaVersionHistory" dir="rtl"></ul>
+        </div>
+        <div class="sima-modal-f">
+            <button type="button" class="sima-jump" id="simaJumpFirst">پرش به اولین نسخه</button>
+            <button type="button" class="sima-jump" id="simaJumpLast">پرش به آخرین نسخه</button>
         </div>
     </div>
 </div>
@@ -47,6 +52,10 @@
 .sima-modal-h { display:flex; justify-content:space-between; align-items:center; padding:1rem 1.25rem; border-bottom:1px solid #e2e8f0; }
 .sima-modal-h h2 { margin:0; font-size:1rem; }
 .sima-modal-b { padding:1rem 1.25rem; overflow-y:auto; flex:1 1 auto; min-height:0; -webkit-overflow-scrolling:touch; }
+.sima-modal-f { display:flex; gap:.5rem; justify-content:flex-end; padding:.75rem 1.25rem; border-top:1px solid #e2e8f0; }
+.sima-jump { border:1px solid #e2e8f0; background:#fff; color:#4f46e5; font:inherit; font-size:.8rem; padding:.35rem .7rem; border-radius:8px; cursor:pointer; }
+.sima-jump:hover { background:#eef2ff; border-color:#c7d2fe; }
+.sima-version-hint { margin:0 0 .75rem; color:#94a3b8; font-size:.78rem; }
 .sima-close { border:0; background:transparent; font-size:1.25rem; cursor:pointer; color:#64748b; }
 .sima-history { list-style:none; padding:0; margin:0; }
 .sima-history li { padding:.45rem 0; border-bottom:1px solid #e2e8f0; font-size:.85rem; }
@@ -84,35 +93,76 @@
     return null;
   }
 
+  function faDate(value){
+    if (!value) return '';
+    const iso = String(value).slice(0, 10);
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+    if (!m) return String(value);
+    try {
+      const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+      return new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year:'numeric', month:'long', day:'numeric', timeZone:'UTC' }).format(d);
+    } catch (e) { return String(value); }
+  }
+
+  function renderHistory(history){
+    const ul = document.getElementById('simaVersionHistory');
+    if (!ul) return;
+    ul.innerHTML = '';
+    (history || []).forEach(function(h){
+      const li = document.createElement('li');
+      const hash = document.createElement('span');
+      hash.className = 'hash';
+      hash.textContent = h.hash || '';
+      const date = document.createElement('span');
+      date.className = 'date';
+      date.textContent = ' ' + (h.date_fa || faDate(h.date));
+      const subject = document.createElement('div');
+      subject.textContent = h.subject_fa || h.subject || '';
+      li.appendChild(hash);
+      li.appendChild(date);
+      li.appendChild(subject);
+      ul.appendChild(li);
+    });
+    if (!ul.children.length) {
+      const li = document.createElement('li');
+      li.textContent = 'سابقه‌ای یافت نشد.';
+      ul.appendChild(li);
+    }
+  }
+
   async function openVersion(){
     menu.classList.remove('open');
     overlay.classList.add('open');
+    const bodyEl = overlay.querySelector('.sima-modal-b');
+    if (bodyEl) bodyEl.scrollTop = 0;
     const infoEl = document.getElementById('simaVersionInfo');
     if (infoEl) infoEl.textContent = 'در حال بارگذاری...';
     try {
       const d = await fetchVersionData() || {};
       const ver = d.version || '';
+      const history = Array.isArray(d.history) ? d.history : [];
       const label = document.getElementById('simaVerLabel'); if (label) label.textContent = ver ? ('نسخه: '+ver) : '';
       const badge = document.getElementById('simaVersionBadge'); if (badge && ver) badge.textContent = ver;
-      if (infoEl) infoEl.textContent = ver ? ('نسخه فعلی: '+ver + (d.commit ? ' ('+d.commit+')' : '')) : 'اطلاعات نسخه در دسترس نیست.';
-      const ul = document.getElementById('simaVersionHistory');
-      if (ul) {
-        ul.innerHTML = '';
-        const isFa = (document.documentElement.lang||'').startsWith('fa') || document.documentElement.dir === 'rtl';
-        (d.history || []).forEach(function(h){
-          const li = document.createElement('li');
-          const subject = (isFa && h.subject_fa) ? h.subject_fa : (h.subject||'');
-          li.innerHTML = '<span class="hash">'+(h.hash||'')+'</span> <span class="date">'+(h.date||'')+'</span><div>'+String(subject).replace(/</g,'&lt;')+'</div>';
-          ul.appendChild(li);
-        });
-        if (!ul.children.length) ul.innerHTML = '<li>سابقه‌ای یافت نشد.</li>';
+      if (infoEl) {
+        if (!ver) {
+          infoEl.textContent = 'اطلاعات نسخه در دسترس نیست.';
+        } else {
+          const latest = history.length ? (history[0].date_fa || faDate(history[0].date)) : '';
+          infoEl.textContent = 'نسخه فعلی: ' + ver + (d.commit ? ' ('+d.commit+')' : '')
+            + (latest ? ' • آخرین تغییر: ' + latest : '')
+            + ' • ' + history.length + ' نسخه';
+        }
       }
+      renderHistory(history);
     } catch(e){ if (infoEl) infoEl.textContent = 'خطا در دریافت اطلاعات نسخه.'; }
   }
   const logoutLink = document.getElementById('simaLogoutLink'); if (logoutLink) logoutLink.addEventListener('click', function(e){ e.preventDefault(); localStorage.removeItem(TOKEN_KEY); window.location.href = '/'; });
   const openBtn = document.getElementById('simaOpenVersion'); if (openBtn) openBtn.addEventListener('click', openVersion);
   const badgeBtn = document.getElementById('simaVersionBadge'); if (badgeBtn) badgeBtn.addEventListener('click', openVersion);
   const closeBtn = document.getElementById('simaCloseVersion'); if (closeBtn) closeBtn.addEventListener('click', function(){ overlay.classList.remove('open'); });
+  const modalBody = overlay.querySelector('.sima-modal-b');
+  const firstBtn = document.getElementById('simaJumpFirst'); if (firstBtn && modalBody) firstBtn.addEventListener('click', function(){ modalBody.scrollTo({ top: modalBody.scrollHeight, behavior: 'smooth' }); });
+  const lastBtn = document.getElementById('simaJumpLast'); if (lastBtn && modalBody) lastBtn.addEventListener('click', function(){ modalBody.scrollTo({ top: 0, behavior: 'smooth' }); });
   overlay.addEventListener('click', function(e){ if (e.target === overlay) overlay.classList.remove('open'); });
   (async function(){ try{ const d=await fetchVersionData(); const v=d&&d.version; const label=document.getElementById('simaVerLabel'); if(v&&label) label.textContent='نسخه: '+v; const badge=document.getElementById('simaVersionBadge'); if(v&&badge) badge.textContent=v; }catch(e){} })();
 })();

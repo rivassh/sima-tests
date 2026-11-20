@@ -135,4 +135,96 @@ class DatabaseConversationRepository implements ConversationRepositoryInterface
             ]);
         }
     }
+
+    public function searchConversations(string $userId, array $filters = [], int $limit = 20)
+    {
+        $query = ChatConversation::where('user_id', $userId)
+            ->orderBy('updated_at', 'desc')
+            ->limit($limit);
+
+        if (isset($filters['candidate_id'])) {
+            $query->whereHas('messages', function ($q) use ($filters) {
+                $q->whereJsonContains('metadata->candidate_id', $filters['candidate_id']);
+            });
+        }
+
+        if (isset($filters['job_id'])) {
+            $query->whereHas('messages', function ($q) use ($filters) {
+                $q->whereJsonContains('metadata->job_id', $filters['job_id']);
+            });
+        }
+
+        if (isset($filters['date_from'])) {
+            $query->where('created_at', '>=', $filters['date_from']);
+        }
+
+        if (isset($filters['search'])) {
+            $searchTerm = $filters['search'];
+            $query->where(function ($q) use ($searchTerm) {
+                $q->where('title', 'like', "%{$searchTerm}%")
+                  ->orWhereHas('messages', function ($msgQuery) use ($searchTerm) {
+                      $msgQuery->where('content', 'like', "%{$searchTerm}%");
+                  });
+            });
+        }
+
+        return $query->get();
+    }
+
+    public function deleteConversation(int $conversationId, string $userId): bool
+    {
+        $conversation = ChatConversation::whereKey($conversationId)
+            ->where('user_id', $userId)
+            ->first();
+
+        if ($conversation === null) {
+            return false;
+        }
+
+        try {
+            DB::transaction(function () use ($conversation) {
+                ChatMessage::where('conversation_id', $conversation->id)->delete();
+                $conversation->delete();
+            });
+            return true;
+        } catch (\Throwable $e) {
+            Log::warning('Failed to delete conversation', [
+                'conversation_id' => $conversationId,
+                'error' => $e->getMessage(),
+            ]);
+            return false;
+        }
+    }
+
+    public function getConversationWithMessages(int $conversationId, string $userId, int $limit): ?object
+    {
+        $conversation = ChatConversation::whereKey($conversationId)
+            ->where('user_id', $userId)
+            ->first();
+
+        if ($conversation === null) {
+            return null;
+        }
+
+        $messages = ChatMessage::where('conversation_id', $conversationId)
+            ->orderBy('created_at', 'asc')
+            ->orderBy('id', 'asc')
+            ->limit($limit)
+            ->get()
+            ->map(fn (ChatMessage $message) => [
+                'role' => $message->role,
+                'content' => $message->content,
+                'metadata' => $message->metadata,
+            ])
+            ->all();
+
+        $result = new \stdClass;
+        $result->id = $conversation->id;
+        $result->user_id = $conversation->user_id;
+        $result->title = $conversation->title;
+        $result->created_at = $conversation->created_at;
+        $result->messages = $messages;
+
+        return $result;
+    }
 }
