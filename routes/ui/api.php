@@ -152,6 +152,8 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
                 ->whereNumber('userId');
             Route::get('users/{userId}/personnel-documents/{documentId}/download', [PersonnelFileController::class, 'userDocumentDownload'])
                 ->whereNumber('userId');
+            Route::get('users/{userId}/personnel-documents/zip', [PersonnelFileController::class, 'userDocumentsZip'])
+                ->whereNumber('userId');
         });
 
         // Audit log endpoints
@@ -229,6 +231,7 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             // My personnel file (Req2 documents)
             Route::get('my-personnel-documents', [PersonnelFileController::class, 'myDocuments']);
             Route::get('my-personnel-documents/{documentId}/download', [PersonnelFileController::class, 'myDocumentDownload']);
+            Route::get('my-personnel-documents/zip', [PersonnelFileController::class, 'myDocumentsZip']);
 
             // My PM4 requests (Faragostar-style process visibility)
             Route::get('my-requests', [MyRequestsController::class, 'index']);

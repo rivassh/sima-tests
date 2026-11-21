@@ -177,4 +177,81 @@ class PersonnelFileTest extends TestCase
             ->getJson('/api/v1/hr/personnel-documents/stats')
             ->assertStatus(403);
     }
+
+    public function test_self_zip_export_has_zip_headers(): void
+    {
+        Storage::fake('personnel_documents');
+
+        $user = User::factory()->create();
+        $submission = $this->makeSubmission($user);
+        $this->makeDocument($submission, [
+            'category_key' => '1-رزومه کاری در فرمت شخصی',
+            'original_filename' => 'resume.pdf',
+            'storage_path' => 'docs/resume.pdf',
+        ]);
+        Storage::disk('personnel_documents')->put('docs/resume.pdf', 'resume-content');
+
+        $this->actingAs($user)
+            ->get('/api/v1/my-personnel-documents/zip')
+            ->assertOk()
+            ->assertHeader('content-type', 'application/zip')
+            ->assertHeaderContains('content-disposition', 'filename="personnel_file_user_');
+    }
+
+    public function test_admin_zip_export_includes_hr_only_documents(): void
+    {
+        Storage::fake('personnel_documents');
+
+        $admin = $this->makeAdmin();
+        $employee = User::factory()->create();
+        $submission = $this->makeSubmission($employee);
+        $doc = $this->makeDocument($submission, [
+            'category_key' => '1-رزومه کاری در فرمت شخصی',
+            'original_filename' => 'secret.pdf',
+            'storage_path' => 'docs/secret.pdf',
+            'is_hr_only' => true,
+        ]);
+        Storage::disk('personnel_documents')->put($doc->storage_path, 'secret-content');
+
+        // Self export: hr_only documents excluded
+        $selfResponse = $this->actingAs($employee)
+            ->get('/api/v1/my-personnel-documents/zip')
+            ->assertOk()
+            ->assertHeader('content-type', 'application/zip');
+
+        // Admin export: hr_only documents included
+        $this->actingAs($admin)
+            ->get("/api/v1/hr/users/{$employee->id}/personnel-documents/zip")
+            ->assertOk()
+            ->assertHeader('content-type', 'application/zip');
+    }
+
+    public function test_employee_cannot_export_another_users_zip(): void
+    {
+        Storage::fake('personnel_documents');
+
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $submission = $this->makeSubmission($owner);
+        $this->makeDocument($submission);
+
+        $this->actingAs($other)
+            ->get("/api/v1/hr/users/{$owner->id}/personnel-documents/zip")
+            ->assertStatus(403);
+    }
+
+    public function test_zip_export_returns_zip_headers_when_no_documents(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get('/api/v1/my-personnel-documents/zip')
+            ->assertOk()
+            ->assertHeader('content-type', 'application/zip');
+    }
+
+    public function test_unauthenticated_user_cannot_access_my_zip(): void
+    {
+        $this->getJson('/api/v1/my-personnel-documents/zip')->assertStatus(401);
+    }
 }

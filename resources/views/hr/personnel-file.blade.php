@@ -104,6 +104,15 @@
 <main class="container" role="main">
     <a class="back-link" href="/hr/users">→ بازگشت به فهرست کارمندان</a>
 
+    <div style="margin-bottom: 16px; text-align: left;">
+        <a class="btn btn-primary" href="/api/v1/my-personnel-documents/zip" download>
+            ⬇ دانلود کل پرونده (ZIP)
+        </a>
+        <a class="btn" href="/api/v1/hr/users/{{ $userId }}/personnel-documents/zip" download>
+            ⬇ دانلود پرونده کامل (ZIP)
+        </a>
+    </div>
+
     <div id="content">
         <div class="empty">در حال بارگذاری پرونده…</div>
     </div>

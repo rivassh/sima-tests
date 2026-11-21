@@ -10,6 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use ZipArchive;
 
 class PersonnelFileController extends Controller
 {
@@ -205,6 +206,100 @@ class PersonnelFileController extends Controller
         abort_unless($disk->exists($document->storage_path), 404, 'Document file not found.');
 
         return $disk->download($document->storage_path, $document->original_filename);
+    }
+
+    /**
+     * Export all personnel documents of a user as a ZIP archive,
+     * organized by Req2 category (and subitem) folders.
+     * Admins can export any user; everyone else only their own file.
+     */
+    public function userDocumentsZip(Request $request, int $userId): StreamedResponse
+    {
+        $this->authorizeUserAccess($request->user(), $userId);
+
+        return $this->exportZip($userId, $this->isAdmin($request->user()));
+    }
+
+    /**
+     * The authenticated user's own personnel file as a ZIP archive.
+     */
+    public function myDocumentsZip(Request $request): StreamedResponse
+    {
+        return $this->exportZip((int) $request->user()->getKey(), false);
+    }
+
+    /**
+     * Build and stream a ZIP archive of all personnel documents for a user.
+     * Folder structure inside the ZIP:
+     *   {category_key}/[{subitem_key}/]{original_filename}
+     * Only non-soft-deleted documents are included; hr_only documents are
+     * excluded unless the caller is an admin exporting someone else's file.
+     */
+    protected function exportZip(int $userId, bool $includeHrOnly): StreamedResponse
+    {
+        $user = User::query()->findOrFail($userId);
+
+        $documents = PersonnelDocument::query()
+            ->where('user_id', $userId)
+            ->whereNull('deleted_at');
+
+        if (! $includeHrOnly) {
+            $documents->where('is_hr_only', false);
+        }
+
+        $documents = $documents
+            ->orderBy('category_key')
+            ->orderBy('subitem_key')
+            ->orderByDesc('version')
+            ->get();
+
+        $fileName = 'personnel_file_user_'.$userId.'_'.now()->format('Ymd_His').'.zip';
+
+        $response = new StreamedResponse(function () use ($documents): void {
+            $zip = new ZipArchive;
+            $tempPath = tempnam(sys_get_temp_dir(), 'zip_');
+
+            if ($zip->open($tempPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+                http_response_code(500);
+
+                return;
+            }
+
+            foreach ($documents as $document) {
+                $disk = Storage::disk($document->storage_disk ?: 'personnel_documents');
+
+                if (! $disk->exists($document->storage_path)) {
+                    continue;
+                }
+
+                $folder = $document->category_key;
+                if ($document->subitem_key) {
+                    $folder .= '/'.$document->subitem_key;
+                }
+
+                // Sanitize folder/file names for ZIP safety.
+                $safeFolder = implode('/', array_map(fn (string $part) => $this->zipSafeName($part), explode('/', $folder)));
+                $safeName = $this->zipSafeName($document->original_filename);
+                $entryPath = $safeFolder.'/'.$safeName;
+
+                $zip->addFromString($entryPath, $disk->get($document->storage_path));
+            }
+
+            $zip->close();
+
+            readfile($tempPath);
+            unlink($tempPath);
+        });
+
+        $response->headers->set('Content-Type', 'application/zip');
+        $response->headers->set('Content-Disposition', 'attachment; filename="'.$fileName.'"');
+
+        return $response;
+    }
+
+    protected function zipSafeName(string $name): string
+    {
+        return preg_replace('/[^a-zA-Z0-9._-]/', '_', $name);
     }
 
     protected function authorizeUserAccess(?User $actor, int $userId): void
