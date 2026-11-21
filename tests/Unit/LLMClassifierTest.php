@@ -54,7 +54,7 @@ class LLMClassifierTest extends TestCase
         $this->assertSame(['candidates'], $result['suggested_tools']);
     }
 
-    public function test_classifier_falls_back_to_deterministic_on_bad_json(): void
+    public function test_classifier_falls_back_to_chat_on_bad_json(): void
     {
         $provider = Mockery::mock(ChatProviderInterface::class);
         $provider->shouldReceive('complete')->once()->andReturn([
@@ -83,8 +83,10 @@ class LLMClassifierTest extends TestCase
 
         $result = $classifier->classify([['role' => 'user', 'content' => 'چند شغل داریم؟']]);
 
-        $this->assertSame('job_count', $result['intent']);
-        $this->assertSame('jobvision-chat', $result['collection']);
+        // Unparseable LLM output falls back to the deterministic parser, which
+        // now returns the generic chat intent (no keyword-based guessing).
+        $this->assertSame('chat', $result['intent']);
+        $this->assertNull($result['collection']);
     }
 
     public function test_classifier_falls_back_on_low_confidence(): void
@@ -161,7 +163,7 @@ class LLMClassifierTest extends TestCase
         $this->assertSame('chat', $result['intent']);
     }
 
-    public function test_classifier_disabled_uses_deterministic_only(): void
+    public function test_classifier_disabled_returns_chat(): void
     {
         $this->app['config']->set('chat.classifier.enabled', false);
 
@@ -177,6 +179,9 @@ class LLMClassifierTest extends TestCase
 
         $result = $classifier->classify([['role' => 'user', 'content' => 'چند شغل داریم؟']]);
 
-        $this->assertSame('job_count', $result['intent']);
+        // With the LLM classifier disabled, the deterministic parser returns
+        // the generic chat intent (no keyword-based guessing).
+        $this->assertSame('chat', $result['intent']);
+        $this->assertNull($result['collection']);
     }
 }
