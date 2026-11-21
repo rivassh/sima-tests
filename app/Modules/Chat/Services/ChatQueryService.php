@@ -311,7 +311,7 @@ class ChatQueryService
         }
 
         // Deterministic job-post intents (not handled by domain providers)
-        $jobPostResponse = $this->tryDeterministicJobPostResponse($intent, $messages);
+        $jobPostResponse = $this->tryDeterministicJobPostResponse($intent, $messages, $topicSlug);
         if ($jobPostResponse !== null) {
             $answer = $jobPostResponse['answer'];
             $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
@@ -779,7 +779,7 @@ class ChatQueryService
         $intentName = $intent['intent'] ?? 'chat';
         $messages = $this->injectSystemPrompt($messages, $intentName, $intent, $topicSlug);
 
-        $jobPostResponse = $this->tryDeterministicJobPostResponse($intent, $messages);
+        $jobPostResponse = $this->tryDeterministicJobPostResponse($intent, $messages, $topicSlug);
         if ($jobPostResponse !== null) {
             $answer = $jobPostResponse['answer'];
             $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
@@ -1732,7 +1732,7 @@ class ChatQueryService
                 'intent' => $intentName,
             ]);
 
-            $jobPostResponse = $this->tryDeterministicJobPostResponse($classification, $messages);
+            $jobPostResponse = $this->tryDeterministicJobPostResponse($classification, $messages, $topicSlug);
             if ($jobPostResponse !== null) {
                 $answer = $jobPostResponse['answer'];
                 $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
@@ -2223,7 +2223,7 @@ class ChatQueryService
         $messages = $this->injectSystemPrompt($messages, $intentName, $classification, $topicSlug);
         $contextCollection = $contextCollection ??         $this->topicRegistry->resolveCollection($topicSlug ?? $this->topicRegistry->firstEnabledSlug(), [], null);
 
-        $jobPostResponse = $this->tryDeterministicJobPostResponse($classification, $messages);
+        $jobPostResponse = $this->tryDeterministicJobPostResponse($classification, $messages, $topicSlug);
         if ($jobPostResponse !== null) {
             $answer = $jobPostResponse['answer'];
             $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
@@ -2297,10 +2297,17 @@ class ChatQueryService
      * @param  array<int,array<string,mixed>>  $messages
      * @return array{answer:string,meta?:array<string,mixed>}|null
      */
-    protected function tryDeterministicJobPostResponse(array $intent, array $messages): ?array
+    protected function tryDeterministicJobPostResponse(array $intent, array $messages, ?string $topicSlug = null): ?array
     {
         $intentName = $intent['intent'] ?? 'chat';
         if (! in_array($intentName, ['job_count', 'job_latest', 'job_history', 'job_changes', 'job_application_count', 'job_description', 'job_title_search', 'active_jobs'], true)) {
+            return null;
+        }
+
+        // Do not answer with job data when the user has selected a topic whose
+        // corpus is unrelated to jobs (e.g. company-profile). Same scoping rule
+        // as the system-prompt fragment so the two stay consistent.
+        if (! $this->intentBelongsToTopic($intentName, $intent['collection'] ?? null, $topicSlug)) {
             return null;
         }
 
