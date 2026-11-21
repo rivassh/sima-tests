@@ -21,6 +21,11 @@ class Kernel extends ConsoleKernel
         $schedule->command('jobvision:collect --applications')
             ->everyTenMinutes()
             ->runInBackground();
+
+        // Send pending assignment notification emails every 5 minutes
+        $schedule->command('hr:send-assignment-emails')
+            ->everyFiveMinutes()
+            ->runInBackground();
     }
 
     /**
