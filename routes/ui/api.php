@@ -133,6 +133,7 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::put('form-assignments/{id}', [FormAssignmentController::class, 'update']);
             Route::delete('form-assignments/{id}', [FormAssignmentController::class, 'destroy']);
             Route::post('form-assignments/{id}/assign', [FormAssignmentController::class, 'assign']);
+            Route::post('form-assignments/{id}/send', [FormAssignmentController::class, 'send']);
             Route::get('form-assignments/{id}/submissions', [FormAssignmentController::class, 'submissions']);
             Route::get('form-assignments/{id}/stats', [FormAssignmentController::class, 'stats']);
 

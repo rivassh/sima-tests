@@ -3,11 +3,14 @@
 namespace App\Modules\HR\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Modules\HR\Models\FormAssignment;
-use App\Modules\HR\Models\FormSubmission;
 use App\Modules\HR\Services\FormAssignmentService;
+use App\Notifications\HR\FormAssignmentNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\Rule;
 
 class FormAssignmentController extends Controller
@@ -143,6 +146,34 @@ class FormAssignmentController extends Controller
 
         return response()->json([
             'data' => $assignment,
+        ]);
+    }
+
+    public function send(Request $request, string $id): JsonResponse
+    {
+        $assignment = FormAssignment::findOrFail($id);
+
+        $validated = $request->validate([
+            'user_id' => 'required|exists:users,id',
+        ]);
+
+        $user = User::findOrFail($validated['user_id']);
+
+        Notification::send($user, new FormAssignmentNotification($assignment));
+
+        $link = rtrim((string) config('app.url'), '/').'/my-forms/'.$assignment->id;
+
+        Log::info('FormAssignment: completion link sent', [
+            'assignment_id' => $assignment->id,
+            'assignment_title' => $assignment->title,
+            'user_id' => $user->id,
+            'user_name' => $user->name,
+            'completion_link' => $link,
+        ]);
+
+        return response()->json([
+            'message' => 'لینک تکمیل فرم برای کاربر ارسال شد.',
+            'link' => $link,
         ]);
     }
 

@@ -113,6 +113,23 @@
         </a>
     </div>
 
+    <div class="category" style="margin-top: 20px;">
+        <div class="category-head">
+            <div class="category-title">ارسال لینک تکمیل فرم</div>
+        </div>
+        <div style="padding: 18px;">
+            <div style="margin-bottom: 12px; font-size: 13px; color: var(--muted);">
+                شناسه فرم (form_assignment_id) را وارد کنید و لینک تکمیل را برای این کارمند ارسال کنید. لینک ایمیل در لاگ ثبت می‌رسد.
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                <input type="text" id="assignmentId" placeholder="شناسه فرم..." style="flex: 1; min-width: 200px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px;"/>
+                <button id="sendLinkBtn" class="btn btn-primary">ارسال لینک تکمیل</button>
+                <div id="sendLinkResult" style="font-size: 13px; color: var(--muted); margin-left: 12px;"></div>
+            </div>
+            <div id="sendLinkOutput" style="margin-top: 12px; padding: 12px; background: var(--brand-soft); border-radius: 8px; font-size: 13px; word-break: break-all; display: none;"></div>
+        </div>
+    </div>
+
     <div id="content">
         <div class="empty">در حال بارگذاری پرونده…</div>
     </div>
@@ -223,6 +240,56 @@
             content.innerHTML = `<div class="error">${esc(error.message)}</div>`;
         }
     }
+
+    async function sendLink() {
+        const assignmentId = document.getElementById('assignmentId').value.trim();
+        const result = document.getElementById('sendLinkResult');
+        const output = document.getElementById('sendLinkOutput');
+        const btn = document.getElementById('sendLinkBtn');
+
+        if (!assignmentId) {
+            result.textContent = 'لطفاً شناسه فرم را وارد کنید.';
+            result.style.color = 'var(--danger)';
+            return;
+        }
+
+        btn.disabled = true;
+        btn.textContent = 'در حال ارسال…';
+        result.textContent = '';
+        output.style.display = 'none';
+
+        try {
+            const resp = await fetch(`/api/v1/hr/form-assignments/${encodeURIComponent(assignmentId)}/send`, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '',
+                },
+                body: JSON.stringify({ user_id: userId }),
+            });
+
+            if (resp.status === 403) throw new Error('دسترسی برای ارسال لینک مجاز نیست.');
+            if (!resp.ok) throw new Error('خطا در ارسال لینک تکمیل.');
+
+            const data = await resp.json();
+
+            result.textContent = data.message ?? 'ارسال با موفقیت انجام شد.';
+            result.style.color = 'var(--success)';
+
+            output.style.display = 'block';
+            output.innerHTML = `<strong>لینک تکمیل:</strong> <a href="${esc(data.link)}" target="_blank" style="color: var(--brand); text-decoration: underline;">${esc(data.link)}</a><br><small style="color: var(--muted);">لینک همچنین در لاگ ثبت شده است.</small>`;
+        } catch (error) {
+            result.textContent = error.message;
+            result.style.color = 'var(--danger)';
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'ارسال لینک تکمیل';
+        }
+    }
+
+    document.getElementById('sendLinkBtn')?.addEventListener('click', sendLink);
 
     load();
 })();
