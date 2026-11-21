@@ -181,6 +181,16 @@
     </div>
 
     <div class="section">
+        <div class="section-title">درخواست‌های فرآیندی من</div>
+        <div id="myPm4Requests" class="mt-3">
+            <div class="empty-state">بارگذاری می‌شود...</div>
+        </div>
+        <div style="margin-top: .75rem; text-align: left;">
+            <a href="/hr/my-requests" id="myPm4RequestsLink" style="color: var(--brand); text-decoration: none; font-size: .875rem;">مشاهده همه درخواست‌ها</a>
+        </div>
+    </div>
+
+    <div class="section">
         <div class="section-title">گفتگوها</div>
         <div id="conversationsList" class="mt-3">
             <div class="empty-state">بارگذاری می‌شود...</div>
@@ -284,6 +294,52 @@
         }
     };
 
+    const fetchMyPm4Requests = async () => {
+        const container = document.getElementById('myPm4Requests');
+        try {
+            const resp = await fetch('/api/v1/my-requests', {
+                headers: { 'Accept': 'application/json' },
+                credentials: 'same-origin'
+            });
+            if (!resp.ok) {
+                container.innerHTML = '<div class="empty-state">' + (resp.status === 401 ? 'برای مشاهده درخواست‌ها وارد حساب شوید.' : 'خطا در بارگذاری درخواست‌ها') + '</div>';
+                return;
+            }
+            const payload = await resp.json();
+            const requests = Array.isArray(payload.data) ? payload.data : [];
+            const meta = payload.meta || {};
+
+            let html = '<div style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:.75rem;">'
+                + '<div><strong>' + requests.length + '</strong> درخواست فعال</div>'
+                + '<div><strong>' + (meta.pending_tasks || 0) + '</strong> وظیفت در انتظار</div>'
+                + '</div>';
+
+            if (!requests.length) {
+                html += '<div class="empty-state">درخواست فرآیندی ثبت نشده است.</div>';
+            } else {
+                html += '<ul style="list-style:none;margin:0;padding:0;">';
+                requests.slice(0, 5).forEach(r => {
+                    const title = (r.assignment_title || 'بدون عنوان').replace(/</g, '<');
+                    const status = (r.pm4_status || '—').replace(/</g, '<');
+                    html += '<li style="margin-bottom: 0.5rem; font-size: 0.875rem;">'
+                        + '<span style="font-weight: 500;">' + title + '</span>'
+                        + ' <span style="font-size: 0.75rem; color: var(--muted);">(#' + (r.pm4_request_id || '-') + ')</span>'
+                        + ' <span style="float: left; color: var(--brand); font-size: 0.75rem;">' + status + '</span>'
+                        + '</li>';
+                });
+                if (requests.length > 5) {
+                    html += '<li style="margin-top: 0.5rem; font-size: 0.8rem; color: var(--muted);">و ' + (requests.length - 5) + ' درخواست دیگر…</li>';
+                }
+                html += '</ul>';
+            }
+
+            container.innerHTML = html;
+        } catch (e) {
+            console.error('PM4 requests fetch error:', e);
+            container.innerHTML = '<div class="empty-state">خطا در بارگذاری درخواست‌ها</div>';
+        }
+    };
+
     const fetchEmployees = async () => {
         try {
             const resp = await fetch('/api/v1/hr/users');
@@ -352,6 +408,7 @@
         fetchStats();
         fetchDepartments();
         fetchMyPersonnelFile();
+        fetchMyPm4Requests();
         fetchEmployees();
         fetchConversations();
     });

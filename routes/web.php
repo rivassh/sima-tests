@@ -50,6 +50,10 @@ Route::middleware('ensureOtp')->group(function () {
             return view('hr.personnel-file', ['userId' => (int) $userId]);
         })->whereNumber('userId')->name('hr.personnel-file');
 
+        Route::get('my-requests', function () {
+            return view('hr.my-requests');
+        })->name('hr.my-requests');
+
         Route::get('candidates', function () {
             return view('hr.candidates');
         })->name('hr.candidates');

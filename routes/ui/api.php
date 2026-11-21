@@ -16,6 +16,7 @@ use App\Modules\HR\Http\Controllers\API\FormAssignmentController;
 use App\Modules\HR\Http\Controllers\API\FormSubmissionReviewController;
 use App\Modules\HR\Http\Controllers\API\JobPostController;
 use App\Modules\HR\Http\Controllers\API\MyFormsController;
+use App\Modules\HR\Http\Controllers\API\MyRequestsController;
 use App\Modules\HR\Http\Controllers\API\PersonnelFileController;
 use App\Modules\MobileAuth\Controllers\MobileAuthController;
 use App\Modules\ATS\Controllers\ATSController;
@@ -228,6 +229,11 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             // My personnel file (Req2 documents)
             Route::get('my-personnel-documents', [PersonnelFileController::class, 'myDocuments']);
             Route::get('my-personnel-documents/{documentId}/download', [PersonnelFileController::class, 'myDocumentDownload']);
+
+            // My PM4 requests (Faragostar-style process visibility)
+            Route::get('my-requests', [MyRequestsController::class, 'index']);
+            Route::get('my-requests/{requestId}', [MyRequestsController::class, 'show']);
+            Route::post('my-requests/sync', [MyRequestsController::class, 'sync']);
             // 1st evaluation: plain OpenAI chat-completions payload
             Route::post('chat/completions', [ChatController::class, 'completions'])
                 ->name('chat.completions');
