@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
+use App\Modules\Chat\Contracts\CollectionRegistryInterface;
+
 class CreateTopicCommand extends Command
 {
     protected $signature = 'topics:create {slug? : The topic slug (auto-slugged if omitted)}';
@@ -23,7 +25,15 @@ class CreateTopicCommand extends Command
             return self::FAILURE;
         }
 
-        $collections = array_keys(config('collections', []));
+        $configCollections = array_keys(config('collections', []));
+
+        // Merge config-backed collections with DB-only collections (e.g. external).
+        $registry = app(CollectionRegistryInterface::class);
+        $allCollections = array_unique(array_merge(
+            $configCollections,
+            array_keys($registry->all())
+        ));
+        sort($allCollections);
 
         $slug = $this->resolveSlug();
         if ($slug === null) {
@@ -43,14 +53,14 @@ class CreateTopicCommand extends Command
 
         $sortOrder = (int) $this->ask('Sort order', (string) $this->nextSortOrder());
 
-        $defaultCollection = $this->choice('Default collection', $collections, $collections[0] ?? null);
-        if (! in_array($defaultCollection, $collections, true)) {
-            $this->error('Default collection must be one of: '.implode(', ', $collections));
+        $defaultCollection = $this->choice('Default collection', $allCollections, $allCollections[0] ?? null);
+        if (! in_array($defaultCollection, $allCollections, true)) {
+            $this->error('Default collection must be one of: '.implode(', ', $allCollections));
 
             return self::FAILURE;
         }
 
-        $topicCollections = $this->choice('Collections', $collections, null, null, true);
+        $topicCollections = $this->choice('Collections', $allCollections, null, null, true);
         if (! is_array($topicCollections)) {
             $topicCollections = [];
         }

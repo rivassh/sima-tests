@@ -2115,6 +2115,7 @@
                 answer = data.content || '';
                 answerFormat = data.content_format || 'markdown';
                 rawResponseData = data; // Store full response data for detail view
+                rawResponseData.trace = data.trace || null; // Store trace if present
             } else if (event === 'error') {
                 throw new Error(data.message || 'در پردازش درخواست خطایی رخ داد.');
             }
@@ -2202,6 +2203,78 @@
         }
     }
 
+    /**
+     * Add trace detail section to progress widget.
+     * @param {Object} progressWidget - The progress widget object.
+     * @param {Object} rawResponse - The raw assistant_message event data (may contain .trace).
+     */
+    function addTraceDetail(progressWidget, rawResponse) {
+        if (!progressWidget || !progressWidget.wrapper) return;
+        if (!rawResponse || !rawResponse.trace) return;
+
+        const stepsContainer = progressWidget.wrapper.querySelector('.progress-steps');
+        if (!stepsContainer) return;
+
+        // Remove existing trace detail if any
+        const existing = stepsContainer.querySelector('.trace-detail');
+        if (existing) existing.remove();
+
+        const trace = rawResponse.trace;
+        const detailId = 'trace-detail-' + Date.now();
+
+        const toolsHtml = (trace.tools || []).map(t => `
+            <div class="detail-row"><strong>ابزار:</strong> ${escapeHtml(t.name || '')}</div>
+            <div class="detail-row"><strong>تاخیر:</strong> ${t.latency_ms || 0} ms</div>
+            <div class="detail-row"><strong>آرگومان‌ها:</strong> <pre class="detail-json">${escapeHtml(typeof t.arguments === 'string' ? t.arguments : JSON.stringify(t.arguments, null, 2))}</pre></div>
+            <div class="detail-row"><strong>چانک‌ها:</strong> ${t.result_chunks || 0}</div>
+            ${t.error ? `<div class="detail-row" style="color: var(--danger);"><strong>خطا:</strong> ${escapeHtml(t.error)}</div>` : ''}
+        `).join('');
+
+        const detailHtml = `
+            <details class="progress-detail trace-detail" id="${detailId}">
+                <summary class="detail-summary">
+                    <span class="detail-icon">🔍</span>
+                    <span class="detail-title">دیباگ تمیز (Trace Detail)</span>
+                    <span class="detail-badge">${trace.enabled ? 'فعال' : 'غیرفعال'}</span>
+                </summary>
+                <div class="detail-content">
+                    <div class="detail-row"><strong>پوینت پایانی:</strong> ${escapeHtml(trace.request.endpoint || '')}</div>
+                    <div class="detail-row"><strong>مدل:</strong> ${escapeHtml(trace.request.model || '')}</div>
+                    <div class="detail-row"><strong>کلیه colección:</strong> ${escapeHtml(trace.request.context_collection || '—')}</div>
+                    <div class="detail-row"><strong>تعداد پیام‌ها:</strong> ${trace.request.message_count || 0}</div>
+                    <div class="detail-row"><strong>پیام کاربر:</strong> <pre class="detail-text">${escapeHtml(trace.request.user_message || '')}</pre></div>
+
+                    <div class="detail-row"><strong>کلیه بازیابی:</strong> ${escapeHtml(trace.retrieval.collection || '—')}</div>
+                    <div class="detail-row"><strong>چانک‌های یافت شده:</strong> ${trace.retrieval.chunks_found || 0}</div>
+                    <div class="detail-row"><strong>چانک‌های استفاده شده:</strong> ${trace.retrieval.chunks_used || 0}</div>
+
+                    ${toolsHtml ? `<div class="detail-row"><strong>اجراهای ابزار:</strong></div>${toolsHtml}` : ''}
+
+                    ${trace.response ? `
+                    <div class="detail-row"><strong>طول پاسخ:</strong> ${trace.response.content_length || 0} کاراکتر</div>
+                    <div class="detail-row"><strong>منابع:</strong> <pre class="detail-json">${escapeHtml(JSON.stringify(trace.response.sources || {}, null, 2))}</pre></div>
+                    ` : ''}
+                </div>
+            </details>
+        `;
+
+        // Insert before the first progress step
+        const firstStep = stepsContainer.querySelector('.progress-step');
+        if (firstStep) {
+            firstStep.insertAdjacentHTML('beforebegin', detailHtml);
+        } else {
+            stepsContainer.insertAdjacentHTML('afterbegin', detailHtml);
+        }
+
+        const newDetail = stepsContainer.querySelector(`#${detailId}`);
+        if (newDetail) {
+            const summary = newDetail.querySelector('.detail-summary');
+            summary.addEventListener('click', () => {
+                newDetail.toggleAttribute('open');
+            });
+        }
+    }
+
     function appendReloadBtn(errorWrapper, userText, requestPayload, chatId) {
         const existing = errorWrapper.querySelector('.reload-btn');
         if (existing) existing.remove();
@@ -2264,6 +2337,7 @@
             }
 
             addResponseDetail(progress, answer);
+            addTraceDetail(progress, answer.rawResponse);
             finalizeProgressWidget(progress.content);
 
             const entry = { role: 'assistant', content: answer.content, format: answer.format || 'markdown' };
@@ -2316,7 +2390,8 @@
             max_tokens: 1000,
             stream: true,
             tool_choice: isCandidateSearch ? 'required' : 'auto',
-            context_collection: TOPIC_COLLECTIONS[topicSelect?.value] || undefined
+            context_collection: TOPIC_COLLECTIONS[topicSelect?.value] || undefined,
+            topic_slug: topicSelect?.value || undefined
         };
         const progress = addProgressWidget(isCandidateSearch
             ? 'شرح شغل را به معیارهای ارزیابی تبدیل می‌کنم، پروفایل‌های کارجویان را جست‌وجو می‌کنم و شواهد هر معیار را بررسی می‌کنم...'
@@ -2359,6 +2434,7 @@
 
             // Add response detail to progress widget
             addResponseDetail(progress, answer);
+            addTraceDetail(progress, answer.rawResponse);
 
             finalizeProgressWidget(progress.content);
 

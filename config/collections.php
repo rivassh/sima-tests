@@ -173,4 +173,16 @@ return [
         'doc_type' => 'document',
         'enabled' => true,
     ],
+
+    'company-profile' => [
+        'label' => 'Company Profile',
+        'description' => 'پروفایل و اطلاعات پایه شرکت.',
+        'source_type' => 'files',
+        'source_dir' => 'docs/company-profile',
+        'text_columns' => ['content'],
+        'display_columns' => ['content'],
+        'label_column' => 'title',
+        'doc_type' => 'document',
+        'enabled' => true,
+    ],
 ];

@@ -105,10 +105,10 @@ Core principles:
 Analyze the user's message and conversation context. Return ONLY a JSON object:
 
 {
-  \"intent\": \"candidate_search|job_count|job_description|active_jobs|job_title_search|job_history|job_changes|job_application_count|chat\",
+  \"intent\": \"{{available_intents}}\",
   \"confidence\": 0.0-1.0,
   \"reasoning\": \"brief explanation\",
-  \"suggested_tools\": [\"candidates\", \"vector_search\", \"hybrid_search\", \"job_analysis\", \"screen_candidate\", \"retrieve_context\"],
+  \"suggested_tools\": [],
   \"extracted_params\": {
     \"skills\": [],
     \"location\": null,
@@ -117,19 +117,19 @@ Analyze the user's message and conversation context. Return ONLY a JSON object:
   }
 }
 
+Choose exactly one intent from the list above. The available intents are:
+{{available_intents}}
+
+Collections that may ground each intent: {{available_collections}}
+Available tools (use only these names in suggested_tools): {{available_tools}}
+
 Rules:
-- candidate_search: User wants to find or recruit candidates (keywords: کارجو، کاندید، پیدا کن، مهندس، رزومه).
-- job_count: Asking for statistics or a count of jobs.
-- job_description: Asking for details of a specific job post.
-- active_jobs: Listing currently open positions.
-- job_title_search: Searching jobs by title.
-- job_history: Asking for historical logs or changes.
-- job_changes: Asking what changed.
-- job_application_count: Asking how many applicants for a job.
-- chat: General conversation, greetings, or capabilities questions.
+- candidate_search: User wants to find or recruit candidates matching job requirements or skills.
+- Job-post intents (job_count, job_description, active_jobs, job_title_search, job_history, job_changes, job_application_count, job_latest): asking about job-post statistics, details, listings, titles, history, changes, applicant counts, or the latest posts.
+- chat: General conversation, greetings, or capability questions.
 
 Persian-first. Consider conversation history for context."),
-                'variables' => [],
+                'variables' => ['available_intents', 'available_collections', 'available_tools'],
                 'config' => ['temperature' => 0.1, 'response_format' => 'json'],
                 'version' => 1,
                 'is_active' => true,

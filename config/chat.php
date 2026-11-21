@@ -201,6 +201,23 @@ return [
         'model' => env('CHAT_CLASSIFIER_MODEL', 'youse'),
         'confidence_threshold' => (float) env('CHAT_CLASSIFIER_THRESHOLD', 0.7),
         'fallback_to_deterministic' => filter_var(env('CHAT_CLASSIFIER_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
+
+        // Intent -> collection fallback map for intents NOT owned by a
+        // DomainProvider (e.g. job-post intents). Domain-owned intents
+        // (e.g. candidate_search) resolve their collection from
+        // DomainProvider::intentMetadata()['collection'] and must NOT be
+        // listed here. Kept as config so adding/removing job intents needs
+        // no classifier code change.
+        'collections' => [
+            'active_jobs' => 'jobvision-chat',
+            'job_count' => 'jobvision-chat',
+            'job_latest' => 'jobvision-chat',
+            'job_history' => 'jobvision-chat',
+            'job_changes' => 'jobvision-chat',
+            'job_application_count' => 'jobvision-chat',
+            'job_description' => 'jobvision-chat',
+            'job_title_search' => 'jobvision-chat',
+        ],
     ],
 
     /*
@@ -258,6 +275,22 @@ return [
             '/\bterrorist\b/i',
             '/\bkill\b/i',
         ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Debug Trace
+    |--------------------------------------------------------------------------
+    |
+    | When enabled, each /chat turn includes a `trace` payload in the final
+    | SSE assistant_message event with the request, retrieval, tool calls,
+    | and model response details. Opt-in only — disabled by default to
+    | avoid leaking request data in production.
+    |
+    */
+
+    'debug' => [
+        'trace_enabled' => env('CHAT_DEBUG_TRACE', false),
     ],
 
 ];

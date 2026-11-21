@@ -31,6 +31,7 @@ class TalentDomainProvider implements DomainProviderInterface
         return [
             'candidate_search' => [
                 'description' => 'User wants to find, search for, or recruit candidates matching specific job requirements or skills.',
+                'collection' => 'candidates',
                 'examples' => [
                     'Find candidates for a mechanical engineer role',
                     'Search for HPHT mechanical engineers',

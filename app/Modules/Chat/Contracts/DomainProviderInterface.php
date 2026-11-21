@@ -35,8 +35,13 @@ interface DomainProviderInterface
      * The key is the intent name. The value must contain:
      * - 'description': Human-readable description of the intent
      * - 'examples': Array of example user queries that match this intent
+     * - 'collection' (optional): The knowledge collection name this intent
+     *   should be grounded with (e.g. 'candidates'). When present, the
+     *   classifier uses it as the authoritative intent -> collection mapping
+     *   so a question reaches the right corpus. Intents without this key
+     *   fall back to the config-based mapping (chat.classifier.collections).
      *
-     * @return array<string, array{description: string, examples: array<string>}>
+     * @return array<string, array{description: string, examples: array<string>, collection?: string}>
      */
     public function intentMetadata(): array;
 

@@ -4,6 +4,7 @@ namespace App\Modules\Chat\Services;
 
 use App\Modules\Chat\Contracts\ChatProviderInterface;
 use App\Modules\Chat\Repositories\PromptRepository;
+use App\Modules\Chat\Tools\ToolRegistry;
 
 /**
  * LLM-based intent classifier for chat queries.
@@ -13,9 +14,11 @@ use App\Modules\Chat\Repositories\PromptRepository;
  * On any failure (provider error, unparseable JSON, low confidence) it falls
  * back to the deterministic IntentParser so chat never hard-fails.
  *
- * The list of known intents is sourced from DomainRegistry, making the
- * classifier extensible without code changes when new DomainProviders
- * are registered.
+ * The list of known intents, the intent -> collection mapping, and the
+ * suggested tool names are all sourced dynamically from DomainRegistry,
+ * config('chat.classifier.collections'), and the ToolRegistry. Adding a new
+ * DomainProvider (or a new job intent in config) requires no change here and
+ * leaks no cross-topic data into the system prompt.
  */
 class LLMClassifier
 {
@@ -27,35 +30,31 @@ class LLMClassifier
 
     protected DomainRegistry $domainRegistry;
 
-    protected array $config;
+    protected ?ToolRegistry $toolRegistry;
 
-    protected array $intentCollections = [
-        'candidate_search' => 'candidates',
-        'active_jobs' => 'jobvision-chat',
-        'job_count' => 'jobvision-chat',
-        'job_latest' => 'jobvision-chat',
-        'job_history' => 'jobvision-chat',
-        'job_changes' => 'jobvision-chat',
-        'job_application_count' => 'jobvision-chat',
-        'job_description' => 'jobvision-chat',
-        'job_title_search' => 'jobvision-chat',
-    ];
+    protected array $config;
 
     public function __construct(
         ChatProviderInterface $provider,
         PromptRepository $prompts,
         IntentParser $intentParser,
-        DomainRegistry $domainRegistry
+        DomainRegistry $domainRegistry,
+        ?ToolRegistry $toolRegistry = null
     ) {
         $this->provider = $provider;
         $this->prompts = $prompts;
         $this->intentParser = $intentParser;
         $this->domainRegistry = $domainRegistry;
+        $this->toolRegistry = $toolRegistry;
         $this->config = [
             'enabled' => (bool) config('chat.classifier.enabled', true),
             'model' => config('chat.classifier.model', 'youse'),
             'confidence_threshold' => (float) config('chat.classifier.confidence_threshold', 0.7),
             'fallback_to_deterministic' => (bool) config('chat.classifier.fallback_to_deterministic', true),
+            // Intent -> collection fallback map for intents NOT owned by a
+            // DomainProvider (e.g. job-post intents). Domain-owned intents
+            // resolve their collection from intentMetadata()['collection'].
+            'collections' => (array) config('chat.classifier.collections', []),
         ];
     }
 
@@ -72,8 +71,13 @@ class LLMClassifier
         }
 
         try {
-            $prompt = $this->prompts->getClassifierPrompt();
-            $systemContent = $prompt?->content ?? $this->buildDefaultClassifierPrompt();
+            $variables = $this->buildClassifierVariables();
+            $dbPrompt = $this->prompts->getClassifierPrompt();
+            $systemContent = $dbPrompt?->content ?? $this->buildDefaultClassifierPrompt($variables);
+            // Render whichever prompt source is used (DB template or default)
+            // with the current intent/collection/tool set so the prompt always
+            // reflects the live registry without a code change.
+            $systemContent = $this->prompts->renderTemplate($systemContent, $variables);
             $lastUser = $this->lastUserMessage($messages);
 
             $response = $this->provider->complete(
@@ -106,7 +110,7 @@ class LLMClassifier
 
             return [
                 'intent' => $intent,
-                'collection' => $this->intentCollections[$intent] ?? null,
+                'collection' => $this->resolveCollectionForIntent($intent),
                 'query' => $lastUser,
                 'confidence' => $confidence,
                 'reasoning' => is_string($data['reasoning'] ?? null) ? $data['reasoning'] : '',
@@ -123,27 +127,95 @@ class LLMClassifier
     }
 
     /**
-     * Build the default classifier prompt with intents from DomainRegistry.
+     * Resolve the knowledge collection an intent should be grounded with.
+     *
+     * Precedence:
+     *   1. DomainProvider::intentMetadata()[$intent]['collection'] — the
+     *      authoritative mapping for domain-owned intents.
+     *   2. config('chat.classifier.collections')[$intent] — fallback for
+     *      intents not owned by a DomainProvider (e.g. job-post intents).
+     *   3. null — the caller falls back to the default collection.
      */
-    protected function buildDefaultClassifierPrompt(): string
+    public function resolveCollectionForIntent(string $intent): ?string
     {
-        $intents = $this->domainRegistry->intentNames();
-        $intentList = implode('|', $intents);
-        $metadata = $this->domainRegistry->allIntentMetadata();
+        $meta = $this->domainRegistry->allIntentMetadata()[$intent] ?? null;
+        if (is_array($meta) && isset($meta['collection']) && is_string($meta['collection']) && $meta['collection'] !== '') {
+            return $meta['collection'];
+        }
 
+        $mapped = $this->config['collections'][$intent] ?? null;
+        if (is_string($mapped) && $mapped !== '') {
+            return $mapped;
+        }
+
+        return null;
+    }
+
+    /**
+     * Build the template variables rendered into the classifier system prompt.
+     *
+     * - available_intents: pipe-separated intent names (JSON enum value)
+     * - available_collections: comma-separated distinct collection names
+     * - available_tools: comma-separated registered tool names
+     *
+     * @return array<string, string>
+     */
+    protected function buildClassifierVariables(): array
+    {
+        $intentNames = $this->domainRegistry->intentNames();
+        $configIntents = array_keys($this->config['collections']);
+        $allIntents = array_values(array_unique(array_merge($intentNames, $configIntents, ['chat'])));
+
+        $metadata = $this->domainRegistry->allIntentMetadata();
+        $collections = [];
+        foreach ($allIntents as $intent) {
+            $meta = $metadata[$intent] ?? [];
+            $collection = is_array($meta) ? ($meta['collection'] ?? null) : null;
+            if (! is_string($collection) || $collection === '') {
+                $collection = $this->config['collections'][$intent] ?? null;
+            }
+            if (is_string($collection) && $collection !== '') {
+                $collections[$collection] = true;
+            }
+        }
+
+        $tools = $this->toolRegistry?->names() ?? [];
+
+        return [
+            'available_intents' => implode('|', $allIntents),
+            'available_collections' => implode(', ', array_keys($collections)),
+            'available_tools' => implode(', ', $tools),
+        ];
+    }
+
+    /**
+     * Build the default classifier prompt (used when no DB row exists).
+     *
+     * The intent enum, per-intent descriptions, and suggested tools are all
+     * derived from the registry/config so the prompt is fully generic.
+     *
+     * @param  array<string, string>  $variables  Pre-built template variables.
+     */
+    protected function buildDefaultClassifierPrompt(array $variables): string
+    {
+        $intentList = $variables['available_intents'];
+        $availableTools = $variables['available_tools'];
+
+        $metadata = $this->domainRegistry->allIntentMetadata();
         $descriptions = [];
         foreach ($metadata as $intent => $meta) {
             $descriptions[] = "- {$intent}: {$meta['description']}";
         }
-        $descriptionText = implode("\n", $descriptions);
+        $descriptionText = $descriptions === [] ? '' : implode("\n", $descriptions)."\n";
+
+        $toolsLine = $availableTools === '' ? '' : "\nAvailable tools: {$availableTools}";
 
         return <<<JSON
 You are an intent classifier for JobVision's ســـیــمـا assistant.
 Analyze the user's message. Return ONLY a JSON object:
-{"intent":"{$intentList}|chat","confidence":0.0-1.0,"reasoning":"brief","suggested_tools":[],"extracted_params":{"skills":[],"location":null,"experience_level":null,"job_title":null}}
+{"intent":"{$intentList}","confidence":0.0-1.0,"reasoning":"brief","suggested_tools":[],"extracted_params":{"skills":[],"location":null,"experience_level":null,"job_title":null}}
 Known intents:
-{$descriptionText}
-chat=general conversation. Persian-first.
+{$descriptionText}chat=general conversation. Persian-first.{$toolsLine}
 JSON;
     }
 

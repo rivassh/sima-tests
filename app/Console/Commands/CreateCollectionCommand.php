@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 
 class CreateCollectionCommand extends Command
 {
-    protected $signature = 'collections:create {name? : The collection key (auto-slugged if omitted)} {--write|w : Write directly to config/collections.php}';
+    protected $signature = 'collections:create {name? : The collection key (auto-slugged if omitted)} {--write|w : Write directly to config/collections.php} {--external : Create an off-repo collection (data files outside git)} {--source-root= : Root directory for external collections (defaults to SIMA_COLLECTIONS_ROOT env or storage/collections)}';
 
     protected $description = 'Interactively create a chat collection and store it in the collections table and config/collections.php';
 
@@ -24,6 +24,9 @@ class CreateCollectionCommand extends Command
         }
 
         $configCollections = array_keys(config('collections', []));
+
+        $isExternal = (bool) $this->option('external');
+        $sourceRoot = $this->option('source-root') ?? env('SIMA_COLLECTIONS_ROOT', 'storage/collections');
 
         $name = $this->resolveName($configCollections);
         if ($name === null) {
@@ -39,15 +42,33 @@ class CreateCollectionCommand extends Command
 
         $description = trim((string) $this->ask('Description'));
 
-        $sourceType = $this->choice('Source type', ['table', 'files'], 'table');
-        if (! in_array($sourceType, ['table', 'files'], true)) {
-            $this->error('Source type must be one of: table, files.');
+        if ($isExternal) {
+            $sourceType = 'files';
+            $sourceDir = rtrim($sourceRoot, '/') . '/' . $name;
 
-            return self::FAILURE;
+            // Ensure the external directory exists on disk.
+            if (! is_dir($sourceDir)) {
+                @mkdir($sourceDir, 0755, true);
+                if (! is_dir($sourceDir)) {
+                    $this->error("Could not create external directory '{$sourceDir}'.");
+
+                    return self::FAILURE;
+                }
+            }
+
+            $this->info("External collection root: {$sourceDir}");
+            $this->warn("Data files for '{$name}' live outside the repo at {$sourceDir}.");
+            $this->warn("Add '{$sourceRoot}' to .gitignore if you haven't already.");
+        } else {
+            $sourceType = $this->choice('Source type', ['table', 'files'], 'table');
+            if (! in_array($sourceType, ['table', 'files'], true)) {
+                $this->error('Source type must be one of: table, files.');
+
+                return self::FAILURE;
+            }
         }
 
         $sourceTable = null;
-        $sourceDir = null;
 
         if ($sourceType === 'table') {
             $sourceTable = trim((string) $this->ask('Source table'));
@@ -64,12 +85,14 @@ class CreateCollectionCommand extends Command
                 return self::FAILURE;
             }
         } else {
-            $sourceDir = trim((string) $this->ask('Source directory'));
+            if ($sourceDir === null) {
+                $sourceDir = trim((string) $this->ask('Source directory'));
 
-            if ($sourceDir === '') {
-                $this->error('Source directory is required when source type is `files`.');
+                if ($sourceDir === '') {
+                    $this->error('Source directory is required when source type is `files`.');
 
-                return self::FAILURE;
+                    return self::FAILURE;
+                }
             }
         }
 
@@ -122,7 +145,11 @@ class CreateCollectionCommand extends Command
         }
 
         $writeToConfig = $this->option('write');
-        if (! $writeToConfig) {
+
+        // External collections skip config write by default (DB-only).
+        if (! $writeToConfig && $isExternal) {
+            $writeToConfig = $this->confirm('Write to config/collections.php?', false);
+        } elseif (! $writeToConfig) {
             $writeToConfig = $this->confirm('Write to config/collections.php?', true);
         }
 

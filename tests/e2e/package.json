@@ -12,5 +12,6 @@
   "type": "commonjs",
   "dependencies": {
     "@playwright/test": "^1.65.1"
-  }
+  },
+  "devDependencies": {}
 }

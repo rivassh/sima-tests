@@ -79,6 +79,7 @@ class ChatController extends Controller
             'max_tokens' => 'sometimes|integer|between:1,8192',
             'conversation_id' => 'sometimes|integer|digits_between:1,20',
             'context_collection' => 'sometimes|string|max:64',
+            'topic_slug' => 'sometimes|string|max:64',
             'tools' => 'sometimes|array|max:10',
             'tools.*.type' => 'required|in:function',
             'tools.*.function.name' => 'required|string|max:64',
@@ -87,6 +88,8 @@ class ChatController extends Controller
             'tools.*.function.parameters.properties' => 'sometimes|array',
             'tool_choice' => 'sometimes|in:auto,none,required',
         ]);
+
+        $topicSlug = $validated['topic_slug'] ?? null;
 
         $stream = $request->boolean('stream');
 
@@ -135,7 +138,8 @@ class ChatController extends Controller
 
             $tools = $this->chatService->resolveTools(
                 $validated['tools'] ?? null,
-                $this->resolveUserId($request)
+                $this->resolveUserId($request),
+                $topicSlug
             );
 
             try {
@@ -152,6 +156,7 @@ class ChatController extends Controller
                         userId: $this->resolveUserId($request),
                         toolChoice: $validated['tool_choice'] ?? null,
                         contextCollection: $validated['context_collection'] ?? null,
+                        topicSlug: $topicSlug,
                     );
                 } else {
                     $streamGenerator = $this->chatService->completeStream(
@@ -160,6 +165,7 @@ class ChatController extends Controller
                         temperature: $validated['temperature'] ?? 0.7,
                         maxTokens: $validated['max_tokens'] ?? null,
                         contextCollection: $validated['context_collection'] ?? null,
+                        topicSlug: $topicSlug,
                     );
                 }
 
@@ -191,7 +197,7 @@ class ChatController extends Controller
             }
         }
 
-        if (! empty($this->chatService->resolveTools($validated['tools'] ?? null, $this->resolveUserId($request)))) {
+        if (! empty($this->chatService->resolveTools($validated['tools'] ?? null, $this->resolveUserId($request), $topicSlug))) {
             // Layer 1+2: Guard — validate request + rate limit before streaming.
             $guard = app(StreamGuardMiddleware::class);
             $guard->validateRequest($request);
@@ -233,7 +239,8 @@ class ChatController extends Controller
 
             $tools = $this->chatService->resolveTools(
                 $validated['tools'] ?? null,
-                $this->resolveUserId($request)
+                $this->resolveUserId($request),
+                $topicSlug
             );
 
             if (empty($tools)) {
@@ -245,6 +252,7 @@ class ChatController extends Controller
                     conversationId: isset($validated['conversation_id']) ? (string) $validated['conversation_id'] : null,
                     userId: $this->resolveUserId($request),
                     contextCollection: $validated['context_collection'] ?? null,
+                    topicSlug: $topicSlug,
                 );
             }
 
@@ -262,6 +270,7 @@ class ChatController extends Controller
                     userId: $this->resolveUserId($request),
                     toolChoice: $validated['tool_choice'] ?? null,
                     contextCollection: $validated['context_collection'] ?? null,
+                    topicSlug: $topicSlug,
                 );
             } catch (\Throwable $e) {
                 return response()->json([
@@ -289,6 +298,7 @@ class ChatController extends Controller
             contextCollection: $validated['context_collection'] ?? null,
             tools: $validated['tools'] ?? null,
             toolChoice: $validated['tool_choice'] ?? null,
+            topicSlug: $topicSlug,
         );
     }
 

@@ -43,7 +43,7 @@ class FallbackChatProvider implements ChatProviderInterface
             return $this->primary->complete($messages, $model, $temperature, $maxTokens, $tools);
         } catch (InfrastructureException $e) {
             return $this->handleFallback($e, function () use ($messages, $model, $temperature, $maxTokens, $tools) {
-                return $this->fallback->complete($messages, $model, $temperature, $maxTokens, $tools);
+                return $this->fallback->complete($messages, "", $temperature, $maxTokens, $tools);
             });
         }
     }
@@ -54,7 +54,7 @@ class FallbackChatProvider implements ChatProviderInterface
             return $this->primary->completeWithTools($messages, $tools, $model, $temperature, $maxTokens, $toolChoice);
         } catch (InfrastructureException $e) {
             return $this->handleFallback($e, function () use ($messages, $tools, $model, $temperature, $maxTokens, $toolChoice) {
-                return $this->fallback->completeWithTools($messages, $tools, $model, $temperature, $maxTokens, $toolChoice);
+                return $this->fallback->completeWithTools($messages, $tools, "", $temperature, $maxTokens, $toolChoice);
             });
         }
     }

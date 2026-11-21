@@ -26,7 +26,5 @@ services:
           fi
           sleep 2
         done
-        echo "=== E2E: installing test deps ==="
-        npm init -y && npm install @playwright/test@1.65.1
         echo "=== E2E: running Playwright ($${SPEC:-all specs}) ==="
         exec npx playwright test $${SPEC:-} --reporter=line

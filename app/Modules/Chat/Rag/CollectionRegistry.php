@@ -39,9 +39,14 @@ class CollectionRegistry implements CollectionRegistryInterface
 
     /**
      * Load runtime overrides from the `collections` DB table.
+     *
+     * Idempotent: clears prior overrides so repeated calls (e.g. per-request in
+     * PHP-FPM workers) don't accumulate stale entries.
      */
     public static function loadDbOverrides(): void
     {
+        static::$dbOverrides = [];
+
         try {
             $rows = DB::table('collections')->where('enabled', true)->get();
             foreach ($rows as $row) {
@@ -76,27 +81,41 @@ class CollectionRegistry implements CollectionRegistryInterface
 
     public function get(string $name): ?array
     {
-        if (! isset(static::$config[$name])) {
-            return null;
+        // Config-backed collection with optional DB overrides.
+        if (isset(static::$config[$name])) {
+            return $this->withOverrides(static::$config[$name]);
         }
 
-        // Apply DB overrides (runtime configuration).
-        return $this->withOverrides(static::$config[$name]);
+        // DB-only collection (registered at runtime, not in config).
+        if (isset(static::$dbOverrides[$name])) {
+            return static::$dbOverrides[$name];
+        }
+
+        return null;
     }
 
     public function all(): array
     {
-        return $this->withOverrides(static::$config);
+        $result = $this->withOverrides(static::$config);
+
+        // Include DB-only collections not present in config.
+        foreach (static::$dbOverrides as $name => $overrides) {
+            if (! isset($result[$name])) {
+                $result[$name] = $overrides;
+            }
+        }
+
+        return $result;
     }
 
     public function names(): array
     {
-        return array_keys(static::$config);
+        return array_merge(array_keys(static::$config), array_keys(static::$dbOverrides));
     }
 
     public function has(string $name): bool
     {
-        return isset(static::$config[$name]);
+        return isset(static::$config[$name]) || isset(static::$dbOverrides[$name]);
     }
 
     /**

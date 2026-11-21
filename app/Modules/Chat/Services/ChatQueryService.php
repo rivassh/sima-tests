@@ -64,6 +64,35 @@ class ChatQueryService
      */
     protected array $grounding = ['collection' => null, 'chunks' => 0];
 
+    /**
+     * The collection resolved for this turn (from context_collection param
+     * or topic default). Used to force retrieve_context to search the
+     * correct corpus instead of letting the LLM pick an arbitrary one.
+     *
+     * @var string|null
+     */
+    protected ?string $resolvedContextCollection = null;
+
+    /**
+     * Per-turn debug trace (request, retrieval, tools, response). Populated
+     * only when config('chat.debug.trace_enabled') is true.
+     *
+     * @var array{
+     *     request: array{endpoint: string, model: string, context_collection: ?string, message_count: int, user_message: ?string},
+     *     retrieval: array{collection: ?string, chunks_found: int, chunks_used: int},
+     *     tools: array<int, array{name: string, arguments: array, result_chunks: int, latency_ms: float, error: ?string}>,
+     *     response: array{content_length: int, content: string, sources: array, raw: array|null, error: ?string},
+     *     enabled: bool
+     * }
+     */
+    protected array $trace = [
+        'request' => [],
+        'retrieval' => [],
+        'tools' => [],
+        'response' => [],
+        'enabled' => false,
+    ];
+
     public function __construct(
         ChatProviderInterface $llmProvider,
         IntentParser $intentParser,
@@ -91,6 +120,16 @@ class ChatQueryService
     }
 
     /**
+     * Get the per-turn debug trace (only populated when trace_enabled is true).
+     *
+     * @return array{request: array, retrieval: array, tools: array, response: array, enabled: bool}
+     */
+    public function getTrace(): array
+    {
+        return $this->trace;
+    }
+
+    /**
      * Build the allowed_tools array for the current request.
      *
      * Intersection of:
@@ -98,14 +137,18 @@ class ChatQueryService
      * - Provider-selected tools (from DomainProvider::registerTools)
      * - User/org permissions (future extension)
      *
+     * @param  string|null  $topicSlug  The user-selected topic slug. Falls back
+     *                                  to the first enabled topic when null.
      * @param  string|null  $userId
-     * @param  array|null  $explicitTools  If provided, use as additional filter
+     * @param  array|null  $explicitTools  If provided, intersect with these
      * @return array<int, string>
      */
-    protected function buildAllowedTools(?string $userId = null, ?array $explicitTools = null): array
+    protected function buildAllowedTools(?string $topicSlug = null, ?string $userId = null, ?array $explicitTools = null): array
     {
-        // Start with topic allowlist
-        $slug = $this->topicRegistry->firstEnabledSlug();
+        // Resolve the topic allowlist from the user-selected topic. Fall back
+        // to the first enabled topic only when no topic was selected (legacy
+        // callers). Never leak tools from a topic the user did not select.
+        $slug = $topicSlug ?? $this->topicRegistry->firstEnabledSlug();
         $topic = $this->topicRegistry->get($slug);
         $topicTools = $topic['allowed_tools'] ?? [];
 
@@ -113,19 +156,10 @@ class ChatQueryService
             $topicTools = [];
         }
 
-        // DB-managed topics created before the `allowed_tools` column existed
-        // (or left blank on purpose) would otherwise deny every tool. Fall
-        // back to the config definition for the same slug first, then to the
-        // config defaults for the recruitment topic.
+        // A topic with an empty/missing allowlist exposes NO tools. Never fall
+        // back to the full registry or to another topic's config.
         if ($topicTools === []) {
-            $configured = config("topics.topics.{$slug}.allowed_tools");
-            if (! is_array($configured)) {
-                $configured = config('topics.topics.recruitment.allowed_tools');
-            }
-
-            if (is_array($configured)) {
-                $topicTools = $configured;
-            }
+            return [];
         }
 
         // If explicit tools provided (e.g., from client request), intersect with them
@@ -133,9 +167,10 @@ class ChatQueryService
             $topicTools = array_values(array_intersect($topicTools, $explicitTools));
         }
 
-        // Domain provider tools are already registered in ToolRegistry
-        // The ToolRegistry::definitions() will filter by allowed_tools from context
-        // We just need to pass the topic allowlist as the base
+        // Domain provider tools are already registered in ToolRegistry.
+        // ToolRegistry::definitions()/call() enforce allowed_tools from the
+        // auth context, so the exported/executable set is the intersection of
+        // the topic allowlist and registered tools.
 
         return array_values(array_unique($topicTools));
     }
@@ -156,7 +191,7 @@ class ChatQueryService
      * @param  int  $maxToolRounds  Maximum number of tool-call round trips (default 3).
      * @param  string|null  $toolChoice  Optional tool_choice directive for the first round.
      */
-    public function completeWithTools(array $messages, string $model, float $temperature, ?int $maxTokens, array $tools, int $maxToolRounds = 3, ?string $conversationId = null, ?string $userId = null, ?string $toolChoice = null, ?string $contextCollection = null): JsonResponse
+    public function completeWithTools(array $messages, string $model, float $temperature, ?int $maxTokens, array $tools, int $maxToolRounds = 3, ?string $conversationId = null, ?string $userId = null, ?string $toolChoice = null, ?string $contextCollection = null, ?string $topicSlug = null): JsonResponse
     {
         $maxToolRounds = max(1, $maxToolRounds);
         $maxValidationAttempts = max(0, (int) config('chat.tools.max_validation_attempts', 2));
@@ -210,7 +245,7 @@ class ChatQueryService
         }
 
         // Build allowed_tools for this request
-        $allowedTools = $this->buildAllowedTools($userId);
+        $allowedTools = $this->buildAllowedTools($topicSlug, $userId);
         $authContext = ['user_id' => $userId, 'allowed_tools' => $allowedTools];
 
         // Check if intent is handled by a domain provider
@@ -305,11 +340,12 @@ class ChatQueryService
             );
         }
 
-        $contextCollection = $contextCollection ?? $this->topicRegistry->resolveCollection($this->topicRegistry->firstEnabledSlug(), [], null);
+        $contextCollection = $contextCollection ??         $this->topicRegistry->resolveCollection($topicSlug ?? $this->topicRegistry->firstEnabledSlug(), [], null);
+        $this->resolvedContextCollection = $contextCollection;
 
         // Ground the prompt with retrieved knowledge BEFORE the tool loop, so
         // a tool-calling turn still sees the same context a plain turn does.
-        $enhancedMessages = $this->groundWithContext($messages, $contextCollection, $intentName);
+        $enhancedMessages = $this->groundWithContext($messages, $contextCollection, $intentName, $topicSlug);
 
         try {
             $start = microtime(true);
@@ -409,6 +445,19 @@ class ChatQueryService
                     $result = ['error' => 'Tool arguments must be a valid JSON object.'];
                 } else {
                     try {
+                        // Force the LLM to use the turn's resolved collection so it
+                        // cannot search an arbitrary corpus (e.g. org-docs) when the
+                        // user selected a specific topic/collection.
+                        if ($name === 'retrieve_context' && $this->resolvedContextCollection !== null
+                            && (! isset($args['collection']) || $args['collection'] !== $this->resolvedContextCollection)) {
+                            $args['collection'] = $this->resolvedContextCollection;
+                            Log::debug('chat.retrieve_context_collection_forced', [
+                                'tool' => $name,
+                                'original_collection' => $args['collection'] ?? null,
+                                'forced_collection' => $this->resolvedContextCollection,
+                            ]);
+                        }
+
                         $result = $this->toolRegistry->call($name, $args, $authContext);
                     } catch (ToolAuthorizationException $e) {
                         $terminalError = [
@@ -689,9 +738,9 @@ class ChatQueryService
      * When $tools is provided, the LLM may request tool calls; those are
      * executed via the ToolRegistry and the conversation is re-sent.
      */
-    public function complete(array $messages, string $model, float $temperature, ?int $maxTokens, ?string $conversationId = null, ?string $userId = null, ?string $contextCollection = null, ?array $tools = null, ?string $toolChoice = null): JsonResponse
+    public function complete(array $messages, string $model, float $temperature, ?int $maxTokens, ?string $conversationId = null, ?string $userId = null, ?string $contextCollection = null, ?array $tools = null, ?string $toolChoice = null, ?string $topicSlug = null): JsonResponse
     {
-        $tools = $this->resolveTools($tools, $userId);
+        $tools = $this->resolveTools($tools, $userId, $topicSlug);
 
         if (! empty($tools)) {
             return $this->completeWithTools(
@@ -705,6 +754,7 @@ class ChatQueryService
                 userId: $userId,
                 toolChoice: $toolChoice,
                 contextCollection: $contextCollection,
+                topicSlug: $topicSlug,
             );
         }
 
@@ -748,9 +798,10 @@ class ChatQueryService
             ], $model, (int) $conversation->id);
         }
 
-        $contextCollection = $contextCollection ?? $this->topicRegistry->resolveCollection($this->topicRegistry->firstEnabledSlug(), [], null);
+        $contextCollection = $contextCollection ??         $this->topicRegistry->resolveCollection($topicSlug ?? $this->topicRegistry->firstEnabledSlug(), [], null);
+        $this->resolvedContextCollection = $contextCollection;
 
-        $enhancedMessages = $this->groundWithContext($messages, $contextCollection, $intentName);
+        $enhancedMessages = $this->groundWithContext($messages, $contextCollection, $intentName, $topicSlug);
 
         try {
             $start = microtime(true);
@@ -1018,10 +1069,11 @@ class ChatQueryService
      * @param  array<int,array<string,mixed>>  $messages
      * @param  string|null  $contextCollection  Collection to search.
      * @param  string|null  $intent  Detected intent, forwarded to intent-aware guardrails.
+     * @param  string|null  $topicSlug  Selected topic slug (used when resolving the default collection).
      */
-    protected function groundWithContext(array $messages, ?string $contextCollection = null, ?string $intent = null): array
+    protected function groundWithContext(array $messages, ?string $contextCollection = null, ?string $intent = null, ?string $topicSlug = null): array
     {
-        $contextCollection = $contextCollection ?? $this->topicRegistry->resolveCollection($this->topicRegistry->firstEnabledSlug(), [], null);
+        $contextCollection = $contextCollection ??         $this->topicRegistry->resolveCollection($topicSlug ?? $this->topicRegistry->firstEnabledSlug(), [], null);
 
         $this->grounding = ['collection' => $contextCollection, 'chunks' => 0];
 
@@ -1066,7 +1118,7 @@ class ChatQueryService
      * @param  array<int,array<string,mixed>>|null  $tools
      * @return array<int,array<string,mixed>>
      */
-    public function resolveTools(?array $tools, ?string $userId = null): array
+    public function resolveTools(?array $tools, ?string $userId = null, ?string $topicSlug = null): array
     {
         if (! config('chat.tools.enabled', false)) {
             return [];
@@ -1076,7 +1128,7 @@ class ChatQueryService
             return $tools;
         }
 
-        $allowedTools = $this->buildAllowedTools($userId);
+        $allowedTools = $this->buildAllowedTools($topicSlug, $userId);
         return $this->toolRegistry->definitions(['user_id' => $userId, 'allowed_tools' => $allowedTools]);
     }
 
@@ -1453,9 +1505,22 @@ class ChatQueryService
      * real-time tool progress bubbles alongside the final answer or
      * display an error if the LLM request fails.
      */
-    public function completeWithToolsStreaming(array $messages, string $model, float $temperature, ?int $maxTokens, array $tools, int $maxToolRounds = 3, ?string $conversationId = null, ?string $userId = null, ?string $toolChoice = null, ?string $contextCollection = null): \Generator
+    public function completeWithToolsStreaming(array $messages, string $model, float $temperature, ?int $maxTokens, array $tools, int $maxToolRounds = 3, ?string $conversationId = null, ?string $userId = null, ?string $toolChoice = null, ?string $contextCollection = null, ?string $topicSlug = null): \Generator
     {
         try {
+            // Initialize debug trace (opt-in via config).
+            $this->trace['enabled'] = (bool) config('chat.debug.trace_enabled', false);
+            if ($this->trace['enabled']) {
+                $lastUser = $this->getLastUserMessage($messages);
+                $this->trace['request'] = [
+                    'endpoint' => '/api/v2/chat/completions',
+                    'model' => $model,
+                    'context_collection' => $contextCollection,
+                    'message_count' => count($messages),
+                    'user_message' => $lastUser['content'] ?? null,
+                ];
+            }
+
             $conversation = $this->history->resolveConversation($conversationId, $userId);
             $stored = $this->history->recentMessages((int) $conversation->id);
             $messages = $this->history->merge($messages, $stored);
@@ -1550,7 +1615,7 @@ class ChatQueryService
                 return;
             }
 
-            $allowedTools = $this->buildAllowedTools($userId);
+            $allowedTools = $this->buildAllowedTools($topicSlug, $userId);
             $authContext = ['user_id' => $userId, 'allowed_tools' => $allowedTools];
 
             // Check if intent is handled by a domain provider
@@ -1623,7 +1688,13 @@ class ChatQueryService
                 }
             }
 
-            $contextCollection = $contextCollection ?? $this->topicRegistry->resolveCollection($this->topicRegistry->firstEnabledSlug(), [], null);
+            $contextCollection = $contextCollection ??         $this->topicRegistry->resolveCollection($topicSlug ?? $this->topicRegistry->firstEnabledSlug(), [], null);
+            $this->resolvedContextCollection = $contextCollection;
+
+            Log::debug('chat.context_collection_resolved', [
+                'collection' => $contextCollection,
+                'intent' => $intentName,
+            ]);
 
             $jobPostResponse = $this->tryDeterministicJobPostResponse($classification, $messages);
             if ($jobPostResponse !== null) {
@@ -1663,13 +1734,18 @@ class ChatQueryService
                 $enhancedMessages = $messages;
                 yield $this->statusEvent('reviewing', 'در حال بررسی درخواست جست‌وجوی کارجو...');
             } else {
-                $enhancedMessages = $this->groundWithContext($messages, $contextCollection, $intentName);
+                $enhancedMessages = $this->groundWithContext($messages, $contextCollection, $intentName, $topicSlug);
 
                 if ($this->grounding['chunks'] > 0) {
                     yield $this->statusEvent('retrieving_context', 'در حال جستجو در منابع مرتبط...');
                     yield $this->statusEvent('context_ready', $this->grounding['chunks'].' قطعه یافت شد', [
                         'chunks' => $this->grounding['chunks'],
                         'collection' => $this->grounding['collection'],
+                    ]);
+                } else {
+                    yield $this->statusEvent('context_empty', 'هیچ قسمتی در کلکشن «'.$this->grounding['collection'].'» پیدا نشد', [
+                        'collection' => $this->grounding['collection'],
+                        'chunks' => 0,
                     ]);
                 }
             }
@@ -1761,6 +1837,19 @@ class ChatQueryService
                     $result = ['error' => 'Tool arguments must be a valid JSON object.'];
                 } else {
                     try {
+                        // Force the LLM to use the turn's resolved collection so it
+                        // cannot search an arbitrary corpus (e.g. org-docs) when the
+                        // user selected a specific topic/collection.
+                        if ($name === 'retrieve_context' && $this->resolvedContextCollection !== null
+                            && (! isset($args['collection']) || $args['collection'] !== $this->resolvedContextCollection)) {
+                            $args['collection'] = $this->resolvedContextCollection;
+                            Log::debug('chat.retrieve_context_collection_forced', [
+                                'tool' => $name,
+                                'original_collection' => $args['collection'] ?? null,
+                                'forced_collection' => $this->resolvedContextCollection,
+                            ]);
+                        }
+
                         $result = $this->toolRegistry->call($name, $args, $authContext);
                     } catch (ToolAuthorizationException $e) {
                         $lastValidationOutcome = 'unauthorized';
@@ -1832,6 +1921,33 @@ class ChatQueryService
                     'result' => $sanitizedResult,
                     'id' => $toolCall['id'] ?? '',
                 ]];
+
+                // Populate trace for tool calls.
+                if ($this->trace['enabled']) {
+                    $resultChunks = 0;
+                    if (is_array($sanitizedResult) && isset($sanitizedResult['total_chunks'])) {
+                        $resultChunks = (int) $sanitizedResult['total_chunks'];
+                    } elseif (is_array($sanitizedResult) && isset($sanitizedResult['sources'])) {
+                        $resultChunks = count($sanitizedResult['sources']);
+                    }
+
+                    $this->trace['tools'][] = [
+                        'name' => $name,
+                        'arguments' => $args,
+                        'result_chunks' => $resultChunks,
+                        'latency_ms' => (int) ($toolLatency * 1000),
+                        'error' => $validationOutcome !== 'success' ? $validationOutcome : null,
+                    ];
+
+                    // If this was retrieve_context, record retrieval info.
+                    if ($name === 'retrieve_context' && isset($args['collection'])) {
+                        $this->trace['retrieval'] = [
+                            'collection' => $args['collection'],
+                            'chunks_found' => $resultChunks,
+                            'chunks_used' => $this->grounding['chunks'] ?? 0,
+                        ];
+                    }
+                }
 
                 yield $this->statusEvent('tool_done', 'مرحله اجرای '.$toolLabel.' تکمیل شد', [
                     'tool_label' => $toolLabel,
@@ -2015,11 +2131,23 @@ class ChatQueryService
             finalStatus: 'success',
         );
 
+        // Populate trace for the final response.
+        if ($this->trace['enabled']) {
+            $this->trace['response'] = [
+                'content_length' => strlen((string) $sanitizedAnswer),
+                'content' => $sanitizedAnswer,
+                'sources' => $this->grounding,
+                'raw' => null,
+                'error' => null,
+            ];
+        }
+
         yield ['event' => 'assistant_message', 'data' => [
             'content' => $sanitizedAnswer,
             'content_format' => 'markdown',
             'sources' => $this->grounding,
             'tool_calls' => $executedToolCalls,
+            'trace' => $this->getTrace(),
         ]];
     }
 
@@ -2042,7 +2170,7 @@ class ChatQueryService
      * @param  string|null  $contextCollection  Optional knowledge collection for RAG grounding.
      * @return \Generator<int, array{event: string, data: mixed}>
      */
-    public function completeStream(array $messages, string $model = 'youse', float $temperature = 0.3, ?int $maxTokens = null, ?string $contextCollection = null): \Generator
+    public function completeStream(array $messages, string $model = 'youse', float $temperature = 0.3, ?int $maxTokens = null, ?string $contextCollection = null, ?string $topicSlug = null): \Generator
     {
         try {
             $conversation = $this->history->resolveConversation(null, null);
@@ -2057,7 +2185,7 @@ class ChatQueryService
         $classification = $this->llmClassifier->classify($messages);
         $intentName = $classification['intent'] ?? 'chat';
         $messages = $this->injectSystemPrompt($messages, $intentName, $classification);
-        $contextCollection = $contextCollection ?? $this->topicRegistry->resolveCollection($this->topicRegistry->firstEnabledSlug(), [], null);
+        $contextCollection = $contextCollection ??         $this->topicRegistry->resolveCollection($topicSlug ?? $this->topicRegistry->firstEnabledSlug(), [], null);
 
         $jobPostResponse = $this->tryDeterministicJobPostResponse($classification, $messages);
         if ($jobPostResponse !== null) {
@@ -2081,7 +2209,7 @@ class ChatQueryService
         }
 
         // Ground with context if RAG is enabled and collection has data
-        $enhancedMessages = $this->groundWithContext($messages, $contextCollection, $intentName);
+        $enhancedMessages = $this->groundWithContext($messages, $contextCollection, $intentName, $topicSlug);
 
         // Progress: reviewing the request before any LLM call.
         yield $this->statusEvent('reviewing', 'در حال بررسی درخواست...');

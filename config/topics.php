@@ -50,5 +50,22 @@ return [
                 'نمایش اسناد مرتبط با درمان',
             ],
         ],
+
+        'company-profile' => [
+            'label' => 'درباره شرکت',
+            'description' => 'پروفایل، خدمات و اطلاعات پایه شرکت.',
+            'icon' => 'building',
+            'sort_order' => 4,
+            'default_collection' => 'company-profile',
+            'collections' => ['company-profile'],
+            'prompt_base_slug' => 'base.persona',
+            'prompt_classifier_slug' => 'classifier.intent',
+            'allowed_tools' => ['retrieve_context', 'vector_search', 'hybrid_search'],
+            'examples' => [
+                'شرکت چه خدمات‌ای ارائه می‌دهد؟',
+                'آدرس و تماس شرکت چیست؟',
+                'شرکت چه زمانی راه‌اندازی شد؟',
+            ],
+        ],
     ],
 ];

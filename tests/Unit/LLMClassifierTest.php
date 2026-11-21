@@ -31,12 +31,18 @@ class LLMClassifierTest extends TestCase
 
         $repo = Mockery::mock(PromptRepository::class);
         $repo->shouldReceive('getClassifierPrompt')->andReturn(new Prompt(['content' => 'classify']));
+        $repo->shouldReceive('renderTemplate')->andReturnUsing(fn ($content) => $content);
 
         $domainRegistry = Mockery::mock(DomainRegistry::class);
         $domainRegistry->shouldReceive('hasIntent')->with('candidate_search')->andReturn(true);
         $domainRegistry->shouldReceive('intentNames')->andReturn(['candidate_search', 'job_count', 'job_description', 'active_jobs', 'job_title_search', 'job_history', 'job_changes', 'job_application_count', 'chat']);
-        $domainRegistry->shouldReceive('allIntentMetadata')->andReturn([]);
-        $domainRegistry->shouldReceive('intentCollections')->andReturn([]);
+        $domainRegistry->shouldReceive('allIntentMetadata')->andReturn([
+            'candidate_search' => [
+                'description' => 'User wants to find or recruit candidates.',
+                'examples' => ['Find candidates'],
+                'collection' => 'candidates',
+            ],
+        ]);
 
         $classifier = new LLMClassifier($provider, $repo, new IntentParser, $domainRegistry);
 
@@ -60,12 +66,18 @@ class LLMClassifierTest extends TestCase
 
         $repo = Mockery::mock(PromptRepository::class);
         $repo->shouldReceive('getClassifierPrompt')->andReturn(new Prompt(['content' => 'classify']));
+        $repo->shouldReceive('renderTemplate')->andReturnUsing(fn ($content) => $content);
 
         $domainRegistry = Mockery::mock(DomainRegistry::class);
         $domainRegistry->shouldReceive('hasIntent')->with('candidate_search')->andReturn(true);
         $domainRegistry->shouldReceive('intentNames')->andReturn(['candidate_search', 'job_count', 'job_description', 'active_jobs', 'job_title_search', 'job_history', 'job_changes', 'job_application_count', 'chat']);
-        $domainRegistry->shouldReceive('allIntentMetadata')->andReturn([]);
-        $domainRegistry->shouldReceive('intentCollections')->andReturn([]);
+        $domainRegistry->shouldReceive('allIntentMetadata')->andReturn([
+            'candidate_search' => [
+                'description' => 'User wants to find or recruit candidates.',
+                'examples' => ['Find candidates'],
+                'collection' => 'candidates',
+            ],
+        ]);
 
         $classifier = new LLMClassifier($provider, $repo, new IntentParser, $domainRegistry);
 
@@ -93,12 +105,18 @@ class LLMClassifierTest extends TestCase
 
         $repo = Mockery::mock(PromptRepository::class);
         $repo->shouldReceive('getClassifierPrompt')->andReturn(new Prompt(['content' => 'classify']));
+        $repo->shouldReceive('renderTemplate')->andReturnUsing(fn ($content) => $content);
 
         $domainRegistry = Mockery::mock(DomainRegistry::class);
         $domainRegistry->shouldReceive('hasIntent')->with('candidate_search')->andReturn(true);
         $domainRegistry->shouldReceive('intentNames')->andReturn(['candidate_search', 'job_count', 'job_description', 'active_jobs', 'job_title_search', 'job_history', 'job_changes', 'job_application_count', 'chat']);
-        $domainRegistry->shouldReceive('allIntentMetadata')->andReturn([]);
-        $domainRegistry->shouldReceive('intentCollections')->andReturn([]);
+        $domainRegistry->shouldReceive('allIntentMetadata')->andReturn([
+            'candidate_search' => [
+                'description' => 'User wants to find or recruit candidates.',
+                'examples' => ['Find candidates'],
+                'collection' => 'candidates',
+            ],
+        ]);
 
         $classifier = new LLMClassifier($provider, $repo, new IntentParser, $domainRegistry);
 
@@ -123,12 +141,18 @@ class LLMClassifierTest extends TestCase
 
         $repo = Mockery::mock(PromptRepository::class);
         $repo->shouldReceive('getClassifierPrompt')->andReturn(null);
+        $repo->shouldReceive('renderTemplate')->andReturnUsing(fn ($content) => $content);
 
         $domainRegistry = Mockery::mock(DomainRegistry::class);
         $domainRegistry->shouldReceive('hasIntent')->with('chat')->andReturn(true);
         $domainRegistry->shouldReceive('intentNames')->andReturn(['candidate_search', 'job_count', 'job_description', 'active_jobs', 'job_title_search', 'job_history', 'job_changes', 'job_application_count', 'chat']);
-        $domainRegistry->shouldReceive('allIntentMetadata')->andReturn([]);
-        $domainRegistry->shouldReceive('intentCollections')->andReturn([]);
+        $domainRegistry->shouldReceive('allIntentMetadata')->andReturn([
+            'candidate_search' => [
+                'description' => 'User wants to find or recruit candidates.',
+                'examples' => ['Find candidates'],
+                'collection' => 'candidates',
+            ],
+        ]);
 
         $classifier = new LLMClassifier($provider, $repo, new IntentParser, $domainRegistry);
 

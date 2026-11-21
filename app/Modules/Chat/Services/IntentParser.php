@@ -11,28 +11,30 @@ namespace App\Modules\Chat\Services;
  * `classify()` returns an associative array so callers read the intent name
  * from `$result['intent']` and the knowledge collection to ground the answer
  * with from `$result['collection']`.
+ *
+ * Collection routing is resolved dynamically:
+ *   1. DomainProvider::intentMetadata()[$intent]['collection'] when a
+ *      DomainRegistry is injected (domain-owned intents).
+ *   2. config('chat.classifier.collections')[$intent] — fallback for
+ *      intents not owned by a DomainProvider (e.g. job-post intents).
+ *   3. null — answered from the LLM alone (caller applies the default).
+ *
+ * The constructor keeps an optional `?DomainRegistry` argument so existing
+ * `new IntentParser` (no-arg) instantiations keep working.
  */
-
 class IntentParser
 {
+    protected ?DomainRegistry $domainRegistry;
+
     /**
-     * Intent -> collection routing table.
-     *
-     * Intents listed here are grounded with the matching collection from
-     * config/collections.php. Intents absent from the table are answered
-     * from the LLM alone (collection = null).
+     * @param  DomainRegistry|null  $domainRegistry  Optional registry used to
+     *         resolve domain-owned intent collections. When null, collection
+     *         resolution falls back to config('chat.classifier.collections').
      */
-    protected array $intentCollections = [
-        'candidate_search' => 'candidates',
-        'active_jobs' => 'jobvision-chat',
-        'job_count' => 'jobvision-chat',
-        'job_latest' => 'jobvision-chat',
-        'job_history' => 'jobvision-chat',
-        'job_changes' => 'jobvision-chat',
-        'job_application_count' => 'jobvision-chat',
-        'job_description' => 'jobvision-chat',
-        'job_title_search' => 'jobvision-chat',
-    ];
+    public function __construct(?DomainRegistry $domainRegistry = null)
+    {
+        $this->domainRegistry = $domainRegistry;
+    }
 
     protected array $patterns = [
         'job_description' => [
@@ -123,7 +125,7 @@ class IntentParser
                 if (preg_match($pattern, $content)) {
                     return [
                         'intent' => $intent,
-                        'collection' => $this->intentCollections[$intent] ?? null,
+                        'collection' => $this->resolveCollectionForIntent($intent),
                         'query' => $content,
                     ];
                 }
@@ -131,6 +133,33 @@ class IntentParser
         }
 
         return ['intent' => 'chat', 'collection' => null, 'query' => $content];
+    }
+
+    /**
+     * Resolve the knowledge collection an intent should be grounded with.
+     *
+     * Precedence:
+     *   1. DomainProvider::intentMetadata()[$intent]['collection'] — only
+     *      when a DomainRegistry was injected (domain-owned intents).
+     *   2. config('chat.classifier.collections')[$intent] — fallback for
+     *      intents not owned by a DomainProvider (e.g. job-post intents).
+     *   3. null — caller applies the default collection.
+     */
+    public function resolveCollectionForIntent(string $intent): ?string
+    {
+        if ($this->domainRegistry !== null) {
+            $meta = $this->domainRegistry->allIntentMetadata()[$intent] ?? null;
+            if (is_array($meta) && isset($meta['collection']) && is_string($meta['collection']) && $meta['collection'] !== '') {
+                return $meta['collection'];
+            }
+        }
+
+        $mapped = config('chat.classifier.collections', []);
+        if (is_array($mapped) && isset($mapped[$intent]) && is_string($mapped[$intent]) && $mapped[$intent] !== '') {
+            return $mapped[$intent];
+        }
+
+        return null;
     }
 
     /**

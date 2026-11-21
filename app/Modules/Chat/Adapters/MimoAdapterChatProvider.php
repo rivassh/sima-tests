@@ -119,7 +119,7 @@ class MimoAdapterChatProvider implements ChatProviderInterface
         try {
             return $request->post("{$this->baseUrl}/chat/completions", $payload);
         } catch (\Throwable $e) {
-            throw new InfrastructureException('Chat upstream request failed: '.$e->getMessage(), 0, $e);
+            throw new InfrastructureException('Chat upstream request failed: ' . $e->getMessage(), $e);
         }
     }
 

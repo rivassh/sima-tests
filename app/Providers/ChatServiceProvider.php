@@ -100,9 +100,10 @@ class ChatServiceProvider extends ServiceProvider
         // RagRetrieverInterface → HybridRetrieval (combines keyword + vector search)
         $this->app->bind(RagRetrieverInterface::class, HybridRetrieval::class);
 
-        // Intent parser
+        // Intent parser — optional DomainRegistry enables domain-owned intent
+        // collections; without it, collections fall back to config.
         $this->app->bind(IntentParser::class, function ($app) {
-            return new IntentParser;
+            return new IntentParser($app->make(DomainRegistry::class));
         });
 
         // Prompt repository — database-stored prompt templates with a short
@@ -135,13 +136,16 @@ class ChatServiceProvider extends ServiceProvider
         });
 
         // LLM intent classifier — low-temperature JSON classification with
-        // deterministic fallback. Uses DomainRegistry for dynamic intent list.
+        // deterministic fallback. Uses DomainRegistry for dynamic intent list,
+        // config for job-intent collections, and ToolRegistry for available
+        // tool names in the system prompt.
         $this->app->bind(LLMClassifier::class, function ($app) {
             return new LLMClassifier(
                 $app->make(ChatProviderInterface::class),
                 $app->make(PromptRepository::class),
                 $app->make(IntentParser::class),
                 $app->make(DomainRegistry::class),
+                $app->make(ToolRegistry::class),
             );
         });
 
@@ -242,5 +246,6 @@ class ChatServiceProvider extends ServiceProvider
         });
 
         CollectionRegistry::configure(config('collections'));
+        CollectionRegistry::loadDbOverrides();
     }
 }

@@ -6,8 +6,8 @@
 
 # Test info
 
-- Name: security-topic.spec.ts >> Security topic queries security collection
-- Location: security-topic.spec.ts:3:1
+- Name: security-topic-local.spec.ts >> Security topic on local - black box test
+- Location: security-topic-local.spec.ts:3:1
 
 # Error details
 
