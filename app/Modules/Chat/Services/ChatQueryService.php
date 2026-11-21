@@ -223,7 +223,7 @@ class ChatQueryService
         // Assemble the system prompt server-side from the base + topic
         // templates, replacing any client-supplied system message, so the
         // frontend no longer owns the prompt.
-        $messages = $this->injectSystemPrompt($messages, $intentName, $intent);
+        $messages = $this->injectSystemPrompt($messages, $intentName, $intent, $topicSlug);
 
         // Obvious greetings/chit-chat/metadata turns do not need a tool call.
         // This is deliberately conservative: only short, explicit social or
@@ -777,7 +777,7 @@ class ChatQueryService
         // Parse intent for metrics/routing (does not alter flow for chat-only queries).
         $intent = $this->llmClassifier->classify($messages);
         $intentName = $intent['intent'] ?? 'chat';
-        $messages = $this->injectSystemPrompt($messages, $intentName, $intent);
+        $messages = $this->injectSystemPrompt($messages, $intentName, $intent, $topicSlug);
 
         $jobPostResponse = $this->tryDeterministicJobPostResponse($intent, $messages);
         if ($jobPostResponse !== null) {
@@ -1038,16 +1038,22 @@ class ChatQueryService
      * @param  array<int,array<string,mixed>>  $messages
      * @param  array{intent:string,collection:?string,query:?string,confidence:float,reasoning:string,suggested_tools:array,extracted_params:array}  $classification
      */
-    protected function injectSystemPrompt(array $messages, string $intent, array $classification): array
+    protected function injectSystemPrompt(array $messages, string $intent, array $classification, ?string $topicSlug = null): array
     {
         $availableTools = implode(', ', array_column($this->toolRegistry->definitions(), 'function.name'));
+
+        // Suppress the intent-specific topic fragment when the detected intent
+        // does not belong to the user-selected topic. This stops job/candidate
+        // instructions from leaking into an unrelated topic (e.g. a
+        // company-profile turn the classifier mislabels as a job intent).
+        $includeTopicPrompt = $this->intentBelongsToTopic($intent, $classification['collection'] ?? null, $topicSlug);
 
         $systemPrompt = $this->promptBuilder->buildSystemPrompt($intent, [
             'current_date' => now()->toDateString(),
             'user_language' => 'fa',
             'conversation_summary' => $classification['reasoning'] ?? '',
             'available_tools' => $availableTools,
-        ]);
+        ], $includeTopicPrompt);
 
         if ($systemPrompt === '') {
             return array_values(array_filter($messages, fn ($m) => (($m['role'] ?? '') !== 'system')));
@@ -1057,6 +1063,36 @@ class ChatQueryService
         array_unshift($filtered, ['role' => 'system', 'content' => $systemPrompt]);
 
         return $filtered;
+    }
+
+    /**
+     * Decide whether the intent-specific topic prompt fragment should be
+     * included for the current turn.
+     *
+     * Returns false only when a topic was explicitly selected, the intent is
+     * not the generic `chat` intent, and the intent's resolved collection is
+     * outside that topic's collection set. Every other case keeps the legacy
+     * behaviour (include the fragment) so unscoped callers are unaffected.
+     */
+    protected function intentBelongsToTopic(string $intent, ?string $intentCollection, ?string $topicSlug): bool
+    {
+        if ($topicSlug === null || $topicSlug === '' || $intent === 'chat') {
+            return true;
+        }
+
+        // Without a resolved collection we cannot prove a mismatch; keep it.
+        if ($intentCollection === null || $intentCollection === '') {
+            return true;
+        }
+
+        $topic = $this->topicRegistry->get($topicSlug);
+        $collections = $topic['collections'] ?? [];
+        if (! is_array($collections) || $collections === []) {
+            // Topic does not declare its collections; do not suppress.
+            return true;
+        }
+
+        return in_array($intentCollection, $collections, true);
     }
 
     /**
@@ -1540,7 +1576,7 @@ class ChatQueryService
 
             $classification = $this->llmClassifier->classify($messages);
             $intentName = $classification['intent'] ?? 'chat';
-            $messages = $this->injectSystemPrompt($messages, $intentName, $classification);
+            $messages = $this->injectSystemPrompt($messages, $intentName, $classification, $topicSlug);
 
             // Obvious social/capability turns bypass tools entirely, unless the
             // caller explicitly required a tool call.
@@ -2184,7 +2220,7 @@ class ChatQueryService
 
         $classification = $this->llmClassifier->classify($messages);
         $intentName = $classification['intent'] ?? 'chat';
-        $messages = $this->injectSystemPrompt($messages, $intentName, $classification);
+        $messages = $this->injectSystemPrompt($messages, $intentName, $classification, $topicSlug);
         $contextCollection = $contextCollection ??         $this->topicRegistry->resolveCollection($topicSlug ?? $this->topicRegistry->firstEnabledSlug(), [], null);
 
         $jobPostResponse = $this->tryDeterministicJobPostResponse($classification, $messages);

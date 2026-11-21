@@ -59,7 +59,9 @@ class PromptBuilder
     public function formatContext(array $chunks, ?string $intent = null): string
     {
         if (empty($chunks)) {
-            return 'No relevant context available from the knowledge base. Use the available tools: candidates, screen_candidate.';
+            return "No relevant context available from the knowledge base.\n"
+                ."IMPORTANT: Do NOT use external knowledge or make assumptions. If the knowledge base does not contain enough information to answer, state that the information is not available and do not fabricate a response.\n"
+                .$this->candidateNamePrivacyRule($intent);
         }
 
         $textContent = '';
@@ -74,7 +76,6 @@ class PromptBuilder
         return "--- Context from Knowledge Base ---\n"
             .($textContent ?: 'No relevant data found.')
             ."\n--- End Context ---\n\n"
-            ."Tools available: candidates, screen_candidate. Use 'candidates' with job_requirements to get ranked matches, then use 'screen_candidate' on matched candidates for detailed scoring.\n"
             ."IMPORTANT: You must ground all your answers strictly in the context provided above. Do NOT use external knowledge or make assumptions. If the context does not contain enough information to answer the question, state that the information is not available and do not fabricate a response.\n"
             .$this->candidateNamePrivacyRule($intent);
     }
@@ -162,9 +163,15 @@ class PromptBuilder
      * and the topic-specific template for the detected intent, rendered with
      * runtime variables.
      *
+     * When $includeTopicPrompt is false the intent-specific topic fragment is
+     * omitted and only the base persona is used. Callers set this to prevent
+     * cross-topic leakage: e.g. a company-profile turn must not receive the
+     * job-statistics instructions just because the classifier guessed a job
+     * intent.
+     *
      * @param  array<string, mixed>  $variables  Template values keyed by placeholder name (e.g. {{current_date}})
      */
-    public function buildSystemPrompt(string $intent, array $variables = []): string
+    public function buildSystemPrompt(string $intent, array $variables = [], bool $includeTopicPrompt = true): string
     {
         $merged = array_merge([
             'current_date' => now()->toDateString(),
@@ -181,9 +188,11 @@ class PromptBuilder
                 $parts[] = $this->renderTemplate($base->content, $merged);
             }
 
-            $topic = $this->prompts->getActiveTopicPrompt($intent);
-            if ($topic !== null) {
-                $parts[] = $this->renderTemplate($topic->content, $merged);
+            if ($includeTopicPrompt) {
+                $topic = $this->prompts->getActiveTopicPrompt($intent);
+                if ($topic !== null) {
+                    $parts[] = $this->renderTemplate($topic->content, $merged);
+                }
             }
         } catch (\Throwable $e) {
             Log::warning('Failed to assemble system prompt from database', [

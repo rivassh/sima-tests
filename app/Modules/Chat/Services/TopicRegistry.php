@@ -63,18 +63,45 @@ class TopicRegistry
 
     protected function normalizeRow(mixed $row): array
     {
+        // A DB row overrides config, but an empty/missing DB column must inherit
+        // the config default for that slug instead of shadowing it. Without
+        // this, a row created with a blank `allowed_tools` silently exposes NO
+        // tools (buildAllowedTools treats an empty allowlist as "none") even
+        // though config/topics.php defines a proper toolset for the slug.
+        $defaults = (array) (config("topics.topics.{$row->slug}", []));
+
         return [
-            'label' => $row->label,
-            'description' => $row->description,
-            'icon' => $row->icon,
-            'sort_order' => (int) ($row->sort_order ?? 0),
-            'default_collection' => $row->default_collection,
-            'collections' => $this->decodeJson($row->collections ?? null),
-            'allowed_tools' => $this->decodeJson($row->allowed_tools ?? null),
-            'examples' => $this->decodeJson($row->examples ?? null),
-            'prompt_base_slug' => $row->prompt_base_slug,
-            'prompt_classifier_slug' => $row->prompt_classifier_slug,
+            'label' => $row->label ?? ($defaults['label'] ?? $row->slug),
+            'description' => $row->description ?? ($defaults['description'] ?? null),
+            'icon' => $row->icon ?? ($defaults['icon'] ?? null),
+            'sort_order' => (int) ($row->sort_order ?? $defaults['sort_order'] ?? 0),
+            'default_collection' => $this->pickNonEmpty($row->default_collection, $defaults['default_collection'] ?? null),
+            'collections' => $this->pickNonEmptyList($this->decodeJson($row->collections ?? null), $defaults['collections'] ?? []),
+            'allowed_tools' => $this->pickNonEmptyList($this->decodeJson($row->allowed_tools ?? null), $defaults['allowed_tools'] ?? []),
+            'examples' => $this->pickNonEmptyList($this->decodeJson($row->examples ?? null), $defaults['examples'] ?? []),
+            'prompt_base_slug' => $this->pickNonEmpty($row->prompt_base_slug, $defaults['prompt_base_slug'] ?? null),
+            'prompt_classifier_slug' => $this->pickNonEmpty($row->prompt_classifier_slug, $defaults['prompt_classifier_slug'] ?? null),
         ];
+    }
+
+    /**
+     * Return $primary when it is a non-empty string, otherwise $fallback.
+     */
+    protected function pickNonEmpty(mixed $primary, mixed $fallback): mixed
+    {
+        return (is_string($primary) && $primary !== '') ? $primary : $fallback;
+    }
+
+    /**
+     * Return $primary when it is a non-empty array, otherwise $fallback.
+     *
+     * @param  array<int, mixed>  $primary
+     * @param  array<int, mixed>  $fallback
+     * @return array<int, mixed>
+     */
+    protected function pickNonEmptyList(array $primary, array $fallback): array
+    {
+        return $primary !== [] ? $primary : $fallback;
     }
 
     protected function decodeJson(?string $value): array
