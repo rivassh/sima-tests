@@ -36,6 +36,13 @@ return [
      */
     'user_map' => (array) (json_decode((string) env('PROCESSMAKER_USER_MAP', '[]'), true) ?: []),
 
+    /**
+     * PM4 web entry URL pattern for opening requests directly in PM4 UI.
+     * {requestId} placeholder is replaced with the actual request id.
+     * Example: 'http://10.1.14.95:83/requests/{requestId}'
+     */
+    'web_entry_url' => env('PROCESSMAKER_WEB_ENTRY_URL', '{base_url}/requests/{requestId}'),
+
     'enabled' => env('PROCESSMAKER_ENABLED', false),
 
 ];

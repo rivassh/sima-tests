@@ -54,6 +54,14 @@ Route::middleware('ensureOtp')->group(function () {
             return view('hr.my-requests');
         })->name('hr.my-requests');
 
+        Route::get('inbox', function () {
+            return view('hr.inbox');
+        })->name('hr.inbox');
+
+        Route::get('process-list', function () {
+            return view('hr.process-list');
+        })->name('hr.process-list');
+
         Route::get('candidates', function () {
             return view('hr.candidates');
         })->name('hr.candidates');

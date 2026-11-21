@@ -54,6 +54,17 @@ class FormAssignmentNotification extends BaseNotification
     {
         $url = rtrim((string) config('app.url'), '/').'/my-forms/'.$this->assignment->id;
         $dueDate = optional($this->assignment->due_date)->toDateString();
+        $webEntryUrl = null;
+
+        if ($this->assignment->type === 'processmaker' && $this->assignment->pm4_request_id) {
+            $webEntryPattern = config('processmaker.web_entry_url', '{base_url}/requests/{requestId}');
+            $baseUrl = rtrim((string) config('processmaker.base_url', ''), '/');
+            $webEntryUrl = str_replace(
+                ['{base_url}', '{requestId}'],
+                [$baseUrl, $this->assignment->pm4_request_id],
+                $webEntryPattern
+            );
+        }
 
         $message = (new MailMessage)
             ->subject('فرم جدید: '.$this->assignment->title)
@@ -67,6 +78,11 @@ class FormAssignmentNotification extends BaseNotification
 
         if ($dueDate) {
             $message->line('موعد تحویل: '.$dueDate);
+        }
+
+        if ($webEntryUrl) {
+            $message->line('لینک відкриه در فرآیندмеکر: '.$webEntryUrl);
+            $message->action('باز کردن در فرآیندмеکر', $webEntryUrl);
         }
 
         return $message

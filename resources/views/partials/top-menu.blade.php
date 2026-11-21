@@ -8,6 +8,8 @@
         <a href="/chat">گفتگو با دستیار</a>
         <a href="/chat/history">سوابق گفتگو</a>
         <a href="/hr/kanban">کانبان کاندیدها</a>
+        <a href="/hr/inbox">صندوق ورودی</a>
+        <a href="/hr/process-list">لیست فرآیندها</a>
         <hr>
         <button class="item" type="button" id="simaOpenVersion">نسخه و تغییرات</button>
         <a href="#" id="simaLogoutLink">خروج</a>

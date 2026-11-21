@@ -18,6 +18,8 @@ use App\Modules\HR\Http\Controllers\API\JobPostController;
 use App\Modules\HR\Http\Controllers\API\MyFormsController;
 use App\Modules\HR\Http\Controllers\API\MyRequestsController;
 use App\Modules\HR\Http\Controllers\API\PersonnelFileController;
+use App\Modules\HR\Http\Controllers\API\ProcessInboxController;
+use App\Modules\HR\Http\Controllers\API\ProcessListController;
 use App\Modules\MobileAuth\Controllers\MobileAuthController;
 use App\Modules\ATS\Controllers\ATSController;
 use Illuminate\Support\Facades\Route;
@@ -237,6 +239,12 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::get('my-requests', [MyRequestsController::class, 'index']);
             Route::get('my-requests/{requestId}', [MyRequestsController::class, 'show']);
             Route::post('my-requests/sync', [MyRequestsController::class, 'sync']);
+
+            // Faragostar-style inbox: user's pending PM4 tasks
+            Route::get('inbox', [ProcessInboxController::class, 'index']);
+
+            // Faragostar-style process list: all PM4 requests (admin)
+            Route::get('process-list', [ProcessListController::class, 'index']);
             // 1st evaluation: plain OpenAI chat-completions payload
             Route::post('chat/completions', [ChatController::class, 'completions'])
                 ->name('chat.completions');
