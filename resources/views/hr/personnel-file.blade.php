@@ -119,11 +119,13 @@
         </div>
         <div style="padding: 18px;">
             <div style="margin-bottom: 12px; font-size: 13px; color: var(--muted);">
-                شناسه فرم (form_assignment_id) را وارد کنید و لینک تکمیل را برای این کارمند ارسال کنید. لینک ایمیل در لاگ ثبت می‌رسد.
+                فرم را انتخاب کنید و لینک تکمیل را برای این کارمند ارسال کنید. لینک ایمیل در لاگ ثبت می‌رسد.
             </div>
             <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                <input type="text" id="assignmentId" placeholder="شناسه فرم..." style="flex: 1; min-width: 200px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px;"/>
-                <button id="sendLinkBtn" class="btn btn-primary">ارسال لینک تکمیل</button>
+                <select id="assignmentSelect" style="flex: 1; min-width: 250px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px;">
+                    <option value="">انتخاب فرم...</option>
+                </select>
+                <button id="sendLinkBtn" class="btn btn-primary" disabled>ارسال لینک تکمیل</button>
                 <div id="sendLinkResult" style="font-size: 13px; color: var(--muted); margin-left: 12px;"></div>
             </div>
             <div id="sendLinkOutput" style="margin-top: 12px; padding: 12px; background: var(--brand-soft); border-radius: 8px; font-size: 13px; word-break: break-all; display: none;"></div>
@@ -239,16 +241,55 @@
         } catch (error) {
             content.innerHTML = `<div class="error">${esc(error.message)}</div>`;
         }
+
+        await loadAssignments();
+    }
+
+    async function loadAssignments() {
+        try {
+            const resp = await fetch('/api/v1/form-assignments?status=active&per_page=100', {
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json' },
+            });
+            if (!resp.ok) throw new Error('خطا در دریافت فرم‌ها.');
+
+            const payload = await resp.json();
+            const assignments = payload.data || [];
+            const select = document.getElementById('assignmentSelect');
+
+            // Keep the placeholder option
+            select.innerHTML = '<option value="">انتخاب فرم...</option>';
+
+            assignments.forEach((a) => {
+                const option = document.createElement('option');
+                option.value = a.id;
+                option.textContent = a.title || 'بدون عنوان';
+                select.appendChild(option);
+            });
+
+            if (assignments.length === 0) {
+                const option = document.createElement('option');
+                option.value = '';
+                option.textContent = 'فارم فعال یافت نشد';
+                option.disabled = true;
+                select.appendChild(option);
+            }
+        } catch (error) {
+            const select = document.getElementById('assignmentSelect');
+            select.innerHTML = '<option value="">خطا در بارگذاری فرم‌ها</option>';
+            select.disabled = true;
+        }
     }
 
     async function sendLink() {
-        const assignmentId = document.getElementById('assignmentId').value.trim();
+        const select = document.getElementById('assignmentSelect');
+        const assignmentId = select.value;
         const result = document.getElementById('sendLinkResult');
         const output = document.getElementById('sendLinkOutput');
         const btn = document.getElementById('sendLinkBtn');
 
         if (!assignmentId) {
-            result.textContent = 'لطفاً شناسه فرم را وارد کنید.';
+            result.textContent = 'لطفاً فرم را انتخاب کنید.';
             result.style.color = 'var(--danger)';
             return;
         }
@@ -288,6 +329,11 @@
             btn.textContent = 'ارسال لینک تکمیل';
         }
     }
+
+    document.getElementById('assignmentSelect')?.addEventListener('change', (e) => {
+        const btn = document.getElementById('sendLinkBtn');
+        btn.disabled = !e.target.value;
+    });
 
     document.getElementById('sendLinkBtn')?.addEventListener('click', sendLink);
 
