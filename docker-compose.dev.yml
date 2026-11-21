@@ -192,7 +192,7 @@ services:
         networks:
             - sima-dev
         ports:
-            - "9000:9000"
+            - "9002:9000"
             - "9001:9001"
         healthcheck:
             test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
