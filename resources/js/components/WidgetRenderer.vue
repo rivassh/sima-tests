@@ -25,6 +25,7 @@ const widgetComponent = computed(() => {
         chat_table: 'ChatTableWidget',
         chat_card: 'ChatCardWidget',
         kanban_column: 'KanbanColumnWidget',
+        personnel_documents: 'PersonnelDocumentsWidget',
     }
     return typeMap[widgetType.value] || 'ContainerWidget'
 })

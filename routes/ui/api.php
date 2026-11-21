@@ -16,6 +16,7 @@ use App\Modules\HR\Http\Controllers\API\FormAssignmentController;
 use App\Modules\HR\Http\Controllers\API\FormSubmissionReviewController;
 use App\Modules\HR\Http\Controllers\API\JobPostController;
 use App\Modules\HR\Http\Controllers\API\MyFormsController;
+use App\Modules\HR\Http\Controllers\API\PersonnelFileController;
 use App\Modules\MobileAuth\Controllers\MobileAuthController;
 use App\Modules\ATS\Controllers\ATSController;
 use Illuminate\Support\Facades\Route;
@@ -142,6 +143,14 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::get('form-assignments/{assignmentId}/documents', [MyFormsController::class, 'documents']);
             Route::post('form-assignments/{assignmentId}/documents', [MyFormsController::class, 'uploadDocument']);
             Route::delete('form-assignments/{assignmentId}/documents/{documentId}', [MyFormsController::class, 'deleteDocument']);
+
+            // Personnel file viewer (Faragostar-style)
+            Route::get('users', [App\Modules\HR\Http\Controllers\API\UserController::class, 'index']);
+            Route::get('personnel-documents/stats', [PersonnelFileController::class, 'stats']);
+            Route::get('users/{userId}/personnel-documents', [PersonnelFileController::class, 'userDocuments'])
+                ->whereNumber('userId');
+            Route::get('users/{userId}/personnel-documents/{documentId}/download', [PersonnelFileController::class, 'userDocumentDownload'])
+                ->whereNumber('userId');
         });
 
         // Audit log endpoints
@@ -215,6 +224,10 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             // ProcessMaker-backed flows (PM4 request/task linkage + resolution)
             Route::post('my-forms/{assignmentId}/link-request', [MyFormsController::class, 'linkRequest']);
             Route::get('my-forms/{assignmentId}/task', [MyFormsController::class, 'task']);
+
+            // My personnel file (Req2 documents)
+            Route::get('my-personnel-documents', [PersonnelFileController::class, 'myDocuments']);
+            Route::get('my-personnel-documents/{documentId}/download', [PersonnelFileController::class, 'myDocumentDownload']);
             // 1st evaluation: plain OpenAI chat-completions payload
             Route::post('chat/completions', [ChatController::class, 'completions'])
                 ->name('chat.completions');

@@ -2,10 +2,10 @@
 
 namespace App\Modules\HR\Models;
 
+use App\Models\User;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use App\Models\User;
 
 class FormAssignmentFile extends Model
 {
@@ -21,6 +21,7 @@ class FormAssignmentFile extends Model
         'submission_id',
         'checklist_item_key',
         'file_path',
+        'storage_disk',
         'original_filename',
         'file_size',
         'mime_type',

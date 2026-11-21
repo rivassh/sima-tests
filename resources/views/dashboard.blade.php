@@ -171,6 +171,16 @@
     </div>
 
     <div class="section">
+        <div class="section-title">پرونده پرسنلی من</div>
+        <div id="myPersonnelFile" class="mt-3">
+            <div class="empty-state">بارگذاری می‌شود...</div>
+        </div>
+        <div style="margin-top: .75rem; text-align: left;">
+            <a href="/hr/users" id="myPersonnelFileLink" style="color: var(--brand); text-decoration: none; font-size: .875rem;">مشاهده پرونده پرسنلی</a>
+        </div>
+    </div>
+
+    <div class="section">
         <div class="section-title">گفتگوها</div>
         <div id="conversationsList" class="mt-3">
             <div class="empty-state">بارگذاری می‌شود...</div>
@@ -231,10 +241,54 @@
         }
     };
 
+    const fetchMyPersonnelFile = async () => {
+        const container = document.getElementById('myPersonnelFile');
+        try {
+            const resp = await fetch('/api/v1/my-personnel-documents', {
+                headers: { 'Accept': 'application/json' },
+                credentials: 'same-origin'
+            });
+            if (!resp.ok) {
+                container.innerHTML = '<div class="empty-state">' + (resp.status === 401 ? 'برای مشاهده پرونده وارد حساب شوید.' : 'خطا در بارگذاری پرونده') + '</div>';
+                return;
+            }
+            const payload = await resp.json();
+            const summary = payload.summary || {};
+            const missing = Array.isArray(summary.required_missing) ? summary.required_missing : [];
+            const total = summary.categories_total || 0;
+            const done = summary.categories_with_files || 0;
+            const pct = total ? Math.round((done / total) * 100) : 0;
+
+            let html = '<div style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:.75rem;">'
+                + '<div><strong>' + (summary.documents_total || 0) + '</strong> فایل بارگذاری‌شده</div>'
+                + '<div><strong>' + done + ' / ' + total + '</strong> دسته تکمیل‌شده</div>'
+                + '<div><strong>' + missing.length + '</strong> مورد الزامی ناقص</div>'
+                + '</div>'
+                + '<div style="height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden;">'
+                + '<div style="height:100%;width:' + pct + '%;background:var(--brand);"></div>'
+                + '</div>';
+
+            if (missing.length) {
+                html += '<div style="margin-top:.5rem;font-size:.8rem;color:#b45309;">موارد الزامی ناقص: ' + missing.join('، ') + '</div>';
+            }
+
+            container.innerHTML = html;
+
+            const link = document.getElementById('myPersonnelFileLink');
+            if (payload.user && payload.user.id) {
+                link.href = '/hr/personnel-file/' + payload.user.id;
+            }
+        } catch (e) {
+            console.error('Personnel file fetch error:', e);
+            container.innerHTML = '<div class="empty-state">خطا در بارگذاری پرونده</div>';
+        }
+    };
+
     const fetchEmployees = async () => {
         try {
             const resp = await fetch('/api/v1/hr/users');
-            const data = await resp.json();
+            const payload = await resp.json();
+            const data = Array.isArray(payload) ? payload : (payload.data || []);
             const list = document.getElementById('employeesList');
             if (!data || data.length === 0) {
                 list.innerHTML = '<div class="empty-state">کارمند ثبت نشده</div>';
@@ -297,6 +351,7 @@
     document.addEventListener('DOMContentLoaded', () => {
         fetchStats();
         fetchDepartments();
+        fetchMyPersonnelFile();
         fetchEmployees();
         fetchConversations();
     });
