@@ -11,8 +11,14 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use OpenApi\Annotations as OA;
 
 /**
+ * @OA\Tag(
+ *     name="HR Candidate Search",
+ *     description="HR candidate search"
+ * )
+ *
  * Elasticsearch-backed candidate search for the HR kanban board.
  *
  * Delegates the heavy lifting to the existing {@see SearchService} (BM25 +
@@ -37,6 +43,19 @@ class CandidateKanbanSearchController extends Controller
      *
      * @param Request $request
      * @return JsonResponse
+     *
+     * @OA\Get(
+     *     path="/api/v1/hr/candidates/search",
+     *     tags={"HR Candidate Search"},
+     *     summary="Search candidates",
+     *     description="Search candidates across all statuses.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Response(
+     *         response=200,
+     *         description="Search results",
+     *         @OA\JsonContent(type="object")
+     *     )
+     * )
      */
     public function search(Request $request): JsonResponse
     {

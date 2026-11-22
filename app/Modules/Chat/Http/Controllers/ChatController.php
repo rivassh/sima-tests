@@ -27,6 +27,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use OpenApi\Annotations as OA;
 
 /**
  * Handles chat API endpoints.
@@ -34,6 +35,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * Provides two main routes:
  *   - POST /api/v1/chat/completions – OpenAI-compatible chat completions (no collection_id).
  *   - POST /api/v1/chat/query      – Legacy RAG-based chat (with collection_id + top_k).
+ *
+ * @OA\Tag(
+ *     name="Chat",
+ *     description="AI chat, completions, RAG query, collections, and conversation history"
+ * )
  */
 class ChatController extends Controller
 {
@@ -62,6 +68,50 @@ class ChatController extends Controller
      *
      * Set query parameter `stream=true` to get a Server-Sent Events stream
      * of tool execution progress.
+     *
+     * @OA\Post(
+     *     path="/api/v1/chat/completions",
+     *     tags={"Chat"},
+     *     summary="Chat completions",
+     *     description="OpenAI-compatible chat completions endpoint.",
+     *     security={{"sanctum":{}}},
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(
+     *             required={"model","messages"},
+     *             @OA\Property(property="model", type="string", example="youse"),
+     *             @OA\Property(
+     *                 property="messages",
+     *                 type="array",
+     *                 @OA\Items(
+     *                     type="object",
+     *                     required={"role","content"},
+     *                     @OA\Property(property="role", type="string", example="user", enum={"system","user","assistant"}),
+     *                     @OA\Property(property="content", type="string", example="سلام، چه خبر؟"),
+     *                     @OA\Property(property="name", type="string", example="assistant")
+     *                 )
+     *             ),
+     *             @OA\Property(property="temperature", type="number", format="float", example=0.7),
+     *             @OA\Property(property="max_tokens", type="integer", example=1024),
+     *             @OA\Property(property="conversation_id", type="integer", example=1),
+     *             @OA\Property(property="stream", type="boolean", example=false),
+     *             @OA\Property(property="tools", type="array",
+ *                 @OA\Items(type="object")
+ *             )
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Completion response or SSE stream",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="model", type="string"),
+     *             @OA\Property(property="choices", type="array",
+     *                 @OA\Items(type="object")
+     *             )
+     *         )
+     *     ),
+     *     @OA\Response(response=422, description="Validation error")
+     * )
      */
     public function completions(Request $request): StreamedResponse|JsonResponse
     {
@@ -307,6 +357,23 @@ class ChatController extends Controller
      *
      * This method now dispatches a queued job instead of running synchronously,
      * preventing HTTP timeouts and allowing the UI to poll for progress.
+     *
+     * @OA\Post(
+     *     path="/api/v1/chat/collect",
+     *     tags={"Chat"},
+     *     summary="Collect JobVision data",
+     *     description="Dispatch a JobVision data collection job to the queue.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Response(
+     *         response=200,
+     *         description="Collection dispatched",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="success", type="boolean", example=true),
+     *             @OA\Property(property="message", type="string"),
+     *             @OA\Property(property="data", type="object")
+     *         )
+     *     )
+     * )
      */
     public function collectJobVisionData(): JsonResponse
     {
@@ -348,9 +415,34 @@ class ChatController extends Controller
     }
 
     /**
-     * List the authenticated user's chat conversations.
+     * Get JobVision collection progress status.
      *
-     * @param  Request  $request
+     * Returns the current snapshot of an in-flight JobVision data collection
+     * job: {current, total, remaining}. Used by the chat UI to poll progress
+     * while the user waits for completion.
+     *
+     * @OA\Get(
+     *     path="/api/v1/chat/collect/status",
+     *     tags={"Chat"},
+     *     summary="JobVision collection progress",
+     *     description="Return the current snapshot of an in-flight JobVision data collection job.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Response(
+     *         response=200,
+     *         description="Collection progress snapshot",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="success", type="boolean", example=true),
+     *             @OA\Property(
+     *                 property="data",
+     *                 type="object",
+     *                 @OA\Property(property="current", type="integer"),
+     *                 @OA\Property(property="total", type="integer"),
+     *                 @OA\Property(property="remaining", type="integer")
+     *             )
+     *         )
+     *     ),
+     *     @OA\Response(response=422, description="Validation error")
+     * )
      */
     public function getCollectStatus(): JsonResponse
     {
@@ -368,6 +460,47 @@ class ChatController extends Controller
      * and employees that are synced into the HR tables). Also reports the most
      * recent sync timestamp so the user can spot a stale dataset and trigger a
      * re-sync.
+     *
+     * @OA\Get(
+     *     path="/api/v1/chat/stats",
+     *     tags={"Chat"},
+     *     summary="Chat stats",
+     *     description="Deterministic, LLM-free snapshot of the tables the assistant answers from.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Response(
+     *         response=200,
+     *         description="Chat stats",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="success", type="boolean", example=true),
+     *             @OA\Property(
+     *                 property="data",
+     *                 type="object",
+     *                 @OA\Property(
+     *                     property="candidates",
+     *                     type="object",
+     *                     @OA\Property(property="total", type="integer"),
+     *                     @OA\Property(property="applied", type="integer"),
+     *                     @OA\Property(property="shortlisted", type="integer"),
+     *                     @OA\Property(property="hired", type="integer")
+     *                 ),
+     *                 @OA\Property(
+     *                     property="job_posts",
+     *                     type="object",
+     *                     @OA\Property(property="total", type="integer"),
+     *                     @OA\Property(property="active", type="integer")
+     *                 ),
+     *                 @OA\Property(
+     *                     property="hr",
+     *                     type="object",
+     *                     @OA\Property(property="employees_total", type="integer"),
+     *                     @OA\Property(property="employees_active", type="integer"),
+     *                     @OA\Property(property="departments", type="integer")
+     *                 ),
+     *                 @OA\Property(property="last_sync_at", type="string", format="date-time")
+     *             )
+     *         )
+     *     )
+     * )
      */
     public function stats(): JsonResponse
     {
@@ -416,6 +549,31 @@ class ChatController extends Controller
      *
      * The token is validated (JWT `exp`) and persisted in the cache-backed token
      * repository so the crawler can resume collection without a terminal session.
+     *
+     * @OA\Post(
+     *     path="/api/v1/chat/jobvision/token",
+     *     tags={"Chat"},
+     *     summary="Store JobVision token",
+     *     description="Store/refresh the JobVision employer API bearer token submitted from the chat UI.",
+     *     security={{"sanctum":{}}},
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(
+     *             required={"token"},
+     *             @OA\Property(property="token", type="string", example="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...")
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Token stored successfully",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="success", type="boolean", example=true),
+     *             @OA\Property(property="message", type="string"),
+     *             @OA\Property(property="expires_in_seconds", type="integer")
+     *         )
+     *     ),
+     *     @OA\Response(response=422, description="Validation error")
+     * )
      */
     public function storeJobVisionToken(Request $request, JobVisionTokenRepository $tokenRepository): JsonResponse
     {
@@ -465,6 +623,31 @@ class ChatController extends Controller
 
     /**
      * Get the persisted message history of a single conversation.
+     *
+     * @OA\Get(
+     *     path="/api/v1/chat/conversations/{conversationId}",
+     *     tags={"Chat"},
+     *     summary="Conversation messages",
+     *     description="Return the persisted message history of a single conversation.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="conversationId",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string", example="550e8400-e29b-41d4-a716-446655440000")
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Conversation messages",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="status", type="string", example="success"),
+     *             @OA\Property(property="data", type="array",
+     *                 @OA\Items(type="object")
+     *             )
+     *         )
+     *     ),
+     *     @OA\Response(response=404, description="Conversation not found")
+     * )
      */
     public function conversationMessages(Request $request, string $conversationId): JsonResponse
     {
@@ -543,6 +726,46 @@ class ChatController extends Controller
      *
      * Accepts the 2nd.prmpt.hlp payload shape:
      *   { model, messages, temperature, max_tokens, collection_id, top_k }
+     *
+     * @OA\Post(
+     *     path="/api/v1/chat/query",
+     *     tags={"Chat"},
+     *     summary="RAG chat query",
+     *     description="Legacy RAG-based chat endpoint with collection_id + top_k.",
+     *     security={{"sanctum":{}}},
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(
+     *             required={"model","messages","collection_id"},
+     *             @OA\Property(property="model", type="string", example="youse"),
+     *             @OA\Property(
+     *                 property="messages",
+     *                 type="array",
+     *                 @OA\Items(
+     *                     type="object",
+     *                     required={"role","content"},
+     *                     @OA\Property(property="role", type="string", example="user"),
+     *                     @OA\Property(property="content", type="string", example="سلام")
+     *                 )
+     *             ),
+     *             @OA\Property(property="collection_id", type="string", example="job_posts"),
+     *             @OA\Property(property="top_k", type="integer", example=5),
+     *             @OA\Property(property="temperature", type="number", format="float", example=0.3),
+     *             @OA\Property(property="max_tokens", type="integer", example=1024)
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="RAG completion response",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="model", type="string"),
+     *             @OA\Property(property="choices", type="array",
+     *                 @OA\Items(type="object")
+     *             )
+     *         )
+     *     ),
+     *     @OA\Response(response=422, description="Validation error")
+     * )
      */
     public function query(Request $request): JsonResponse
     {
@@ -581,6 +804,33 @@ class ChatController extends Controller
      * organizational docs, HR policies, engineering standards). Clients use
      * this to offer a topic picker and to target `collection_id` on the
      * query endpoint.
+     *
+     * @OA\Get(
+     *     path="/api/v1/chat/collections",
+     *     tags={"Chat"},
+     *     summary="List knowledge collections",
+     *     description="Return the registered knowledge collections available for RAG-grounded queries.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Response(
+     *         response=200,
+     *         description="Collections list",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="status", type="string", example="success"),
+     *             @OA\Property(
+     *                 property="data",
+     *                 type="array",
+     *                 @OA\Items(
+     *                     type="object",
+     *                     @OA\Property(property="id", type="string", example="job_posts"),
+     *                     @OA\Property(property="label", type="string", example="Job Posts"),
+     *                     @OA\Property(property="description", type="string"),
+     *                     @OA\Property(property="source_type", type="string", example="table"),
+     *                     @OA\Property(property="doc_type", type="string", example="document")
+     *                 )
+     *             )
+     *         )
+     *     )
+     * )
      */
     public function collections(CollectionRegistryInterface $registry): JsonResponse
     {

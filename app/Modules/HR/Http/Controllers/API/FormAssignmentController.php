@@ -9,7 +9,14 @@ use App\Modules\HR\Services\FormAssignmentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use OpenApi\Annotations as OA;
 
+/**
+ * @OA\Tag(
+ *     name="HR Form Assignments",
+ *     description="HR form assignments — index, store, show, update, destroy, assign, submissions, stats"
+ * )
+ */
 class FormAssignmentController extends Controller
 {
     public function __construct(
@@ -54,6 +61,27 @@ class FormAssignmentController extends Controller
         ]);
     }
 
+    /**
+     * Store a form assignment.
+     *
+     * @OA\Post(
+     *     path="/api/v1/hr/form-assignments",
+     *     tags={"HR Form Assignments"},
+     *     summary="Create form assignment",
+     *     description="Store a form assignment.",
+     *     security={{"sanctum":{}}},
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(
+     *         response=201,
+     *         description="Form assignment created",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=422, description="Validation error")
+     * )
+     */
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -91,6 +119,34 @@ class FormAssignmentController extends Controller
         ]);
     }
 
+    /**
+     * Update a form assignment.
+     *
+     * @OA\Put(
+     *     path="/api/v1/hr/form-assignments/{id}",
+     *     tags={"HR Form Assignments"},
+     *     summary="Update form assignment",
+     *     description="Update a form assignment.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string")
+     *     ),
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Form assignment updated",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=404, description="Not found"),
+     *     @OA\Response(response=422, description="Validation error")
+     * )
+     */
     public function update(Request $request, string $id): JsonResponse
     {
         $assignment = FormAssignment::findOrFail($id);
@@ -116,6 +172,29 @@ class FormAssignmentController extends Controller
         ]);
     }
 
+    /**
+     * Remove a form assignment.
+     *
+     * @OA\Delete(
+     *     path="/api/v1/hr/form-assignments/{id}",
+     *     tags={"HR Form Assignments"},
+     *     summary="Delete form assignment",
+     *     description="Remove a form assignment.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string")
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Form assignment archived",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=404, description="Not found")
+     * )
+     */
     public function destroy(string $id): JsonResponse
     {
         $assignment = FormAssignment::findOrFail($id);
@@ -126,6 +205,38 @@ class FormAssignmentController extends Controller
         ]);
     }
 
+    /**
+     * Assign form assignment to users/departments/roles.
+     *
+     * @OA\Post(
+     *     path="/api/v1/hr/form-assignments/{id}/assign",
+     *     tags={"HR Form Assignments"},
+     *     summary="Assign form assignment",
+     *     description="Assign form assignment.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string")
+     *     ),
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(
+     *             required={"assigned_to_type","assigned_to_ids"},
+     *             @OA\Property(property="assigned_to_type", type="string"),
+     *             @OA\Property(property="assigned_to_ids", type="array", @OA\Items(type="string"))
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Form assignment assigned",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=404, description="Not found"),
+     *     @OA\Response(response=422, description="Validation error")
+     * )
+     */
     public function assign(Request $request, string $id): JsonResponse
     {
         $assignment = FormAssignment::findOrFail($id);
@@ -146,6 +257,29 @@ class FormAssignmentController extends Controller
         ]);
     }
 
+    /**
+     * List submissions for a form assignment.
+     *
+     * @OA\Get(
+     *     path="/api/v1/hr/form-assignments/{id}/submissions",
+     *     tags={"HR Form Assignments"},
+     *     summary="List submissions",
+     *     description="List submissions for a form assignment.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string")
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Submissions",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=404, description="Not found")
+     * )
+     */
     public function submissions(Request $request, string $id): JsonResponse
     {
         $assignment = FormAssignment::findOrFail($id);
@@ -170,6 +304,29 @@ class FormAssignmentController extends Controller
         ]);
     }
 
+    /**
+     * Get assignment stats.
+     *
+     * @OA\Get(
+     *     path="/api/v1/hr/form-assignments/{id}/stats",
+     *     tags={"HR Form Assignments"},
+     *     summary="Assignment stats",
+     *     description="Get assignment stats.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string")
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Stats",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=404, description="Not found")
+     * )
+     */
     public function stats(string $id): JsonResponse
     {
         $assignment = FormAssignment::findOrFail($id);

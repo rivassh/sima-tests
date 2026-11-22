@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Telescope\TelescopeServiceProvider;
+use OpenApi\Analysers\AttributeAnnotationFactory;
+use OpenApi\Analysers\DocBlockAnnotationFactory;
+use OpenApi\Analysers\ReflectionAnalyser;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -84,5 +87,19 @@ class AppServiceProvider extends ServiceProvider
 
         // Keep the Elasticsearch candidate index in sync with the database.
         Candidate::observe(CandidateObserver::class);
+
+        // Configure l5-swagger to parse both PHP 8 attributes and @OA\ docblock
+        // annotations. The analyser object cannot live in config/l5-swagger.php
+        // because config cache serialization (var_export) rejects object instances,
+        // so it is set here at runtime instead. Skip during config:cache since
+        // that command boots a fresh app and tries to serialize all config values.
+        if (! in_array('config:cache', $_SERVER['argv'] ?? [], true)) {
+            config([
+                'l5-swagger.defaults.scanOptions.analyser' => new ReflectionAnalyser([
+                    new AttributeAnnotationFactory(),
+                    new DocBlockAnnotationFactory(),
+                ]),
+            ]);
+        }
     }
 }

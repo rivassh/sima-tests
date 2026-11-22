@@ -9,21 +9,42 @@ use App\Jobs\ScreenCandidateJob;
 use App\Models\ScreeningResult;
 use App\Models\Candidate;
 use App\Models\CandidateAssessment;
+use OpenApi\Annotations as OA;
 
 /**
- * Controller for talent acquisition endpoints.
- *
- * Provides API endpoints for candidate screening and executive shortlisting.
- *
- * @package App\Http\Controllers
+ * @OA\Tag(
+ *     name="Talent Acquisition",
+ *     description="Talent acquisition — screen, shortlist, screening status"
+ * )
  */
 class TalentAcquisitionController extends Controller
 {
     /**
      * Dispatch candidate screening as an async queue job.
      *
-     * @param Request $request HTTP request
-     * @return JsonResponse JSON response with screening job identifier for polling
+     * @OA\Post(
+     *     path="/api/v1/talent/screen",
+     *     tags={"Talent Acquisition"},
+     *     summary="Dispatch screening",
+     *     description="Dispatch candidate screening as an async queue job.",
+     *     security={{"sanctum":{}}},
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(
+     *             required={"source","candidate","job_requirements"},
+     *             @OA\Property(property="source", type="string"),
+     *             @OA\Property(property="candidate", type="object"),
+     *             @OA\Property(property="job_requirements", type="object")
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=202,
+     *         description="Screening job dispatched",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=422, description="Validation error"),
+     *     @OA\Response(response=500, description="Dispatch failed")
+     * )
      */
     public function screen(Request $request): JsonResponse
     {
@@ -99,9 +120,25 @@ class TalentAcquisitionController extends Controller
     /**
      * Check the status of a screening job.
      *
-     * @param Request $request HTTP request
-     * @param string $jobId Screening result identifier
-     * @return JsonResponse JSON response with screening status and results
+     * @OA\Get(
+     *     path="/api/v1/talent/screening/{jobId}",
+     *     tags={"Talent Acquisition"},
+     *     summary="Screening status",
+     *     description="Check the status of a screening job.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="jobId",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string")
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Screening status",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=404, description="Screening result not found")
+     * )
      */
     public function screeningStatus(Request $request, string $jobId): JsonResponse
     {
@@ -139,8 +176,28 @@ class TalentAcquisitionController extends Controller
     /**
      * Generate an executive shortlist for CEO/Deputy decision-making.
      *
-     * @param Request $request HTTP request
-     * @return JsonResponse JSON response with ranked top candidates
+     * @OA\Post(
+     *     path="/api/v1/talent/shortlist-top",
+     *     tags={"Talent Acquisition"},
+     *     summary="Generate shortlist",
+     *     description="Generate an executive shortlist for CEO/Deputy decision-making.",
+     *     security={{"sanctum":{}}},
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(
+     *             required={"candidate_ids","job_requirements"},
+     *             @OA\Property(property="candidate_ids", type="array"),
+     *             @OA\Property(property="job_requirements", type="object"),
+     *             @OA\Property(property="limit", type="integer", example=5)
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Shortlist generated",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=422, description="Validation error")
+     * )
      */
     public function shortlistTop(Request $request): JsonResponse
     {

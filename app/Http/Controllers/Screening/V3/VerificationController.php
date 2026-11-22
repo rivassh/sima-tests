@@ -10,36 +10,61 @@ use App\Http\Controllers\Controller;
 use App\Services\Talent\Screening\V3\Contracts\VerificationEngineInterface;
 use App\Services\Talent\Screening\V3\Contracts\SimaScreeningAdapterInterface;
 use App\Services\Talent\Screening\V3\Security\ScreeningSecurityService;
+use OpenApi\Annotations as OA;
 
 /**
  * API Controller for v3.0 Deterministic Multi-Source Verification Engine.
- * 
+ *
  * Provides strict JSON contract endpoint for verification:
  * POST /api/v3/screening/verify
- * 
+ *
  * Input: { raw_dossier, target_entity }
  * Output: Strict JSON per VerificationOutputSchema.json
- * 
+ *
  * Security features:
  * - Input size limits (1MB dossier, 500 claims max)
  * - PII redaction in logs
  * - Injection-safe parsing
  * - Rate limiting per entity_id
  * - Request timeout bounds
+ *
+ * @OA\Tag(
+ *     name="Screening",
+ *     description="v3.0 Deterministic Screening — verification, SIMA screening, schema"
+ * )
  */
 class VerificationController extends Controller
 {
-    public function __construct(
-        private VerificationEngineInterface $engine,
-        private SimaScreeningAdapterInterface $adapter,
-        private ScreeningSecurityService $security
-    ) {}
-
     /**
      * Verify a raw multi-source dossier using v3.0 deterministic engine.
-     * 
+     *
      * @param Request $request
      * @return JsonResponse Strict JSON output (no markdown, no commentary)
+     *
+     * @OA\Post(
+     *     path="/api/v1/v3/screening/verify",
+     *     tags={"Screening"},
+     *     summary="Verify dossier",
+     *     description="Verify a raw multi-source dossier using v3.0 deterministic engine.",
+     *     security={{"sanctum":{}}},
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(
+     *             required={"raw_dossier","target_entity"},
+     *             @OA\Property(property="raw_dossier", type="object"),
+     *             @OA\Property(property="target_entity", type="string", example="John Doe")
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Verification result",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=422, description="Validation error"),
+     *     @OA\Response(response=429, description="Rate limit exceeded"),
+     *     @OA\Response(response=400, description="Security validation failed"),
+     *     @OA\Response(response=500, description="Internal verification error")
+     * )
      */
     public function verify(Request $request): JsonResponse
     {
@@ -128,9 +153,36 @@ class VerificationController extends Controller
 
     /**
      * Screen a candidate using SIMA-compatible payload (backward-compatible).
-     * 
+     *
      * @param Request $request
      * @return JsonResponse Backward-compatible SIMA screening result
+     *
+     * @OA\Post(
+     *     path="/api/v1/v3/screening/screen",
+     *     tags={"Screening"},
+     *     summary="SIMA screening",
+     *     description="Screen a candidate using SIMA-compatible payload.",
+     *     security={{"sanctum":{}}},
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(
+     *             required={"source","candidate_payload"},
+     *             @OA\Property(property="source", type="string", example="jobvision"),
+     *             @OA\Property(property="candidate_payload", type="object"),
+     *             @OA\Property(property="job_requirements", type="array"),
+     *             @OA\Property(property="job_title", type="string")
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="SIMA screening result",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="success", type="boolean", example=true),
+     *             @OA\Property(property="data", type="object")
+     *         )
+     *     ),
+     *     @OA\Response(response=422, description="Validation error")
+     * )
      */
     public function screenSima(Request $request): JsonResponse
     {
@@ -185,8 +237,21 @@ class VerificationController extends Controller
 
     /**
      * Get verification schema for client-side validation.
-     * 
+     *
      * @return JsonResponse JSON schema
+     *
+     * @OA\Get(
+     *     path="/api/v1/v3/screening/schema",
+     *     tags={"Screening"},
+     *     summary="Verification schema",
+     *     description="Get verification schema for client-side validation.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Response(
+     *         response=200,
+     *         description="JSON schema",
+     *         @OA\JsonContent(type="object")
+     *     )
+     * )
      */
     public function schema(): JsonResponse
     {

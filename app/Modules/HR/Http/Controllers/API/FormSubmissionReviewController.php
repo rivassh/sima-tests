@@ -7,13 +7,36 @@ use App\Modules\HR\Models\FormSubmission;
 use App\Modules\HR\Services\FormSubmissionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use OpenApi\Annotations as OA;
 
+/**
+ * @OA\Tag(
+ *     name="HR Form Submissions",
+ *     description="HR form submission reviews — pending, approve, reject, resync"
+ * )
+ */
 class FormSubmissionReviewController extends Controller
 {
     public function __construct(
         protected FormSubmissionService $submissionService
     ) {}
 
+    /**
+     * Pending submissions.
+     *
+     * @OA\Get(
+     *     path="/api/v1/hr/form-submissions/pending-review",
+     *     tags={"HR Form Submissions"},
+     *     summary="Pending submissions",
+     *     description="List pending form submissions for review.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Response(
+     *         response=200,
+     *         description="Pending submissions",
+     *         @OA\JsonContent(type="object")
+     *     )
+     * )
+     */
     public function pending(Request $request): JsonResponse
     {
         $submissions = FormSubmission::query()
@@ -33,6 +56,34 @@ class FormSubmissionReviewController extends Controller
         ]);
     }
 
+    /**
+     * Approve a submission.
+     *
+     * @OA\Post(
+     *     path="/api/v1/hr/form-submissions/{id}/approve",
+     *     tags={"HR Form Submissions"},
+     *     summary="Approve submission",
+     *     description="Approve a form submission.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string")
+     *     ),
+     *     @OA\RequestBody(
+     *         @OA\JsonContent(
+     *             @OA\Property(property="notes", type="string", maxLength=2000)
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Submission approved",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=404, description="Not found")
+     * )
+     */
     public function approve(Request $request, string $id): JsonResponse
     {
         $submission = FormSubmission::with(['assignment', 'user'])->findOrFail($id);
@@ -52,6 +103,34 @@ class FormSubmissionReviewController extends Controller
         ]);
     }
 
+    /**
+     * Reject a submission.
+     *
+     * @OA\Post(
+     *     path="/api/v1/hr/form-submissions/{id}/reject",
+     *     tags={"HR Form Submissions"},
+     *     summary="Reject submission",
+     *     description="Reject a form submission.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string")
+     *     ),
+     *     @OA\RequestBody(
+     *         @OA\JsonContent(
+     *             @OA\Property(property="notes", type="string", maxLength=2000)
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Submission rejected",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=404, description="Not found")
+     * )
+     */
     public function reject(Request $request, string $id): JsonResponse
     {
         $submission = FormSubmission::with(['assignment', 'user'])->findOrFail($id);
@@ -72,8 +151,29 @@ class FormSubmissionReviewController extends Controller
     }
 
     /**
-     * Retry the PM4 sync for a submission. Allowed for the submission owner,
-     * the assignment creator, or admin/hr roles.
+     * Retry PM4 sync for a submission.
+     *
+     * @OA\Post(
+     *     path="/api/v1/hr/form-submissions/{id}/resync",
+     *     tags={"HR Form Submissions"},
+     *     summary="Resync submission",
+     *     description="Retry PM4 sync for a submission.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string")
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Submission resynced",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=403, description="Not authorized"),
+     *     @OA\Response(response=404, description="Not found"),
+     *     @OA\Response(response=422, description="Validation error")
+     * )
      */
     public function resync(Request $request, string $id): JsonResponse
     {

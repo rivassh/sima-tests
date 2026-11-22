@@ -10,7 +10,14 @@ use App\Modules\HR\Models\EmployeeDocument;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\Rule;
+use OpenApi\Annotations as OA;
 
+/**
+ * @OA\Tag(
+ *     name="HR Users",
+ *     description="HR users — index, stats overview"
+ * )
+ */
 class UserController extends Controller
 {
     /**
@@ -290,6 +297,25 @@ class UserController extends Controller
      *
      * @param Request $request
      * @return JsonResponse
+     *
+     * @OA\Get(
+     *     path="/api/v1/hr/stats",
+     *     tags={"HR Users"},
+     *     summary="HR stats overview",
+     *     description="Get HR statistics overview.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Response(
+     *         response=200,
+     *         description="HR stats",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="total", type="integer"),
+     *             @OA\Property(property="active", type="integer"),
+     *             @OA\Property(property="on_leave", type="integer"),
+     *             @OA\Property(property="terminated", type="integer"),
+     *             @OA\Property(property="by_department", type="array", @OA\Items(type="object"))
+     *         )
+     *     )
+     * )
      */
     public function statsOverview(Request $request): JsonResponse
     {
