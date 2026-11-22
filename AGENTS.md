@@ -67,4 +67,12 @@ Boost replaces these bootstrap instructions with guidelines tailored to the appl
 - Format version sections as `## [X.Y.Z] - YYYY-MM-DD`.
 - Include an `[Unreleased]` section at the top for changes not yet released.
 - Changelog entries must describe both the "what" and the "why", including the root cause for fixes.
+## Project Roadmap
+
+**Before starting any AI-related work, read `ROADMAP.md`** (at project root) for the active plan, current phase, and completed tasks to avoid duplicating work.
+
+- Full plan: `.kilo/plans/1795263574905-hybrid-ai-migration-plan.md`
+- Roadmap: `ROADMAP.md`
+- AI-related changes must follow the roadmap's phase status and avoid rework already specified in the plan.
+
 </laravel-boost-guidelines>

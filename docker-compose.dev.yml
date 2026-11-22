@@ -220,7 +220,8 @@ services:
 
 networks:
     sima-dev:
-        driver: bridge
+        external: true
+        name: ${EXTERNAL_NETWORK_NAME:-sima-dev}
 
 volumes:
     sima-db-dev-data:

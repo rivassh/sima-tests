@@ -188,6 +188,7 @@ return [
         App\Providers\ATS\ATSServiceProvider::class,
         App\Providers\Assessment\AssessmentServiceProvider::class,
         App\Providers\ScreeningV3ServiceProvider::class,
+        L5Swagger\L5SwaggerServiceProvider::class,
     ],
 
 ];
