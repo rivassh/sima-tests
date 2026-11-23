@@ -14,6 +14,7 @@ use App\Modules\Chat\Services\LLMClassifier;
 use App\Modules\Chat\Services\PromptBuilder;
 use App\Modules\Chat\Services\TopicRegistry;
 use App\Modules\Chat\Tools\CandidatesTool;
+use App\Modules\Chat\Tools\FinalAnswerTool;
 use App\Modules\Chat\Tools\ToolRegistry;
 use Mockery;
 use Tests\TestCase;
@@ -44,7 +45,10 @@ class ChatAllowedToolsFallbackTest extends TestCase
 
         $names = $this->exportedToolNames($service);
 
-        $this->assertContains('candidates', $names);
+        // Empty topic allowlist exposes only public tools (final_answer),
+        // never the full registry or topic-scoped tools like candidates.
+        $this->assertContains('final_answer', $names);
+        $this->assertNotContains('candidates', $names);
     }
 
     public function test_topic_allowlist_still_restricts_exported_tools(): void
@@ -61,6 +65,40 @@ class ChatAllowedToolsFallbackTest extends TestCase
         $this->assertNotContains('candidates', $names);
     }
 
+    public function test_final_answer_is_always_in_exported_tools(): void
+    {
+        config(['chat.tools.enabled' => true]);
+
+        // Empty topic allowlist -> only public tools (final_answer).
+        $service = $this->makeService([
+            'allowed_tools' => [],
+            'default_collection' => 'jobvision-chat',
+        ]);
+
+        $names = $this->exportedToolNames($service);
+
+        $this->assertContains('final_answer', $names);
+        $this->assertNotContains('candidates', $names);
+    }
+
+    public function test_final_answer_in_exported_tools_with_topic_allowlist(): void
+    {
+        config(['chat.tools.enabled' => true]);
+
+        // Non-empty topic allowlist still includes public final_answer.
+        $service = $this->makeService([
+            'allowed_tools' => ['retrieve_context'],
+            'default_collection' => 'jobvision-chat',
+        ]);
+
+        $names = $this->exportedToolNames($service);
+
+        $this->assertContains('final_answer', $names);
+        // retrieve_context is not registered in this test registry, so it is
+        // not exported; candidates is not in the topic allowlist either.
+        $this->assertNotContains('candidates', $names);
+    }
+
     /**
      * @param  array<string, mixed>  $topic
      */
@@ -68,6 +106,7 @@ class ChatAllowedToolsFallbackTest extends TestCase
     {
         $registry = new ToolRegistry;
         $registry->registerTool(new CandidatesTool);
+        $registry->registerTool(new FinalAnswerTool);
 
         $topics = Mockery::mock(TopicRegistry::class);
         $topics->shouldReceive('firstEnabledSlug')->andReturn('engineering');

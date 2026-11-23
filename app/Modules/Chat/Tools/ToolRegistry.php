@@ -198,6 +198,13 @@ class ToolRegistry
             throw new ToolAuthorizationException($name);
         }
 
+        // Candidates-only normalization: strip undeclared top-level keys so
+        // the strict schema validator does not reject LLM-emitted extras.
+        // Type coercion is handled inside CandidatesTool::__invoke().
+        if ($name === 'candidates') {
+            $arguments = $this->filterCandidatesArguments($arguments);
+        }
+
         $errors = $this->validateArguments($name, $arguments);
         if ($errors !== []) {
             throw new ToolValidationException($name, $errors);
@@ -248,6 +255,41 @@ class ToolRegistry
         }
 
         return array_values(array_filter($allowed, 'is_string'));
+    }
+
+    /**
+     * Strip top-level keys not declared in the candidates schema so the
+     * strict validator does not reject LLM-emitted unexpected arguments.
+     * Gated to the `candidates` tool only; other tools keep strict behavior.
+     *
+     * @param  array<string, mixed>  $arguments
+     * @return array<string, mixed>
+     */
+    protected function filterCandidatesArguments(array $arguments): array
+    {
+        $allowed = array_keys((array) ($this->get('candidates')->schema()['properties'] ?? []));
+        $stripped = [];
+
+        foreach (array_keys($arguments) as $key) {
+            if (! in_array((string) $key, $allowed, true)) {
+                $stripped[] = $key;
+            }
+        }
+
+        if ($stripped !== []) {
+            Log::warning('Dropped unexpected arguments for candidates tool', [
+                'tool' => 'candidates',
+                'keys' => $stripped,
+            ]);
+
+            $arguments = array_filter(
+                $arguments,
+                fn (string $key): bool => in_array($key, $allowed, true),
+                ARRAY_FILTER_USE_KEY
+            );
+        }
+
+        return $arguments;
     }
 
     /**

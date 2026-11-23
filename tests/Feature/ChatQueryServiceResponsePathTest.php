@@ -8,6 +8,7 @@ use App\Modules\Chat\Contracts\ChatProviderInterface;
 use App\Modules\Chat\Contracts\ConversationRepositoryInterface;
 use App\Modules\Chat\Contracts\RagRetrieverInterface;
 use App\Modules\Chat\Models\ChatConversation;
+use App\Modules\Chat\Models\Prompt;
 use App\Modules\Chat\Repositories\PromptRepository;
 use App\Modules\Chat\Services\ChatQueryService;
 use App\Modules\Chat\Services\ConversationHistoryService;
@@ -427,5 +428,245 @@ class ChatQueryServiceResponsePathTest extends TestCase
         $assistantContent = $data['data']['choices'][0]['message']['content'];
         $this->assertStringNotContainsString('Reasoning', $assistantContent);
         $this->assertStringNotContainsString('step 1', $assistantContent);
+    }
+
+    public function test_format_response_includes_links(): void
+    {
+        $reflection = new \ReflectionClass($this->service);
+        $method = $reflection->getMethod('formatResponse');
+        $method->setAccessible(true);
+
+        $rawResponse = $this->cotResponse('Answer with links.');
+        $links = [
+            ['url' => 'https://example.com/job/1', 'internal' => false, 'label' => 'Example Job'],
+            ['url' => '/chat/jobs/2', 'internal' => true, 'label' => 'Internal Job'],
+        ];
+
+        $response = $method->invoke($this->service, $rawResponse, 'test-model', 1, [], null, null, $links);
+
+        $this->assertEquals(200, $response->getStatusCode());
+        $data = json_decode($response->getContent(), true);
+        $this->assertEquals($links, $data['data']['links']);
+    }
+
+    public function test_complete_with_tools_uses_final_answer_result_directly(): void
+    {
+        $finalAnswerResult = [
+            'success' => true,
+            'final_answer' => 'This is the terminal answer.',
+            'sources' => ['collection' => 'jobvision-chat', 'chunks' => 2],
+            'links' => [['url' => '/chat/jobs/3', 'internal' => true, 'label' => 'Job 3']],
+        ];
+
+        $callCount = 0;
+        $this->mockProvider->expects($this->exactly(2))
+            ->method('completeWithTools')
+            ->willReturnCallback(function () use (&$callCount, $finalAnswerResult) {
+                $callCount++;
+                if ($callCount === 1) {
+                    return [
+                        'id' => 'chatcmpl-1',
+                        'object' => 'chat.completion',
+                        'created' => time(),
+                        'model' => 'test-model',
+                        'choices' => [
+                            ['index' => 0, 'message' => [
+                                'role' => 'assistant',
+                                'content' => null,
+                                'tool_calls' => [
+                                    ['id' => 'call_final', 'type' => 'function', 'function' => [
+                                        'name' => 'final_answer',
+                                        'arguments' => json_encode(['final_answer' => 'This is the terminal answer.', 'sources' => [], 'links' => []]),
+                                    ]],
+                                ],
+                            ], 'finish_reason' => 'tool_calls'],
+                        ],
+                    ];
+                }
+
+                return $this->cotResponse('This is the terminal answer.');
+            });
+
+        $this->toolRegistry->register('final_answer', fn (array $args) => $finalAnswerResult, [
+            'description' => 'Terminal answer',
+            'parameters' => [
+                'type' => 'object',
+                'properties' => [
+                    'final_answer' => ['type' => 'string'],
+                    'sources' => ['type' => 'array'],
+                    'links' => ['type' => 'array'],
+                ],
+                'additionalProperties' => true,
+            ],
+        ]);
+
+        $response = $this->service->completeWithTools(
+            messages: [['role' => 'user', 'content' => 'test']],
+            model: 'test-model',
+            temperature: 0.3,
+            maxTokens: null,
+            tools: $this->toolRegistry->definitions(),
+            maxToolRounds: 5,
+            conversationId: null,
+            userId: 'test-user'
+        );
+
+        $this->assertEquals(200, $response->getStatusCode());
+        $data = json_decode($response->getContent(), true);
+        $assistantContent = $data['data']['choices'][0]['message']['content'];
+        $this->assertStringContainsString('This is the terminal answer.', $assistantContent);
+        $this->assertEquals('success', $data['status']);
+        $this->assertArrayHasKey('links', $data['data']);
+        $this->assertEquals([['url' => '/chat/jobs/3', 'internal' => true, 'label' => 'Job 3']], $data['data']['links']);
+    }
+
+    public function test_complete_with_tools_streaming_emits_thinking_when_verbose(): void
+    {
+        config(['chat.debug.verbose' => true]);
+
+        $thinkingContent = 'Step 1: understand the query. Step 2: retrieve context.';
+
+        $this->mockProvider->expects($this->once())
+            ->method('completeWithTools')
+            ->willReturn([
+                'id' => 'chatcmpl-1',
+                'object' => 'chat.completion',
+                'created' => time(),
+                'model' => 'test-model',
+                'choices' => [
+                    ['index' => 0, 'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Final answer here.',
+                        'thinking' => $thinkingContent,
+                    ], 'finish_reason' => 'stop'],
+                ],
+            ]);
+
+        $generator = $this->service->completeWithToolsStreaming(
+            messages: [['role' => 'user', 'content' => 'test']],
+            model: 'test-model',
+            temperature: 0.3,
+            maxTokens: null,
+            tools: [],
+            maxToolRounds: 5,
+            conversationId: null,
+            userId: 'test-user'
+        );
+
+        $events = iterator_to_array($generator);
+        $thinkingEvents = array_values(array_filter($events, fn ($e) => $e['event'] === 'thinking'));
+
+        $this->assertNotEmpty($thinkingEvents, 'thinking SSE event must be emitted when verbose');
+        $this->assertStringContainsString('Step 1', $thinkingEvents[0]['data']['content']);
+    }
+
+    public function test_complete_with_tools_streaming_no_thinking_when_not_verbose(): void
+    {
+        config(['chat.debug.verbose' => false]);
+
+        $this->mockProvider->expects($this->once())
+            ->method('completeWithTools')
+            ->willReturn([
+                'id' => 'chatcmpl-1',
+                'object' => 'chat.completion',
+                'created' => time(),
+                'model' => 'test-model',
+                'choices' => [
+                    ['index' => 0, 'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Final answer here.',
+                        'thinking' => 'should not be emitted',
+                    ], 'finish_reason' => 'stop'],
+                ],
+            ]);
+
+        $generator = $this->service->completeWithToolsStreaming(
+            messages: [['role' => 'user', 'content' => 'test']],
+            model: 'test-model',
+            temperature: 0.3,
+            maxTokens: null,
+            tools: [],
+            maxToolRounds: 5,
+            conversationId: null,
+            userId: 'test-user'
+        );
+
+        $events = iterator_to_array($generator);
+        $thinkingEvents = array_filter($events, fn ($e) => $e['event'] === 'thinking');
+
+        $this->assertEmpty($thinkingEvents, 'thinking SSE event must not be emitted when not verbose');
+    }
+
+    public function test_inject_system_prompt_renders_persian_not_fa_code(): void
+    {
+        // Seed a base persona prompt so buildSystemPrompt returns content.
+        Prompt::create([
+            'slug' => 'base.persona',
+            'name' => 'Base persona',
+            'type' => 'base',
+            'intent' => null,
+            'content' => "You are ســـیــمـا, a helpful Persian-first assistant for JobVision.\n\nThe user is writing in {{user_language}}. Respond in {{user_language}}.\n\nپاسخ کاملاً به فارسی بده. هرگز به انگلیسی پاسخ نده.\n\nCore principles:\n- Base every answer on the information returned by tools.\n- {{response_structure}}",
+            'variables' => ['current_date', 'user_language', 'available_tools', 'response_structure'],
+            'config' => [],
+            'version' => 1,
+            'is_active' => true,
+            'is_default' => true,
+            'description' => 'Test base persona',
+        ]);
+
+        $reflection = new \ReflectionMethod($this->service, 'injectSystemPrompt');
+        $reflection->setAccessible(true);
+
+        $messages = [['role' => 'user', 'content' => 'test']];
+        $result = $reflection->invoke($this->service, $messages, 'chat', [], 'recruitment');
+
+        $systemPrompt = $result[0]['content'] ?? '';
+        $this->assertStringContainsString('Persian', $systemPrompt);
+        $this->assertStringContainsString('پاسخ کاملاً به فارسی بده', $systemPrompt);
+        $this->assertStringNotContainsString('Respond in fa', $systemPrompt);
+    }
+
+    public function test_topic_prompts_contain_persian_text(): void
+    {
+        // Seed topic prompts with Persian content.
+        Prompt::create([
+            'slug' => 'topic.candidate_search',
+            'name' => 'Candidate-search topic',
+            'type' => 'topic',
+            'intent' => 'candidate_search',
+            'content' => 'دستورات جست‌وجوی کارجو:\n- وقتی کاربر می‌خواهد کارجوهای مطابق با شرایط شغلی یا مهارت‌ها را پیدا کند، ابزار candidates را صدا بزنید.',
+            'variables' => ['current_date', 'user_language'],
+            'config' => [],
+            'version' => 1,
+            'is_active' => true,
+            'is_default' => false,
+            'description' => 'Test topic prompt',
+        ]);
+
+        Prompt::create([
+            'slug' => 'topic.job_count',
+            'name' => 'Job-count topic',
+            'type' => 'topic',
+            'intent' => 'job_count',
+            'content' => 'دستورات آمار شغلی:\n- برای پاسخ به سوالات مربوط به تعداد شغل‌ها استفاده کنید.',
+            'variables' => ['current_date', 'user_language'],
+            'config' => [],
+            'version' => 1,
+            'is_active' => true,
+            'is_default' => false,
+            'description' => 'Test topic prompt',
+        ]);
+
+        $promptBuilder = new PromptBuilder(
+            $this->createMock(RagRetrieverInterface::class)
+        );
+
+        $candidateSearch = $promptBuilder->buildSystemPrompt('candidate_search', [], true);
+        $this->assertStringContainsString('دستورات جست‌وجوی کارجو', $candidateSearch);
+        $this->assertStringNotContainsString('Candidate-search instructions', $candidateSearch);
+
+        $jobCount = $promptBuilder->buildSystemPrompt('job_count', [], true);
+        $this->assertStringContainsString('آمار شغلی', $jobCount);
+        $this->assertStringNotContainsString('Job-statistics instructions', $jobCount);
     }
 }

@@ -156,23 +156,25 @@ class ChatQueryService
             $topicTools = [];
         }
 
-        // A topic with an empty/missing allowlist exposes NO tools. Never fall
-        // back to the full registry or to another topic's config.
-        if ($topicTools === []) {
-            return [];
-        }
+        // Public/general tools (e.g. final_answer) are always allowed for
+        // every topic, regardless of the topic allowlist.
+        $publicTools = (array) config('chat.tools.public', []);
+
+        // A topic with an empty/missing allowlist exposes only public tools.
+        // Never fall back to the full registry or to another topic's config.
+        $allowedTools = array_values(array_unique(array_merge($topicTools, $publicTools)));
 
         // If explicit tools provided (e.g., from client request), intersect with them
         if ($explicitTools !== null) {
-            $topicTools = array_values(array_intersect($topicTools, $explicitTools));
+            $allowedTools = array_values(array_intersect($allowedTools, $explicitTools));
         }
 
         // Domain provider tools are already registered in ToolRegistry.
         // ToolRegistry::definitions()/call() enforce allowed_tools from the
         // auth context, so the exported/executable set is the intersection of
-        // the topic allowlist and registered tools.
+        // the topic allowlist + public tools and registered tools.
 
-        return array_values(array_unique($topicTools));
+        return array_values(array_unique($allowedTools));
     }
 
     /**
@@ -241,6 +243,7 @@ class ChatQueryService
                 traceId: $traceId,
                 spanId: $spanId,
                 userId: $userId,
+                topicSlug: $topicSlug,
             );
         }
 
@@ -390,6 +393,7 @@ class ChatQueryService
         $previousSignature = '';
         $duplicateRounds = 0;
         $forcedSynthesis = false;
+        $finalAnswerResult = null;
 
         while (isset($response['choices'][0]['message']['tool_calls']) && $round < $maxToolRounds) {
             $round++;
@@ -459,6 +463,12 @@ class ChatQueryService
                         }
 
                         $result = $this->toolRegistry->call($name, $args, $authContext);
+
+                        // Capture the terminal final_answer tool result so it can be
+                        // used directly as the final answer (sources, links included).
+                        if ($name === 'final_answer') {
+                            $finalAnswerResult = $result;
+                        }
                     } catch (ToolAuthorizationException $e) {
                         $terminalError = [
                             'status' => 403,
@@ -654,6 +664,16 @@ class ChatQueryService
 
         $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
         $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
+
+        // If the terminal final_answer tool was executed, use its structured
+        // result directly as the final answer (sources and links included),
+        // overriding the model content so formatResponse emits the tool text.
+        if ($finalAnswerResult !== null && is_array($finalAnswerResult)) {
+            $finalAnswerText = (string) ($finalAnswerResult['final_answer'] ?? '');
+            $answerSources = $finalAnswerResult['sources'] ?? $this->grounding;
+            $answerLinks = $finalAnswerResult['links'] ?? [];
+            $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($finalAnswerText, $intentName, $topicSlug);
+        }
         if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
@@ -724,7 +744,12 @@ class ChatQueryService
             finalStatus: 'success',
         );
 
-        return $this->formatResponse($response, $model, (int) $conversation->id, $executedToolCalls);
+        // Override the response content with the sanitized final answer so
+        // formatResponse emits the final_answer tool text rather than stale
+        // model content.
+        $response['choices'][0]['message']['content'] = $sanitizedAnswer;
+
+        return $this->formatResponse($response, $model, (int) $conversation->id, $executedToolCalls, $traceId, $answerSources ?? $this->grounding, $answerLinks ?? []);
     }
 
     /**
@@ -772,9 +797,11 @@ class ChatQueryService
             'span_id' => $spanId,
             'conversation_id' => (int) $conversation->id,
             'user_id' => $userId,
-            'model' => $model,
-            'tool_count' => 0,
-        ]);
+                    'model' => $model,
+                    'tool_count' => 0,
+                ]);
+
+        $finalAnswerResult = null;
 
         // Parse intent for metrics/routing (does not alter flow for chat-only queries).
         $intent = $this->llmClassifier->classify($messages);
@@ -1049,7 +1076,17 @@ class ChatQueryService
      */
     protected function injectSystemPrompt(array $messages, string $intent, array $classification, ?string $topicSlug = null): array
     {
-        $availableTools = implode(', ', array_column($this->toolRegistry->definitions(), 'function.name'));
+        // Full tool definitions (not just names) so the model knows each tool's
+        // schema and can select the correct tool for the turn.
+        $toolDefinitions = $this->toolRegistry->definitions();
+        $availableTools = json_encode($toolDefinitions, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+
+        $responseStructure = [
+            'tool' => config('chat.response_structure.tool_name', 'final_answer'),
+            'required' => config('chat.response_structure.required_fields', ['final_answer']),
+            'optional' => config('chat.response_structure.optional_fields', ['sources', 'links']),
+            'instruction' => 'You MUST call the final_answer tool at the end of every tool-calling turn. Provide final_answer in markdown. Optionally include sources and links. Links: {url, internal?, label?}. Internal links are rendered by the generative UI; external links show a warning and open in a new tab.',
+        ];
 
         // Suppress the intent-specific topic fragment when the detected intent
         // does not belong to the user-selected topic. This stops job/candidate
@@ -1059,13 +1096,28 @@ class ChatQueryService
 
         $systemPrompt = $this->promptBuilder->buildSystemPrompt($intent, [
             'current_date' => now()->toDateString(),
-            'user_language' => 'fa',
+            'user_language' => 'Persian',
             'conversation_summary' => $classification['reasoning'] ?? '',
             'available_tools' => $availableTools,
+            'response_structure' => json_encode($responseStructure, JSON_UNESCAPED_UNICODE),
         ], $includeTopicPrompt);
 
         if ($systemPrompt === '') {
             return array_values(array_filter($messages, fn ($m) => (($m['role'] ?? '') !== 'system')));
+        }
+
+        // First-turn instruction: the very first message after selecting a topic
+        // must tell the model its goal is to understand the issue and pick the
+        // next tool. Detect first turn: no prior assistant message exists.
+        $hasPriorAssistant = false;
+        foreach ($messages as $m) {
+            if (($m['role'] ?? '') === 'assistant') {
+                $hasPriorAssistant = true;
+                break;
+            }
+        }
+        if (! $hasPriorAssistant) {
+            $systemPrompt .= "\n\n---\n\n# هدف پیام اول (First Message Goal)\nهدف پیام اول این است که دقیقاً بفهمیم مساله کاربر در مورد موضوع چگونه است و ابزاری که باید به ترتیب بعداً استفاده شود تعیین کنیم. هرچه قبل از صدا زدن ابزار بیشتری در مورد مساله بدانیم، بهتر است. ابزار بعدی را با توجه به نتیجه ابزار قبلی انتخاب کن.";
         }
 
         $filtered = array_values(array_filter($messages, fn ($m) => (($m['role'] ?? '') !== 'system')));
@@ -1243,7 +1295,8 @@ class ChatQueryService
         ?int $maxTokens,
         string $traceId,
         string $spanId,
-        ?string $userId
+        ?string $userId,
+        ?string $topicSlug = null
     ): JsonResponse {
         try {
             $start = microtime(true);
@@ -1572,10 +1625,11 @@ class ChatQueryService
             $stored = $this->history->recentMessages((int) $conversation->id);
             $messages = $this->history->merge($messages, $stored);
 
-            $traceId = $this->observability->generateTraceId();
-            $spanId = $this->observability->generateSpanId();
+        $traceId = $this->observability->generateTraceId();
+        $spanId = $this->observability->generateSpanId();
+        $finalAnswerResult = null;
 
-            $this->observability->emit('chat.turn.start', [
+        $this->observability->emit('chat.turn.start', [
                 'trace_id' => $traceId,
                 'span_id' => $spanId,
                 'conversation_id' => (int) $conversation->id,
@@ -1600,8 +1654,18 @@ class ChatQueryService
                     return;
                 }
 
-                $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
-                $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
+        $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
+        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
+
+        // If the terminal final_answer tool was executed, use its structured
+        // result directly as the final answer (sources and links included),
+        // overriding the model content so formatResponse emits the tool text.
+        if ($finalAnswerResult !== null && is_array($finalAnswerResult)) {
+            $finalAnswerText = (string) ($finalAnswerResult['final_answer'] ?? '');
+            $answerSources = $finalAnswerResult['sources'] ?? $this->grounding;
+            $answerLinks = $finalAnswerResult['links'] ?? [];
+            $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($finalAnswerText, $intentName, $topicSlug);
+        }
                 if ($sanitizedAnswer === '') {
                     yield ['event' => 'error', 'data' => ['message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.', 'trace_id' => $traceId]];
 
@@ -1812,6 +1876,23 @@ class ChatQueryService
             return;
         }
 
+        // When verbose mode is on, surface model thinking in a dedicated SSE
+        // event and record the raw model response + prompt messages in the
+        // trace for debug visibility.
+        $verbose = (bool) config('chat.debug.verbose', false);
+        if ($verbose) {
+            $this->trace['raw_model_response'] = $response;
+            $this->trace['prompt_messages'] = $enhancedMessages;
+
+            $thinkingContent = $response['choices'][0]['message']['thinking'] ?? $response['thinking'] ?? null;
+            if ($thinkingContent !== null && $thinkingContent !== '') {
+                yield ['event' => 'thinking', 'data' => [
+                    'content' => $thinkingContent,
+                    'content_format' => 'markdown',
+                ]];
+            }
+        }
+
         $round = 0;
         $executedToolCalls = [];
         $validationFailures = 0;
@@ -1821,6 +1902,7 @@ class ChatQueryService
         $toolLatencyTotal = 0.0;
         $previousSignature = '';
         $duplicateRounds = 0;
+        $finalAnswerResult = null;
 
         while (isset($response['choices'][0]['message']['tool_calls']) && $round < $maxToolRounds) {
             $round++;
@@ -1898,6 +1980,12 @@ class ChatQueryService
                         }
 
                         $result = $this->toolRegistry->call($name, $args, $authContext);
+
+                        // Capture the terminal final_answer tool result so it can be
+                        // used directly as the final answer (sources, links included).
+                        if ($name === 'final_answer') {
+                            $finalAnswerResult = $result;
+                        }
                     } catch (ToolAuthorizationException $e) {
                         $lastValidationOutcome = 'unauthorized';
                         $this->observability->emit('chat.turn.end', [
@@ -2113,8 +2201,20 @@ class ChatQueryService
 
         yield $this->statusEvent('finalizing', 'در حال نوشتن پاسخ...');
 
-        $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
-        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
+        // If the terminal final_answer tool was executed, use its structured
+        // result directly as the final answer (sources and links included),
+        // instead of relying on the model to re-emit the same text.
+        if ($finalAnswerResult !== null && is_array($finalAnswerResult)) {
+            $finalAnswerText = (string) ($finalAnswerResult['final_answer'] ?? '');
+            $answerSources = $finalAnswerResult['sources'] ?? $this->grounding;
+            $answerLinks = $finalAnswerResult['links'] ?? [];
+            $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($finalAnswerText, $intentName, $topicSlug);
+        } else {
+            $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
+            $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
+            $answerSources = $this->grounding;
+            $answerLinks = [];
+        }
         if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
@@ -2185,16 +2285,21 @@ class ChatQueryService
             $this->trace['response'] = [
                 'content_length' => strlen((string) $sanitizedAnswer),
                 'content' => $sanitizedAnswer,
-                'sources' => $this->grounding,
+                'sources' => $answerSources,
                 'raw' => null,
                 'error' => null,
             ];
+            if ($verbose) {
+                $this->trace['response']['raw_model_response'] = $response;
+                $this->trace['response']['prompt_messages'] = $enhancedMessages;
+            }
         }
 
         yield ['event' => 'assistant_message', 'data' => [
             'content' => $sanitizedAnswer,
             'content_format' => 'markdown',
-            'sources' => $this->grounding,
+            'sources' => $answerSources,
+            'links' => $answerLinks,
             'tool_calls' => $executedToolCalls,
             'trace' => $this->getTrace(),
         ]];
@@ -2720,7 +2825,7 @@ class ChatQueryService
         }
     }
 
-    protected function formatResponse(array $response, string $model, ?int $conversationId = null, array $executedToolCalls = [], ?string $traceId = null): JsonResponse
+    protected function formatResponse(array $response, string $model, ?int $conversationId = null, array $executedToolCalls = [], ?string $traceId = null, ?array $sources = null, ?array $links = null): JsonResponse
     {
         $content = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
         if ($content === '') {
@@ -2754,7 +2859,8 @@ class ChatQueryService
                 'created' => $response['created'] ?? time(),
                 'model' => $response['model'] ?? $model,
                 'conversation_id' => $conversationId,
-                'sources' => $this->grounding,
+                'sources' => $sources ?? $this->grounding,
+                'links' => $links ?? [],
                 'choices' => [
                     [
                         'index' => 0,

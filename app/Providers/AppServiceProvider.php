@@ -91,9 +91,11 @@ class AppServiceProvider extends ServiceProvider
         // Configure l5-swagger to parse both PHP 8 attributes and @OA\ docblock
         // annotations. The analyser object cannot live in config/l5-swagger.php
         // because config cache serialization (var_export) rejects object instances,
-        // so it is set here at runtime instead. Skip during config:cache since
-        // that command boots a fresh app and tries to serialize all config values.
-        if (! in_array('config:cache', $_SERVER['argv'] ?? [], true)) {
+        // so it is set here at runtime instead. Skip during config:cache and
+        // optimize (which runs config:cache internally in the same process) since
+        // those commands boot a fresh app and try to serialize all config values.
+        $argv = $_SERVER['argv'] ?? [];
+        if (! in_array('config:cache', $argv, true) && ! in_array('optimize', $argv, true)) {
             config([
                 'l5-swagger.defaults.scanOptions.analyser' => new ReflectionAnalyser([
                     new AttributeAnnotationFactory(),

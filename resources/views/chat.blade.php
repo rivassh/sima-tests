@@ -983,21 +983,37 @@
     const topicSelect = document.getElementById('topic-select');
     if (topicSelect) {
         topicSelect.addEventListener('change', () => {
-            const exs = (TOPIC_EXAMPLES[topicSelect.value] || []);
+            const slug = topicSelect.value;
+            const exs = (TOPIC_EXAMPLES[slug] || []);
+            const label = TOPIC_LABELS[slug] || slug;
+            const description = TOPIC_DESCRIPTIONS[slug] || '';
+
             const examplesEl = document.getElementById('examples');
             if (examplesEl) {
                 examplesEl.innerHTML = exs.map(e => `<button type="button">${e}</button>`).join('');
                 wireExamples();
             }
+
+            // Re-render empty-state title/subtitle for the selected topic.
+            const empty = document.getElementById('empty');
+            if (empty) {
+                const h2 = empty.querySelector('h2');
+                const p = empty.querySelector('p');
+                if (h2) h2.textContent = label ? 'چطور می‌توانم در مورد ' + escapeHtml(label) + ' کمک کنم؟' : 'چطور می‌توانم کمک کنم؟';
+                if (p) p.textContent = description || 'پرسش خود را درباره این موضوع بنویسید.';
+            }
         });
     }
     const TOPIC_COLLECTIONS = @json(collect($topics ?? [])->mapWithKeys(fn($t,$slug)=>[$slug=>$t['default_collection'] ?? null]));
     const TOPIC_EXAMPLES = @json(collect($topics ?? [])->mapWithKeys(fn($t,$slug)=>[$slug=>$t['examples'] ?? []]));
+    const TOPIC_LABELS = @json(collect($topics ?? [])->mapWithKeys(fn($t,$slug)=>[$slug=>$t['label'] ?? $slug]));
+    const TOPIC_DESCRIPTIONS = @json(collect($topics ?? [])->mapWithKeys(fn($t,$slug)=>[$slug=>$t['description'] ?? '']));
     const COLLECTION_ENDPOINT = '/api/v1/chat/collect';
     const COLLECT_STATUS_ENDPOINT = '/api/v1/chat/collect/status';
     const STATS_ENDPOINT = '/api/v1/chat/stats';
     const JOBVISION_TOKEN_ENDPOINT = '/api/v1/chat/jobvision/token';
     const MODEL = 'youse';
+    const CHAT_DEBUG_VERBOSE = {{ config('chat.debug.verbose', false) ? 'true' : 'false' }};
     const SESSION_EXPIRED_MESSAGE = @json(__('chat.errors.session_expired', [], 'fa'));
 
     const OTP_ENDPOINT = '/api/mobile-auth/send-otp';
@@ -1521,7 +1537,7 @@
                             </button>
                         </div>
                         <div id="widget-content-${Date.now()}" class="widget-content" role="region" aria-hidden="true">
-                            ${renderedContent}
+                            ${processLinks(renderedContent)}
                         </div>
                     </div>
                 `;
@@ -1546,7 +1562,7 @@
                     }
                 });
             } else {
-                bubble.innerHTML = renderedContent;
+                bubble.innerHTML = processLinks(renderedContent);
             }
         } else {
             bubble.textContent = content;
@@ -1669,6 +1685,52 @@
         }
 
         return { title, description };
+    }
+
+    /**
+     * Rewrite anchor tags in rendered HTML so internal links trigger generative
+     * UI navigation and external links open in a new tab with a security
+     * warning attribute.
+     * @param {string} html - Rendered HTML content.
+     * @returns {string} - HTML with processed anchors.
+     */
+    function processLinks(html) {
+        const temp = document.createElement('div');
+        temp.innerHTML = html;
+
+        const anchors = temp.querySelectorAll('a');
+        anchors.forEach(a => {
+            const href = a.getAttribute('href');
+            if (!href || href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:')) {
+                return;
+            }
+
+            const isExternal = /^https?:\/\//i.test(href)
+                && new URL(href).origin !== window.location.origin;
+
+            if (isExternal) {
+                a.setAttribute('target', '_blank');
+                a.setAttribute('rel', 'noopener noreferrer');
+                a.setAttribute('aria-label', 'باز شدن در tabs جدید: ' + (a.textContent || href));
+                const warning = document.createElement('span');
+                warning.className = 'link-warning';
+                warning.textContent = ' (این پیوند به سایت خارجی می‌رود و در تب جدید باز می‌شود)';
+                a.appendChild(warning);
+            } else {
+                // Internal link: generative UI navigation via pushState.
+                a.setAttribute('data-internal-link', 'true');
+                a.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const target = href.startsWith('/') ? href : '/' + href;
+                    if (window.location.pathname !== target) {
+                        window.history.pushState({ path: target }, '', target);
+                        window.dispatchEvent(new CustomEvent('chat:navigate', { detail: { path: target } }));
+                    }
+                });
+            }
+        });
+
+        return temp.innerHTML;
     }
 
     registerResponseRenderer('markdown', renderMarkdown);
@@ -2025,6 +2087,7 @@
         let answer = '';
         let answerFormat = 'markdown';
         let rawResponseData = null; // Store full assistant_message event data
+        let thinkingContent = ''; // Model thinking, only populated when CHAT_DEBUG_VERBOSE is on
 
         const handleFrame = (frame) => {
             const lines = frame.split(/\r?\n/);
@@ -2118,6 +2181,11 @@
                 rawResponseData.trace = data.trace || null; // Store trace if present
             } else if (event === 'error') {
                 throw new Error(data.message || 'در پردازش درخواست خطایی رخ داد.');
+            } else if (event === 'thinking') {
+                // Model thinking (CoT) surfaced only when CHAT_DEBUG_VERBOSE is on.
+                // Stored separately so the client can render it in a debug panel,
+                // never mixed into the assistant answer content.
+                thinkingContent = data.content || '';
             }
         };
 
@@ -2146,7 +2214,7 @@
             reader.releaseLock();
         }
 
-        return { content: answer, format: answerFormat, rawResponse: rawResponseData };
+        return { content: answer, format: answerFormat, rawResponse: rawResponseData, thinking: thinkingContent };
     }
 
     /**
@@ -2154,7 +2222,7 @@
      * @param {Object} progressWidget - The progress widget object returned by addProgressWidget.
      * @param {Object} responseData - The final assistant_message event data.
      */
-    function addResponseDetail(progressWidget, responseData) {
+    function addResponseDetail(progressWidget, responseData, thinkingContent = '') {
         if (!progressWidget || !progressWidget.wrapper) return;
 
         const stepsContainer = progressWidget.wrapper.querySelector('.progress-steps');
@@ -2184,6 +2252,40 @@
                 </div>
             </details>
         `;
+
+        // Thinking detail section (only shown when CHAT_DEBUG_VERBOSE is on and
+        // the server provided a thinking field).
+        if (CHAT_DEBUG_VERBOSE && thinkingContent) {
+            const thinkingId = 'thinking-detail-' + Date.now();
+            const thinkingHtml = `
+                <details class="progress-detail thinking-detail" id="${thinkingId}">
+                    <summary class="detail-summary">
+                        <span class="detail-icon">🧠</span>
+                        <span class="detail-title">مدل استدلال (Thinking)</span>
+                        <span class="detail-badge">verbose</span>
+                    </summary>
+                    <div class="detail-content">
+                        <div class="detail-row"><strong>محتوای استدلال:</strong></div>
+                        <pre class="detail-text">${escapeHtml(thinkingContent)}</pre>
+                    </div>
+                </details>
+            `;
+
+            const firstStep = stepsContainer.querySelector('.progress-step');
+            if (firstStep) {
+                firstStep.insertAdjacentHTML('beforebegin', thinkingHtml);
+            } else {
+                stepsContainer.insertAdjacentHTML('afterbegin', thinkingHtml);
+            }
+
+            const newDetail = stepsContainer.querySelector(`#${thinkingId}`);
+            if (newDetail) {
+                const summary = newDetail.querySelector('.detail-summary');
+                summary.addEventListener('click', () => {
+                    newDetail.toggleAttribute('open');
+                });
+            }
+        }
 
         // Insert before the first progress step (after request detail)
         const firstStep = stepsContainer.querySelector('.progress-step');
@@ -2336,7 +2438,7 @@
                 throw new Error('پاسخی از سرور دریافت نشد.');
             }
 
-            addResponseDetail(progress, answer);
+            addResponseDetail(progress, answer, answer.thinking);
             addTraceDetail(progress, answer.rawResponse);
             finalizeProgressWidget(progress.content);
 
@@ -2433,7 +2535,7 @@
             }
 
             // Add response detail to progress widget
-            addResponseDetail(progress, answer);
+            addResponseDetail(progress, answer, answer.thinking);
             addTraceDetail(progress, answer.rawResponse);
 
             finalizeProgressWidget(progress.content);

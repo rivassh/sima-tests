@@ -80,14 +80,21 @@ class LLMClassifier
             $systemContent = $this->prompts->renderTemplate($systemContent, $variables);
             $lastUser = $this->lastUserMessage($messages);
 
+            // Read temperature and response_format from prompt config (DB)
+            $promptConfig = $dbPrompt?->config ?? [];
+            $temperature = $promptConfig['temperature'] ?? 0.1;
+            $responseFormat = $promptConfig['response_format'] ?? null;
+
             $response = $this->provider->complete(
                 [
                     ['role' => 'system', 'content' => $systemContent],
                     ['role' => 'user', 'content' => $this->buildClassifierInput($lastUser, $messages)],
                 ],
                 $this->config['model'],
-                0.1,
-                null
+                $temperature,
+                null,
+                null,
+                $responseFormat
             );
 
             $text = (string) (($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));

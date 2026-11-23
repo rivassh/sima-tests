@@ -34,6 +34,7 @@ use App\Modules\Chat\Services\PromptBuilder;
 use App\Modules\Chat\Services\ToolSanitizer;
 use App\Modules\Chat\Services\TopicRegistry;
 use App\Modules\Chat\Tools\CandidatesTool;
+use App\Modules\Chat\Tools\FinalAnswerTool;
 use App\Modules\Chat\Tools\HybridSearchTool;
 use App\Modules\Chat\Tools\JobAnalysisTool;
 use App\Modules\Chat\Tools\RenderDynamicUiTool;
@@ -173,6 +174,11 @@ class ChatServiceProvider extends ServiceProvider
             $registry->registerTool($renderTool);
             $retrieveTool = new RetrieveContextTool($app->make(PromptBuilder::class));
             $registry->registerTool($retrieveTool);
+
+            // Public/general tools — always allowed for every topic.
+            // `final_answer` is the terminal answer tool; model must call it
+            // to produce the final structured response.
+            $registry->registerTool(new FinalAnswerTool);
 
             // Search tools — semantic (pgvector) and hybrid (keyword + vector with RRF fusion)
             $registry->registerTool(new VectorSearchTool(

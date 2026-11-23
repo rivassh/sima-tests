@@ -121,6 +121,12 @@ return [
                 'extract_evidence_terms' => true,
             ],
         ],
+        // Public/general tools always allowed for every topic, regardless of the
+        // topic allowlist. `final_answer` is the terminal answer tool every model
+        // must call to produce the final structured response.
+        'public' => [
+            'final_answer',
+        ],
     ],
 
     /*
@@ -294,6 +300,30 @@ return [
 
 'debug' => [
         'trace_enabled' => env('CHAT_DEBUG_TRACE', false),
+        // When true, surfaces request prompts, raw model responses and thinking
+        // chunks in the client debug panels. Sensitive by default — never leak
+        // prompts/PII in production.
+        'verbose' => filter_var(env('CHAT_DEBUG_VERBOSE', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Final response structure
+    |--------------------------------------------------------------------------
+    |
+    | The model is instructed (via the system prompt `{{response_structure}}`
+    | variable) to always call the `final_answer` tool at the end of a tool-calling
+    | turn and to structure its final answer as:
+    |   { final_answer, sources?, links? }
+    | where `links` carries {url, internal?, label?} entries rendered by the
+    | generative UI. The service validates the final message against this schema
+    | before returning it to the client.
+    */
+
+    'response_structure' => [
+        'required_fields' => ['final_answer'],
+        'optional_fields' => ['sources', 'links'],
+        'tool_name' => 'final_answer',
     ],
 
     /*

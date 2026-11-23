@@ -359,6 +359,12 @@
                         <span class="field-error">{{ $message }}</span>
                     @enderror
 
+                    <label>Prompt Base Slug</label>
+                    <input type="text" name="prompt_base_slug" placeholder="base.persona" value="{{ old('prompt_base_slug') }}">
+
+                    <label>Prompt Classifier Slug</label>
+                    <input type="text" name="prompt_classifier_slug" placeholder="classifier.intent" value="{{ old('prompt_classifier_slug') }}">
+
                     <label>Sort Order</label>
                     <input type="number" name="sort_order" value="{{ old('sort_order', 0) }}">
                     @error('sort_order')
@@ -470,6 +476,12 @@
 
                                                 <label>Default Collection</label>
                                                 <input type="text" name="default_collection" value="{{ old('default_collection_' . $topic->id, $topic->default_collection) }}">
+
+                                                <label>Prompt Base Slug</label>
+                                                <input type="text" name="prompt_base_slug" value="{{ old('prompt_base_slug_' . $topic->id, $topic->prompt_base_slug) }}">
+
+                                                <label>Prompt Classifier Slug</label>
+                                                <input type="text" name="prompt_classifier_slug" value="{{ old('prompt_classifier_slug_' . $topic->id, $topic->prompt_classifier_slug) }}">
 
                                                 <label>Sort Order</label>
                                                 <input type="number" name="sort_order" value="{{ old('sort_order_' . $topic->id, $topic->sort_order) }}">

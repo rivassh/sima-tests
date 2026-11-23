@@ -45,7 +45,7 @@ class OllamaChatProvider implements ChatProviderInterface
         $this->connectTimeout = $connectTimeout ?? (int) config('chat.fallback.ollama.connect_timeout', 10);
     }
 
-    public function complete(array $messages, string $model = '', float $temperature = 0.7, ?int $maxTokens = null, ?array $tools = null): array
+    public function complete(array $messages, string $model = '', float $temperature = 0.7, ?int $maxTokens = null, ?array $tools = null, ?string $responseFormat = null): array
     {
         if (empty($tools)) {
             return $this->postChatCompletions([
@@ -53,13 +53,13 @@ class OllamaChatProvider implements ChatProviderInterface
                 'messages' => $messages,
                 'stream' => false,
                 'temperature' => $temperature,
-            ], $maxTokens);
+            ], $maxTokens, $responseFormat);
         }
 
-        return $this->completeWithTools($messages, $tools, $model, $temperature, $maxTokens);
+        return $this->completeWithTools($messages, $tools, $model, $temperature, $maxTokens, null, $responseFormat);
     }
 
-    public function completeWithTools(array $messages, array $tools, string $model = '', float $temperature = 0.7, ?int $maxTokens = null, ?string $toolChoice = null): array
+    public function completeWithTools(array $messages, array $tools, string $model = '', float $temperature = 0.7, ?int $maxTokens = null, ?string $toolChoice = null, ?string $responseFormat = null): array
     {
         $payload = [
             'model' => $model ?: $this->model,
@@ -76,11 +76,15 @@ class OllamaChatProvider implements ChatProviderInterface
             $payload['tool_choice'] = $toolChoice;
         }
 
-        return $this->postChatCompletions($payload, $maxTokens);
+        return $this->postChatCompletions($payload, $maxTokens, $responseFormat);
     }
 
-    protected function postChatCompletions(array $payload, ?int $maxTokens = null): array
+    protected function postChatCompletions(array $payload, ?int $maxTokens = null, ?string $responseFormat = null): array
     {
+        if ($responseFormat !== null) {
+            $payload['format'] = $this->mapResponseFormat($responseFormat);
+        }
+
         $request = Http::timeout($this->timeout)
             ->connectTimeout($this->connectTimeout)
             ->withHeaders([
@@ -95,6 +99,31 @@ class OllamaChatProvider implements ChatProviderInterface
             $response = $request->post("{$this->baseUrl}/api/chat", $payload);
         } catch (\Throwable $e) {
             throw new InfrastructureException('Ollama upstream request failed: '.$e->getMessage(), $e);
+        }
+
+        // Graceful fallback: if response_format not supported, retry without it
+        if ($responseFormat !== null && $response->failed()) {
+            $status = $response->status();
+            $body = $response->json();
+            $errorMsg = is_array($body) ? ($body['error'] ?? $body['message'] ?? '') : '';
+
+            if ($status === 400 && stripos($errorMsg, 'format') !== false) {
+                // Server doesn't support 'format' parameter; retry without it
+                unset($payload['format']);
+                try {
+                    $response = $request->post("{$this->baseUrl}/api/chat", $payload);
+                } catch (\Throwable $e) {
+                    throw new InfrastructureException('Ollama upstream request failed (retry): '.$e->getMessage(), $e);
+                }
+
+                if ($response->failed()) {
+                    $status = $response->status();
+                    if ($status >= 500) {
+                        throw new InfrastructureException($this->formatHttpError($response));
+                    }
+                    throw new ProviderRequestException($this->formatHttpError($response));
+                }
+            }
         }
 
         if ($response->failed()) {
@@ -135,6 +164,21 @@ class OllamaChatProvider implements ChatProviderInterface
         }
 
         return $data;
+    }
+
+    /**
+     * Map simple response format keys to Ollama API format.
+     *
+     * @param string $format 'json' or 'text'
+     * @return string
+     */
+    protected function mapResponseFormat(string $format): string
+    {
+        return match ($format) {
+            'json' => 'json',
+            'text' => '',
+            default => '',
+        };
     }
 
     protected function formatHttpError($response): string

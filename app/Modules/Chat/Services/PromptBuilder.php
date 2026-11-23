@@ -175,7 +175,7 @@ class PromptBuilder
     {
         $merged = array_merge([
             'current_date' => now()->toDateString(),
-            'user_language' => 'fa',
+            'user_language' => 'Persian',
             'conversation_summary' => '',
             'available_tools' => '',
         ], $variables);

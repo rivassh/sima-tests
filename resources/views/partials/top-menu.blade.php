@@ -3,14 +3,27 @@
         <span></span><span></span><span></span>
     </button>
     <div class="sima-menu" id="simaTopMenu">
-        <a href="/">داشبورد</a>
-        <a href="/profile">پروفایل</a>
-        <a href="/chat">گفتگو با دستیار</a>
-        <a href="/chat/history">سوابق گفتگو</a>
-        <a href="/hr/kanban">کانبان کاندیدها</a>
+        @auth
+            <a href="/" data-auth-required>داشبورد</a>
+            <a href="/profile" data-auth-required>پروفایل</a>
+            <a href="/chat" data-auth-required>گفتگو با دستیار</a>
+            <a href="/chat/history" data-auth-required>سوابق گفتگو</a>
+            @can('hr.view')
+                <a href="/hr/kanban" data-auth-required data-permission="hr.view">کانبان کاندیدها</a>
+            @endcan
+            @can('admin.access')
+                <a href="/admin/guardrails" data-auth-required data-permission="admin.access">مدیریت قوانین امنیتی</a>
+                <a href="/admin/chat/topics" data-auth-required data-permission="admin.access">مدیریت موضوعات گفتگو</a>
+            @endcan
+        @endauth
+        @guest
+            <a href="/chat" data-auth-required>گفتگو با دستیار</a>
+        @endguest
         <hr>
         <button class="item" type="button" id="simaOpenVersion">نسخه و تغییرات</button>
-        <a href="#" id="simaLogoutLink">خروج</a>
+        @auth
+            <a href="#" id="simaLogoutLink">خروج</a>
+        @endauth
         <div class="ver" id="simaVerLabel"></div>
     </div>
 </div>
@@ -164,6 +177,18 @@
   const firstBtn = document.getElementById('simaJumpFirst'); if (firstBtn && modalBody) firstBtn.addEventListener('click', function(){ modalBody.scrollTo({ top: modalBody.scrollHeight, behavior: 'smooth' }); });
   const lastBtn = document.getElementById('simaJumpLast'); if (lastBtn && modalBody) lastBtn.addEventListener('click', function(){ modalBody.scrollTo({ top: 0, behavior: 'smooth' }); });
   overlay.addEventListener('click', function(e){ if (e.target === overlay) overlay.classList.remove('open'); });
+  // Redirect guest clicks on protected links to the OTP login screen (/chat).
+  // Server-side rendering already omits unauthorized items; this is UX only.
+  document.addEventListener('click', function(e){
+    const target = e.target.closest('a[data-auth-required]');
+    if (!target) return;
+    e.preventDefault();
+    if (!localStorage.getItem(TOKEN_KEY)) {
+      window.location.href = '/chat';
+    } else {
+      window.location.href = target.getAttribute('href');
+    }
+  });
   (async function(){ try{ const d=await fetchVersionData(); const v=d&&d.version; const label=document.getElementById('simaVerLabel'); if(v&&label) label.textContent='نسخه: '+v; const badge=document.getElementById('simaVersionBadge'); if(v&&badge) badge.textContent=v; }catch(e){} })();
 })();
 </script>
