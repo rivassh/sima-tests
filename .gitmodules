@@ -14,3 +14,6 @@
 	path = tests
 	url = https://github.com/rivassh/sima-tests.git
 	active = true
+[submodule "blackbox-tests"]
+	path = blackbox-tests
+	url = https://github.com/rivassh/sima-blackbox-tests.git
