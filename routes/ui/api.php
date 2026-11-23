@@ -255,6 +255,8 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::get('chat/collect/status', [ChatController::class, 'getCollectStatus'])
                 ->name('chat.collect.status');
             // Conversation history endpoints (require authenticated user for access control)
+            Route::post('chat/conversations', [ChatController::class, 'createConversation'])
+                ->name('chat.conversations.create');
             Route::get('chat/conversations', [ChatController::class, 'conversations'])
                 ->name('chat.conversations');
             Route::get('chat/conversations/{conversationId}', [ChatController::class, 'conversationMessages'])

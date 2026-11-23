@@ -663,8 +663,18 @@ class ChatController extends Controller
             ], 404);
         }
 
-        // Access control: users can only read their own conversations
-        if ($userId === null || (string) $conversation->user_id !== $userId) {
+        // Access control: users can only read their own conversations.
+        // Guest-created conversations (user_id is null) are readable by slug_id
+        // so a guest can reload their chat across page reloads; the slug_id is
+        // unguessable, so this does not expose other guests' conversations.
+        if ($userId === null) {
+            if ($conversation->user_id !== null) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Conversation not found',
+                ], 404);
+            }
+        } elseif ((string) $conversation->user_id !== $userId) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Conversation not found',
@@ -853,6 +863,52 @@ class ChatController extends Controller
         return response()->json([
             'status' => 'success',
             'data' => $items,
+        ]);
+    }
+
+    /**
+     * Create a new conversation thread and return its identifiers.
+     *
+     * Returns both the integer `id` (for persistence via `conversation_id`)
+     * and the `slug_id` (UUID used for URL routing and localStorage keys).
+     * Guests create conversations with `user_id` = null.
+     *
+     * @OA\Post(
+     *     path="/api/v1/chat/conversations",
+     *     tags={"Chat"},
+     *     summary="Create conversation",
+     *     description="Create a new chat conversation thread and return its id and slug_id.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Response(
+     *         response=200,
+     *         description="Conversation created",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="status", type="string", example="success"),
+     *             @OA\Property(
+     *                 property="data",
+     *                 type="object",
+     *                 @OA\Property(property="id", type="integer", example=1),
+     *                 @OA\Property(property="slug_id", type="string", example="550e8400-e29b-41d4-a716-446655440000"),
+     *                 @OA\Property(property="created_at", type="string", format="date-time")
+     *             )
+     *         )
+     *     )
+     * )
+     */
+    public function createConversation(Request $request): JsonResponse
+    {
+        $conversation = ChatConversation::create([
+            'user_id' => $this->resolveUserId($request),
+            'title' => null,
+        ]);
+
+        return response()->json([
+            'status' => 'success',
+            'data' => [
+                'id' => (int) $conversation->id,
+                'slug_id' => $conversation->slug_id,
+                'created_at' => $conversation->created_at?->toIso8601String(),
+            ],
         ]);
     }
 

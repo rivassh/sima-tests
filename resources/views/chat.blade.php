@@ -1022,6 +1022,7 @@
 
     const CHAT_ID_STORAGE_PREFIX = 'sima_chat_';
     const CHAT_PATH_PREFIX = '/chat/';
+    const CHAT_CREATE_ENDPOINT = '/api/v1/chat/conversations';
     const INITIAL_CHAT_ID = @json($chatId ?? null);
 
     const messagesEl = document.getElementById('messages');
@@ -1048,11 +1049,13 @@
     let sending = false;
     let authToken = localStorage.getItem(TOKEN_KEY);
     let currentChatId = INITIAL_CHAT_ID || null;
+    let currentConversationDbId = null;
     let lastRequestPayload = null;
     let lastUserMessageText = '';
     let lastChatId = null;
     const responseRenderers = new Map();
     let toastTimer = null;
+    let chatCreatePromise = null;
 
     // --- Chat URL / persistence ---
     // NOTE: the message list variable is named `history`, so the History API
@@ -1106,6 +1109,66 @@
             window.history.pushState({ chatId: id }, '', target);
         }
         return id;
+    }
+
+    /**
+     * Create a DB-backed conversation and use its slug_id as the chat id.
+     *
+     * On success: sets currentChatId to the server slug_id, pushes the URL,
+     * and persists an empty array to localStorage under that key. Also stores
+     * the integer DB id in currentConversationDbId so subsequent completions
+     * requests can pass it as conversation_id for persistence.
+     *
+     * On failure (network/auth): falls back to a client-side UUID so the chat
+     * never blocks. The in-flight promise is cached to avoid duplicate calls
+     * from concurrent triggers (multiple tabs / rapid sends).
+     */
+    async function ensureServerChatId() {
+        if (currentChatId) {
+            return currentChatId;
+        }
+
+        if (chatCreatePromise) {
+            return chatCreatePromise;
+        }
+
+        chatCreatePromise = (async () => {
+            try {
+                const r = await fetch(CHAT_CREATE_ENDPOINT, {
+                    method: 'POST',
+                    headers: getAuthHeaders(),
+                });
+                if (!r.ok) {
+                    throw new Error('create failed: ' + r.status);
+                }
+                const j = await r.json();
+                const slug = j?.data?.slug_id;
+                const dbId = j?.data?.id;
+                if (!slug) {
+                    throw new Error('missing slug_id');
+                }
+
+                currentChatId = slug;
+                currentConversationDbId = dbId ?? null;
+                const target = CHAT_PATH_PREFIX + encodeURIComponent(slug);
+                if (window.location.pathname !== target) {
+                    window.history.pushState({ chatId: slug }, '', target);
+                }
+                try {
+                    localStorage.setItem(chatStorageKey(slug), '[]');
+                } catch (e) {
+                    // Storage unavailable or full: keep the conversation in memory only.
+                }
+                return slug;
+            } catch (e) {
+                // Fall back to a client-side UUID so chat never blocks.
+                return ensureChatId();
+            } finally {
+                chatCreatePromise = null;
+            }
+        })();
+
+        return chatCreatePromise;
     }
 
     function messagesFromHistory() {
@@ -2478,7 +2541,7 @@
         sendEl.disabled = true;
         inputEl.disabled = true;
 
-        ensureChatId();
+        await ensureServerChatId();
         const chatIdAtSend = currentChatId;
 
         history.push({ role: 'user', content: text });
@@ -2495,6 +2558,9 @@
             context_collection: TOPIC_COLLECTIONS[topicSelect?.value] || undefined,
             topic_slug: topicSelect?.value || undefined
         };
+        if (currentConversationDbId) {
+            requestPayload.conversation_id = currentConversationDbId;
+        }
         const progress = addProgressWidget(isCandidateSearch
             ? 'شرح شغل را به معیارهای ارزیابی تبدیل می‌کنم، پروفایل‌های کارجویان را جست‌وجو می‌کنم و شواهد هر معیار را بررسی می‌کنم...'
             : 'در حال بررسی اطلاعات مرتبط و آماده‌سازی پاسخ...',
@@ -2682,7 +2748,7 @@
         }
     });
 
-    document.getElementById('clear')?.addEventListener('click', () => {
+    document.getElementById('clear')?.addEventListener('click', async () => {
         const btn = document.getElementById('clear');
         if (btn.dataset.mode === 'login') {
             openAuthModal();
@@ -2690,15 +2756,11 @@
             if (confirm('آیا از پاک کردن تاریخچه مطمئن هستید؟')) {
                 history = [];
                 currentChatId = null;
-                // Generate a new unique chat ID and URL for the fresh conversation.
-                // This ensures every new chat gets its own address immediately,
-                // making it reachable via browser back/forward navigation.
-                const newId = (window.crypto && typeof window.crypto.randomUUID === 'function')
-                    ? window.crypto.randomUUID()
-                    : 'c-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
-                currentChatId = newId;
-                const target = CHAT_PATH_PREFIX + encodeURIComponent(newId);
-                window.history.pushState({ chatId: newId }, '', target);
+                currentConversationDbId = null;
+                chatCreatePromise = null;
+                // Create a DB-backed conversation so the fresh chat is
+                // addressable and persisted; falls back to client UUID on error.
+                await ensureServerChatId();
                 showEmptyState();
             }
         }
@@ -2765,14 +2827,11 @@
     // Assign a unique URL to every new chat session immediately.
     // If the user lands on /chat without a chat ID, generate one so the
     // conversation is addressable and supports browser back/forward navigation.
-    if (!chatIdFromPath(window.location.pathname) && !INITIAL_CHAT_ID) {
-        const newId = (window.crypto && typeof window.crypto.randomUUID === 'function')
-            ? window.crypto.randomUUID()
-            : 'c-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
-        currentChatId = newId;
-        const target = CHAT_PATH_PREFIX + encodeURIComponent(newId);
-        window.history.replaceState({ chatId: newId }, '', target);
-    }
+    (async function initChatId() {
+        if (!chatIdFromPath(window.location.pathname) && !INITIAL_CHAT_ID) {
+            await ensureServerChatId();
+        }
+    })();
 
     // Restore the conversation referenced by the URL (/chat/{id}), if any.
     const initialChatId = chatIdFromPath(window.location.pathname) || INITIAL_CHAT_ID;
