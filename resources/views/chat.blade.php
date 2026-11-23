@@ -955,7 +955,8 @@
     const TOKEN_KEY = 'sima_chat_token';
 
     const CHAT_ID_STORAGE_PREFIX = 'sima_chat_';
-    const CHAT_PATH_PREFIX = '/chat/';
+    const SIMA_PREFIX = (window.SIMA_PREFIX || '').replace(/\/+$/, '');
+    const CHAT_PATH_PREFIX = SIMA_PREFIX + '/chat/';
     const INITIAL_CHAT_ID = @json($chatId ?? null);
 
     const messagesEl = document.getElementById('messages');
@@ -996,12 +997,15 @@
     }
 
     function chatIdFromPath(pathname) {
-        const match = /^\/chat\/([^/?#]+)\/?$/.exec(pathname || '');
-        if (!match) return null;
+        const prefix = (window.SIMA_PREFIX || '').replace(/\/+$/, '');
+        const base = prefix + '/chat/';
+        if (!pathname || pathname.indexOf(base) !== 0) return null;
+        const rest = pathname.slice(base.length).replace(/[/?#].*$/, '');
+        if (!rest) return null;
         try {
-            return decodeURIComponent(match[1]);
+            return decodeURIComponent(rest);
         } catch (e) {
-            return match[1];
+            return rest;
         }
     }
 

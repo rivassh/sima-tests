@@ -122,17 +122,17 @@
                 فرم را انتخاب کنید و لینک تکمیل را برای این کارمند ارسال کنید. لینک ایمیل در لاگ ثبت می‌رسد.
             </div>
             <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                <select id="assignmentSelect" style="flex: 1; min-width: 250px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px;">
+                <select id="assignmentSelect" data-tour="assignment-select" style="flex: 1; min-width: 250px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px;">
                     <option value="">انتخاب فرم...</option>
                 </select>
-                <button id="sendLinkBtn" class="btn btn-primary" disabled>ارسال لینک تکمیل</button>
+                <button id="sendLinkBtn" data-tour="send-link-btn" class="btn btn-primary" disabled>ارسال لینک تکمیل</button>
                 <div id="sendLinkResult" style="font-size: 13px; color: var(--muted); margin-left: 12px;"></div>
             </div>
             <div id="sendLinkOutput" style="margin-top: 12px; padding: 12px; background: var(--brand-soft); border-radius: 8px; font-size: 13px; word-break: break-all; display: none;"></div>
         </div>
     </div>
 
-    <div id="content">
+    <div id="content" data-tour="file-content">
         <div class="empty">در حال بارگذاری پرونده…</div>
     </div>
 </main>
@@ -220,6 +220,7 @@
                         <h2>${esc(user.name || 'بدون نام')}</h2>
                         <div class="profile-sub">
                             <span dir="ltr">${esc(user.email || '—')}</span>
+                            <span dir="ltr">${esc(user.phone_number || '—')}</span>
                         </div>
                     </div>
                     <div>${latestHtml}</div>
@@ -247,7 +248,7 @@
 
     async function loadAssignments() {
         try {
-            const resp = await fetch('/api/v1/form-assignments?status=active&per_page=100', {
+            const resp = await fetch('/api/v1/hr/form-assignments?status=active&per_page=100', {
                 credentials: 'same-origin',
                 headers: { Accept: 'application/json' },
             });

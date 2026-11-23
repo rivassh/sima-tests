@@ -31,6 +31,46 @@ class FormSubmissionService
         ]);
     }
 
+    public function getOrCreateByPhone(string $phone, FormAssignment $assignment): FormSubmission
+    {
+        // Normalize to 98... format; also try 09... variant for users stored in
+        // local Iranian format (e.g. 09107870867).
+        $phone98 = $phone;
+        $phone09 = '0' . substr($phone98, 2);
+        $phonePlus = '+' . $phone98;
+
+        $submissionUserIds = FormSubmission::where('form_assignment_id', $assignment->id)->pluck('user_id');
+
+        $user = User::whereIn('phone_number', [$phone98, $phone09, $phonePlus])
+            ->where(function ($q) use ($assignment, $submissionUserIds) {
+                if ($assignment->assigned_to_type === FormAssignment::ASSIGNEE_USER) {
+                    $q->whereIn('id', $assignment->assigned_to_ids ?? [])
+                      ->orWhereIn('id', $submissionUserIds);
+                } else {
+                    $q->whereIn('id', $submissionUserIds);
+                }
+            })
+            ->first();
+
+        \Illuminate\Support\Facades\Log::info('getOrCreateByPhone', [
+            'phone98' => $phone98,
+            'phone09' => $phone09,
+            'assignment_id' => $assignment->id,
+            'assigned_to_type' => $assignment->assigned_to_type,
+            'assigned_to_ids' => $assignment->assigned_to_ids,
+            'submission_user_ids' => $submissionUserIds->all(),
+            'found_user_id' => $user?->id,
+        ]);
+
+        if (! $user) {
+            throw ValidationException::withMessages([
+                'phone' => 'This phone number is not authorized to access this form.',
+            ]);
+        }
+
+        return $this->getOrCreate($assignment, $user);
+    }
+
     public function saveDraft(FormSubmission $submission, array $data): FormSubmission
     {
         $submission->fill([

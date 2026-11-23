@@ -159,9 +159,14 @@ class FormAssignmentController extends Controller
 
         $user = User::findOrFail($validated['user_id']);
 
+        // Ensure the recipient can later access the form via phone verification:
+        // create (or reuse) a submission owned by them so getOrCreateByPhone
+        // accepts their phone number even if they are not in assigned_to_ids.
+        app(\App\Modules\HR\Services\FormSubmissionService::class)->getOrCreate($assignment, $user);
+
         Notification::send($user, new FormAssignmentNotification($assignment));
 
-        $link = rtrim((string) config('app.url'), '/').'/my-forms/'.$assignment->id;
+        $link = rtrim((string) config('app.url'), '/').'/hr/my-forms/'.$assignment->id;
 
         Log::info('FormAssignment: completion link sent', [
             'assignment_id' => $assignment->id,

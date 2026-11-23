@@ -338,7 +338,7 @@
         const btnStatus = document.querySelector(`[data-key="${key}"]`);
 
         try {
-            const resp = await fetch(`/admin/guardrails/${key}`, {
+            const resp = await fetch((window.SIMA_PREFIX || '') + `/admin/guardrails/${encodeURIComponent(key)}`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',

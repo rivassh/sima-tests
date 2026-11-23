@@ -115,6 +115,7 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::delete('departments/{id}', [DepartmentController::class, 'destroy']);
             Route::get('departments/{id}/employees', [DepartmentController::class, 'employees']);
             Route::get('stats', [App\Modules\HR\Http\Controllers\API\UserController::class, 'statsOverview']);
+            Route::get('stats/overview', [App\Modules\HR\Http\Controllers\API\UserController::class, 'statsOverview']);
 
             // Candidate management endpoints (search, filter, view)
             Route::get('candidates-stats', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'stats']);
@@ -219,17 +220,8 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::put('profile', [\App\Http\Controllers\ProfileController::class, 'update'])
                 ->name('profile.update');
 
-            // My forms (employee)
+            // My forms (employee) — Sanctum-authenticated only (lists all submissions)
             Route::get('my-forms', [MyFormsController::class, 'index']);
-            Route::get('my-forms/{assignmentId}', [MyFormsController::class, 'show']);
-            Route::post('my-forms/{assignmentId}/draft', [MyFormsController::class, 'saveDraft']);
-            Route::post('my-forms/{assignmentId}/submit', [MyFormsController::class, 'submit']);
-            Route::post('my-forms/{assignmentId}/files', [MyFormsController::class, 'uploadFile']);
-            Route::delete('my-forms/{assignmentId}/files/{fileId}', [MyFormsController::class, 'deleteFile']);
-
-            // ProcessMaker-backed flows (PM4 request/task linkage + resolution)
-            Route::post('my-forms/{assignmentId}/link-request', [MyFormsController::class, 'linkRequest']);
-            Route::get('my-forms/{assignmentId}/task', [MyFormsController::class, 'task']);
 
             // My personnel file (Req2 documents)
             Route::get('my-personnel-documents', [PersonnelFileController::class, 'myDocuments']);
@@ -288,6 +280,22 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
                 ->where('conversationId', '[0-9]+|[0-9a-fA-F-]{36}')
                 ->name('chat.conversation.messages');
         });
+
+        // My forms (employee) — accessible via form session (phone-verified) or Sanctum auth
+        Route::middleware(['form.session'])->group(function () {
+            Route::get('my-forms/{assignmentId}', [MyFormsController::class, 'show']);
+            Route::post('my-forms/{assignmentId}/draft', [MyFormsController::class, 'saveDraft']);
+            Route::post('my-forms/{assignmentId}/submit', [MyFormsController::class, 'submit']);
+            Route::post('my-forms/{assignmentId}/files', [MyFormsController::class, 'uploadFile']);
+            Route::delete('my-forms/{assignmentId}/files/{fileId}', [MyFormsController::class, 'deleteFile']);
+
+            // ProcessMaker-backed flows (PM4 request/task linkage + resolution)
+            Route::post('my-forms/{assignmentId}/link-request', [MyFormsController::class, 'linkRequest']);
+            Route::get('my-forms/{assignmentId}/task', [MyFormsController::class, 'task']);
+        });
+
+        // Public: phone verification entry point for form access (no auth required)
+        Route::post('my-forms/{assignmentId}/verify-phone', [MyFormsController::class, 'verifyPhone']);
     });
 
     // Talent acquisition endpoints
@@ -307,6 +315,7 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
         Route::delete('departments/{id}', [DepartmentController::class, 'destroy']);
         Route::get('departments/{id}/employees', [DepartmentController::class, 'employees']);
         Route::get('stats', [App\Modules\HR\Http\Controllers\API\UserController::class, 'statsOverview']);
+        Route::get('stats/overview', [App\Modules\HR\Http\Controllers\API\UserController::class, 'statsOverview']);
 
         // Candidate management endpoints (search, filter, view)
         Route::get('candidates-stats', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'stats']);

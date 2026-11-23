@@ -176,7 +176,7 @@
             <div class="empty-state">بارگذاری می‌شود...</div>
         </div>
         <div style="margin-top: .75rem; text-align: left;">
-            <a href="/hr/users" id="myPersonnelFileLink" style="color: var(--brand); text-decoration: none; font-size: .875rem;">مشاهده پرونده پرسنلی</a>
+            <a href="/hr/users" id="myPersonnelFileLink" data-tour="dashboard-personnel-link" style="color: var(--brand); text-decoration: none; font-size: .875rem;">مشاهده پرونده پرسنلی</a>
         </div>
     </div>
 
@@ -286,7 +286,7 @@
 
             const link = document.getElementById('myPersonnelFileLink');
             if (payload.user && payload.user.id) {
-                link.href = '/hr/personnel-file/' + payload.user.id;
+                link.href = (window.SIMA_PREFIX || '') + '/hr/personnel-file/' + payload.user.id;
             }
         } catch (e) {
             console.error('Personnel file fetch error:', e);

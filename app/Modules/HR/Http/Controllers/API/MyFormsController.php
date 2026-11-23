@@ -10,7 +10,9 @@ use App\Modules\HR\Services\FormSubmissionService;
 use App\Modules\HR\Services\PersonnelDocumentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class MyFormsController extends Controller
 {
@@ -20,7 +22,7 @@ class MyFormsController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $user = $request->user();
+        $user = $request->user('sanctum');
 
         $query = FormSubmission::query()
             ->with(['assignment', 'files'])
@@ -48,9 +50,72 @@ class MyFormsController extends Controller
         ]);
     }
 
+    public function verifyPhone(Request $request, string $assignmentId): JsonResponse
+    {
+        $validated = $request->validate([
+            'phone' => 'required|string',
+        ]);
+
+        $phone = $validated['phone'];
+        $normalized = $this->normalizePhone($phone);
+
+        if (! preg_match('/^98[0-9]{10,14}$/', $normalized)) {
+            return response()->json([
+                'success' => false,
+                'error' => 'invalid_phone',
+                'message' => 'Phone number must be a valid Iranian mobile number.',
+            ], 422);
+        }
+
+        $assignment = FormAssignment::findOrFail($assignmentId);
+
+        try {
+            $submission = $this->submissionService->getOrCreateByPhone($normalized, $assignment);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'error' => 'forbidden',
+                'message' => $e->errors()['phone'][0] ?? 'Not authorized to access this form.',
+            ], 403);
+        }
+
+        $user = $submission->user;
+        $token = Str::random(32);
+
+        cache()->put("form_session:{$token}", [
+            'user_id' => $user->id,
+            'assignment_id' => $assignment->id,
+        ], now()->addMinutes(30));
+
+        return response()->json([
+            'success' => true,
+            'form_session_token' => $token,
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'phone_number' => $user->phone_number,
+            ],
+        ]);
+    }
+
+    private function normalizePhone(string $phone): string
+    {
+        $digits = preg_replace('/\D+/', '', $phone);
+
+        if (str_starts_with($digits, '09')) {
+            return '98' . substr($digits, 1);
+        }
+
+        if (str_starts_with($digits, '+98')) {
+            return substr($digits, 1);
+        }
+
+        return $digits;
+    }
+
     public function show(Request $request, string $assignmentId): JsonResponse
     {
-        $user = $request->user();
+        $user = $request->user('sanctum');
         $assignment = FormAssignment::findOrFail($assignmentId);
 
         $submission = $this->submissionService->getOrCreate($assignment, $user);
@@ -64,7 +129,7 @@ class MyFormsController extends Controller
 
     public function saveDraft(Request $request, string $assignmentId): JsonResponse
     {
-        $user = $request->user();
+        $user = $request->user('sanctum');
         $assignment = FormAssignment::findOrFail($assignmentId);
         $submission = $this->submissionService->getOrCreate($assignment, $user);
 
@@ -82,7 +147,7 @@ class MyFormsController extends Controller
 
     public function submit(Request $request, string $assignmentId): JsonResponse
     {
-        $user = $request->user();
+        $user = $request->user('sanctum');
         $assignment = FormAssignment::findOrFail($assignmentId);
         $submission = $this->submissionService->getOrCreate($assignment, $user);
 
@@ -100,6 +165,11 @@ class MyFormsController extends Controller
             ], 422);
         }
 
+        $token = $request->header('X-Form-Session');
+        if ($token) {
+            cache()->forget("form_session:{$token}");
+        }
+
         return response()->json([
             'data' => $submission,
         ]);
@@ -107,7 +177,7 @@ class MyFormsController extends Controller
 
     public function uploadFile(Request $request, string $assignmentId): JsonResponse
     {
-        $user = $request->user();
+        $user = $request->user('sanctum');
         $assignment = FormAssignment::findOrFail($assignmentId);
         $submission = $this->submissionService->getOrCreate($assignment, $user);
 
@@ -130,7 +200,7 @@ class MyFormsController extends Controller
 
     public function deleteFile(Request $request, string $assignmentId, string $fileId): JsonResponse
     {
-        $user = $request->user();
+        $user = $request->user('sanctum');
         $assignment = FormAssignment::findOrFail($assignmentId);
         $submission = $this->submissionService->getOrCreate($assignment, $user);
 
@@ -144,7 +214,7 @@ class MyFormsController extends Controller
 
     public function linkRequest(Request $request, string $assignmentId): JsonResponse
     {
-        $user = $request->user();
+        $user = $request->user('sanctum');
         $assignment = FormAssignment::findOrFail($assignmentId);
         $submission = $this->submissionService->getOrCreate($assignment, $user);
 
@@ -169,7 +239,7 @@ class MyFormsController extends Controller
 
     public function task(Request $request, string $assignmentId): JsonResponse
     {
-        $user = $request->user();
+        $user = $request->user('sanctum');
         $assignment = FormAssignment::findOrFail($assignmentId);
         $submission = $this->submissionService->getOrCreate($assignment, $user);
 
@@ -185,7 +255,7 @@ class MyFormsController extends Controller
 
     public function documents(Request $request, string $assignmentId): JsonResponse
     {
-        $user = $request->user();
+        $user = $request->user('sanctum');
         $assignment = FormAssignment::findOrFail($assignmentId);
         $submission = $this->submissionService->getOrCreate($assignment, $user);
 
@@ -198,7 +268,7 @@ class MyFormsController extends Controller
 
     public function uploadDocument(Request $request, string $assignmentId): JsonResponse
     {
-        $user = $request->user();
+        $user = $request->user('sanctum');
         $assignment = FormAssignment::findOrFail($assignmentId);
         $submission = $this->submissionService->getOrCreate($assignment, $user);
 
@@ -223,7 +293,7 @@ class MyFormsController extends Controller
 
     public function deleteDocument(Request $request, string $assignmentId, string $documentId): JsonResponse
     {
-        $user = $request->user();
+        $user = $request->user('sanctum');
         $assignment = FormAssignment::findOrFail($assignmentId);
         $submission = $this->submissionService->getOrCreate($assignment, $user);
 

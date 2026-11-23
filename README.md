@@ -123,6 +123,7 @@ The PHPUnit configuration uses an in-memory SQLite database for automated tests 
 - [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) — deployment notes and operational guidance
 - [QUICK_START_QA_TESTS.md](QUICK_START_QA_TESTS.md) — browser-based QA checklist and smoke flows
 - [CHANGELOG.md](CHANGELOG.md) — notable project changes
+- [Project Timeline & Roadmap](docs/timeline.html) — HTML Gantt-style schedule with weekly ≤2h tasks, Review/QA/R&D cadence, and milestones M1–M3
 
 ## Contributing
 

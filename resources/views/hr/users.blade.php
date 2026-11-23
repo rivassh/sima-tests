@@ -95,7 +95,7 @@
     </div>
 
     <div class="table-wrapper">
-        <table>
+        <table data-tour="users-table">
             <thead>
                 <tr>
                     <th>کارمند</th>
@@ -160,7 +160,7 @@
                         <td dir="ltr" class="muted">${esc(user.email)}</td>
                         <td>${esc(dept)}</td>
                         <td>${esc(user.status || '—')}</td>
-                        <td><a class="btn" href="/hr/personnel-file/${encodeURIComponent(user.id)}">مشاهده پرونده</a></td>
+                        <td><a class="btn" href="/hr/personnel-file/${encodeURIComponent(user.id)}">مشاهده پرونده</a> <a class="btn" href="/hr/users/${encodeURIComponent(user.id)}/edit">ویرایش</a></td>
                     </tr>`;
                 }).join('');
             }

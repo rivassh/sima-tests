@@ -69,6 +69,7 @@ class UserController extends Controller
             'hire_date' => 'nullable|date',
             'employment_type' => 'nullable|in:full_time,part_time,contract,intern',
             'status' => 'nullable|in:active,inactive,on_leave,terminated',
+            'phone_number' => 'nullable|string|max:20',
         ]);
 
         $user = HRUser::create([
@@ -80,6 +81,7 @@ class UserController extends Controller
             'hire_date' => $validated['hire_date'] ?? null,
             'employment_type' => $validated['employment_type'] ?? 'full_time',
             'status' => $validated['status'] ?? 'active',
+            'phone_number' => $validated['phone_number'] ?? null,
         ]);
 
         return response()->json([
@@ -92,6 +94,7 @@ class UserController extends Controller
                 'manager_id' => $user->manager_id,
                 'status' => $user->status,
                 'employment_type' => $user->employment_type,
+                'phone_number' => $user->phone_number,
             ],
         ], 201);
     }
@@ -131,6 +134,7 @@ class UserController extends Controller
                 'employment_type' => $user->employment_type,
                 'status' => $user->status,
                 'created_at' => $user->created_at,
+                'phone_number' => $user->phone_number,
             ],
         ]);
     }
@@ -158,6 +162,7 @@ class UserController extends Controller
             'hire_date' => 'nullable|date',
             'employment_type' => 'sometimes|in:full_time,part_time,contract,intern',
             'status' => 'sometimes|in:active,inactive,on_leave,terminated',
+            'phone_number' => 'sometimes|nullable|string|max:20',
         ]);
 
         $user->update($validated);
@@ -172,6 +177,7 @@ class UserController extends Controller
                 'manager_id' => $user->manager_id,
                 'status' => $user->status,
                 'employment_type' => $user->employment_type,
+                'phone_number' => $user->phone_number,
             ],
         ]);
     }

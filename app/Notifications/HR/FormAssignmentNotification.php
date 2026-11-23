@@ -52,7 +52,7 @@ class FormAssignmentNotification extends BaseNotification
 
     public function toMail(mixed $notifiable): MailMessage
     {
-        $url = rtrim((string) config('app.url'), '/').'/my-forms/'.$this->assignment->id;
+        $url = rtrim((string) config('app.url'), '/').'/hr/my-forms/'.$this->assignment->id;
         $dueDate = optional($this->assignment->due_date)->toDateString();
         $webEntryUrl = null;
 

@@ -56,4 +56,13 @@ Boost replaces these bootstrap instructions with guidelines tailored to the appl
 - Format version sections as `## [X.Y.Z] - YYYY-MM-DD`.
 - Include an `[Unreleased]` section at the top for changes not yet released.
 - Changelog entries must describe both the "what" and the "why", including the root cause for fixes.
+
+## Performance & Roadmap Update Rule (Pre-Commit)
+
+Every commit that introduces a meaningful change (fix, feature, refactor, config change, or performance change) **must** update both of the following files before the commit is created:
+
+1. `PERFORMANCE_AND_ROADMAP.md` — adjust completion percentages in Section 4 to reflect the new state; add new known issues or mark resolved ones in Section 3; link each entry to the specific file path and line number where applicable.
+2. `CHANGELOG.md` — follow the Changelog Rules above (Keep a Changelog standards, `[Unreleased]` section, `### Added` / `### Changed` / `### Fixed` / etc., file path + line links, what + why + root cause).
+
+Failure to update these files blocks the commit.
 </laravel-boost-guidelines>

@@ -46,6 +46,11 @@ Route::middleware('ensureOtp')->group(function () {
             return view('hr.users');
         })->name('hr.users');
 
+        Route::get('users/{user}/edit', function ($user) {
+            $u = \App\Modules\HR\Models\User::findOrFail($user);
+            return view('hr.user-edit', ['user' => $u]);
+        })->name('hr.users.edit');
+
         Route::get('personnel-file/{userId}', function (string $userId) {
             return view('hr.personnel-file', ['userId' => (int) $userId]);
         })->whereNumber('userId')->name('hr.personnel-file');
@@ -92,3 +97,7 @@ Route::middleware('ensureOtp')->group(function () {
         Route::post('guardrails/{key}', [GuardrailSettingsController::class, 'update'])->name('admin.guardrails.update');
     });
 });
+
+Route::get('hr/my-forms/{assignmentId}', function (string $assignmentId) {
+    return view('hr.my-form', ['assignmentId' => $assignmentId]);
+})->name('hr.my-forms');

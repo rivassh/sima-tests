@@ -62,6 +62,11 @@ class ApiAuthMiddleware
             return true;
         }
 
+        // HR form-assignments read endpoint — needed by personnel-file page
+        if ($request->is('api/v1/hr/form-assignments') || $request->is('api/v1/hr/form-assignments/*')) {
+            return true;
+        }
+
         return false;
     }
 }
