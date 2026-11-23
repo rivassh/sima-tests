@@ -2,7 +2,7 @@
 
 namespace App\Modules\Chat\Services;
 
-use App\Modules\Chat\Services\GuardrailSettingsManager;
+use App\Modules\Chat\Services\TopicAwareGuardrailManager;
 
 /**
  * Sanitizes tool results before they are sent back to the model.
@@ -30,7 +30,7 @@ class ToolSanitizer
     ];
 
     public function __construct(
-        protected GuardrailSettingsManager $guardrails
+        protected TopicAwareGuardrailManager $guardrails
     ) {}
 
     /**
@@ -38,11 +38,12 @@ class ToolSanitizer
      *
      * @param  array<string, mixed>  $result
      * @param  string|null  $intent  Current conversation intent for guardrail context
+     * @param  string|null  $topicSlug  Current topic slug for per-topic guardrails
      * @return array<string, mixed>
      */
-    public function sanitize(array $result, ?string $intent = null): array
+    public function sanitize(array $result, ?string $intent = null, ?string $topicSlug = null): array
     {
-        $sendableToLlm = $this->guardrails->isEnabled('candidate_name_sendable_to_llm', $intent);
+        $sendableToLlm = $this->guardrails->isEnabledForTopic('candidate_name_sendable_to_llm', $topicSlug, $intent);
 
         return $this->sanitizeRecursive($result, $sendableToLlm);
     }
@@ -52,11 +53,12 @@ class ToolSanitizer
      *
      * @param  string  $content
      * @param  string|null  $intent  Current conversation intent for guardrail context
+     * @param  string|null  $topicSlug  Current topic slug for per-topic guardrails
      * @return string
      */
-    public function sanitizeForDisplay(string $content, ?string $intent = null): string
+    public function sanitizeForDisplay(string $content, ?string $intent = null, ?string $topicSlug = null): string
     {
-        $displayable = $this->guardrails->isEnabled('candidate_name_displayable', $intent);
+        $displayable = $this->guardrails->isEnabledForTopic('candidate_name_displayable', $topicSlug, $intent);
 
         if (! $displayable) {
             $content = $this->redactCandidateNames($content);

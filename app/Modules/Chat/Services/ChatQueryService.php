@@ -276,7 +276,7 @@ class ChatQueryService
                 }
 
                 $answer = $this->formatDomainToolResult($provider->domain(), $intentName, $profile, $result);
-                $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+                $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
 
                 $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, [
                     'intent' => $intentName,
@@ -314,7 +314,7 @@ class ChatQueryService
         $jobPostResponse = $this->tryDeterministicJobPostResponse($intent, $messages, $topicSlug);
         if ($jobPostResponse !== null) {
             $answer = $jobPostResponse['answer'];
-            $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+            $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
             $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, array_merge([
                 'intent' => $intentName,
                 'channel' => 'completions',
@@ -512,7 +512,7 @@ class ChatQueryService
                     'round' => $round,
                 ]);
 
-                $sanitizedResult = $this->sanitizer->sanitize($result, $intentName);
+                $sanitizedResult = $this->sanitizer->sanitize($result, $intentName, $topicSlug);
 
                 $executedToolCalls[] = [
                     'id' => $toolCall['id'] ?? '',
@@ -653,7 +653,7 @@ class ChatQueryService
         }
 
         $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
-        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
         if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
@@ -667,6 +667,8 @@ class ChatQueryService
             return response()->json([
                 'status' => 'error',
                 'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
+                'trace_id' => $traceId,
+                'span_id' => $spanId,
             ], 502);
         }
 
@@ -782,7 +784,7 @@ class ChatQueryService
         $jobPostResponse = $this->tryDeterministicJobPostResponse($intent, $messages, $topicSlug);
         if ($jobPostResponse !== null) {
             $answer = $jobPostResponse['answer'];
-            $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+            $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
             $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, array_merge([
                 'intent' => $intentName,
                 'channel' => 'completions',
@@ -830,7 +832,7 @@ class ChatQueryService
         }
 
         $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
-        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
         if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
@@ -842,6 +844,8 @@ class ChatQueryService
             return response()->json([
                 'status' => 'error',
                 'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
+                'trace_id' => $traceId,
+                'span_id' => $spanId,
             ], 502);
         }
         $this->history->persist($messages, $stored, $conversation, (string) $sanitizedAnswer, [
@@ -857,7 +861,7 @@ class ChatQueryService
             'model' => $model,
         ]);
 
-        return $this->formatResponse($response, $model, (int) $conversation->id);
+        return $this->formatResponse($response, $model, (int) $conversation->id, [], $traceId);
     }
 
     /**
@@ -867,6 +871,7 @@ class ChatQueryService
     {
         $intent = $this->llmClassifier->classify($messages);
         $intentName = $intent['intent'] ?? 'chat';
+        $topicSlug = null;
 
         $conversation = $this->history->resolveConversation($conversationId, $userId);
         $stored = $this->history->recentMessages((int) $conversation->id);
@@ -889,7 +894,7 @@ class ChatQueryService
         $jobPostResponse = $this->tryDeterministicJobPostResponse($intent, $messages);
         if ($jobPostResponse !== null) {
             $answer = $jobPostResponse['answer'];
-            $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+            $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
             $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, array_merge([
                 'intent' => $intentName,
                 'channel' => 'query',
@@ -936,11 +941,13 @@ class ChatQueryService
             }
 
             $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
-            $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+            $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
             if ($sanitizedAnswer === '') {
                 return response()->json([
                     'status' => 'error',
                     'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
+                    'trace_id' => $traceId,
+                    'span_id' => $spanId,
                 ], 502);
             }
             $this->history->persist($messages, $stored, $conversation, (string) $sanitizedAnswer, [
@@ -948,7 +955,7 @@ class ChatQueryService
                 'channel' => 'query',
             ]);
 
-            return $this->formatResponse($response, $model, (int) $conversation->id);
+            return $this->formatResponse($response, $model, (int) $conversation->id, [], $traceId);
         }
 
         $query = $lastUserMessage['content'] ?? '';
@@ -994,7 +1001,7 @@ class ChatQueryService
         }
 
         $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
-        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
         if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
@@ -1006,6 +1013,8 @@ class ChatQueryService
             return response()->json([
                 'status' => 'error',
                 'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
+                'trace_id' => $traceId,
+                'span_id' => $spanId,
             ], 502);
         }
         $this->history->persist($messages, $stored, $conversation, (string) $sanitizedAnswer, [
@@ -1271,7 +1280,7 @@ class ChatQueryService
         ]);
 
         $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
-        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intent['intent'] ?? 'chat');
+        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intent['intent'] ?? 'chat', $topicSlug);
         if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
@@ -1285,6 +1294,8 @@ class ChatQueryService
             return response()->json([
                 'status' => 'error',
                 'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
+                'trace_id' => $traceId,
+                'span_id' => $spanId,
             ], 502);
         }
 
@@ -1584,15 +1595,15 @@ class ChatQueryService
                 try {
                     $response = $this->llmProvider->complete($messages, $model, $temperature, $maxTokens);
                 } catch (\Throwable $e) {
-                    yield ['event' => 'error', 'data' => ['message' => 'LLM request failed: '.$e->getMessage()]];
+                    yield ['event' => 'error', 'data' => ['message' => 'LLM request failed: '.$e->getMessage(), 'trace_id' => $traceId]];
 
                     return;
                 }
 
                 $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
-                $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+                $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
                 if ($sanitizedAnswer === '') {
-                    yield ['event' => 'error', 'data' => ['message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.']];
+                    yield ['event' => 'error', 'data' => ['message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.', 'trace_id' => $traceId]];
 
                     return;
                 }
@@ -1676,11 +1687,11 @@ class ChatQueryService
                     try {
                         $result = $this->toolRegistry->call($toolCall['name'], $toolCall['arguments'], $authContext);
                     } catch (ToolAuthorizationException $e) {
-                        yield ['event' => 'error', 'data' => ['message' => $e->getMessage()]];
+                        yield ['event' => 'error', 'data' => ['message' => $e->getMessage(), 'trace_id' => $traceId]];
 
                         return;
                     } catch (\Throwable $e) {
-                        yield ['event' => 'error', 'data' => ['message' => 'Tool execution failed: '.$e->getMessage()]];
+                        yield ['event' => 'error', 'data' => ['message' => 'Tool execution failed: '.$e->getMessage(), 'trace_id' => $traceId]];
 
                         return;
                     }
@@ -1693,7 +1704,7 @@ class ChatQueryService
                     ]];
 
                     $answer = $this->formatDomainToolResult($provider->domain(), $intentName, $profile, $result);
-                    $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+                    $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
                     $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, [
                         'intent' => $intentName,
                         'channel' => 'completions',
@@ -1735,7 +1746,7 @@ class ChatQueryService
             $jobPostResponse = $this->tryDeterministicJobPostResponse($classification, $messages, $topicSlug);
             if ($jobPostResponse !== null) {
                 $answer = $jobPostResponse['answer'];
-                $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+                $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
                 $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, array_merge([
                     'intent' => $intentName,
                     'channel' => 'completions',
@@ -1786,7 +1797,7 @@ class ChatQueryService
                 }
             }
         } catch (\Throwable $e) {
-            yield ['event' => 'error', 'data' => ['message' => 'Failed to initialize conversation: '.$e->getMessage()]];
+            yield ['event' => 'error', 'data' => ['message' => 'Failed to initialize conversation: '.$e->getMessage(), 'trace_id' => $traceId]];
 
             return;
         }
@@ -1796,7 +1807,7 @@ class ChatQueryService
         try {
             $response = $this->llmProvider->completeWithTools($enhancedMessages, $tools, $model, $temperature, $maxTokens, $toolChoice);
         } catch (\Throwable $e) {
-            yield ['event' => 'error', 'data' => ['message' => 'LLM request failed: '.$e->getMessage()]];
+            yield ['event' => 'error', 'data' => ['message' => 'LLM request failed: '.$e->getMessage(), 'trace_id' => $traceId]];
 
             return;
         }
@@ -1898,7 +1909,7 @@ class ChatQueryService
                             'validation_outcome' => 'unauthorized',
                         ]);
 
-                        yield ['event' => 'error', 'data' => ['error' => 'tool_unauthorized', 'message' => $e->getMessage()]];
+                        yield ['event' => 'error', 'data' => ['error' => 'tool_unauthorized', 'message' => $e->getMessage(), 'trace_id' => $traceId]];
 
                         return;
                     } catch (UnknownToolException $e) {
@@ -1927,7 +1938,7 @@ class ChatQueryService
                             'validation_outcome' => 'domain_error',
                         ]);
 
-                        yield ['event' => 'error', 'data' => ['error' => 'tool_execution_failed', 'message' => 'Tool execution failed.']];
+                        yield ['event' => 'error', 'data' => ['error' => 'tool_execution_failed', 'message' => 'Tool execution failed.', 'trace_id' => $traceId]];
 
                         return;
                     }
@@ -1938,7 +1949,7 @@ class ChatQueryService
                 $lastToolName = $name;
                 $lastValidationOutcome = $validationOutcome;
 
-                $sanitizedResult = $this->sanitizer->sanitize($result, $intentName);
+                $sanitizedResult = $this->sanitizer->sanitize($result, $intentName, $topicSlug);
                 $classification = $this->toolRegistry->classifications()[$name] ?? 'unknown';
 
                 $this->observability->emit('chat.tool.execution', [
@@ -2019,6 +2030,7 @@ class ChatQueryService
                     yield ['event' => 'error', 'data' => [
                         'error' => 'validation_failed',
                         'message' => 'Tool call validation failed after the configured number of attempts.',
+                        'trace_id' => $traceId,
                     ]];
 
                     return;
@@ -2043,7 +2055,7 @@ class ChatQueryService
                     'validation_outcome' => $lastValidationOutcome,
                 ]);
 
-                yield ['event' => 'error', 'data' => ['message' => 'LLM tool loop failed: '.$e->getMessage()]];
+                yield ['event' => 'error', 'data' => ['message' => 'LLM tool loop failed: '.$e->getMessage(), 'trace_id' => $traceId]];
 
                 return;
             }
@@ -2092,6 +2104,7 @@ class ChatQueryService
                 yield ['event' => 'error', 'data' => [
                     'error' => 'tool_loop_limit',
                     'message' => 'Tool execution exceeded the configured maximum number of rounds.',
+                    'trace_id' => $traceId,
                 ]];
 
                 return;
@@ -2101,7 +2114,7 @@ class ChatQueryService
         yield $this->statusEvent('finalizing', 'در حال نوشتن پاسخ...');
 
         $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
-        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
         if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
@@ -2112,7 +2125,7 @@ class ChatQueryService
                 'validation_outcome' => $lastValidationOutcome,
             ]);
 
-            yield ['event' => 'error', 'data' => ['message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.']];
+            yield ['event' => 'error', 'data' => ['message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.', 'trace_id' => $traceId]];
 
             return;
         }
@@ -2213,10 +2226,13 @@ class ChatQueryService
             $stored = $this->history->recentMessages((int) $conversation->id);
             $messages = $this->history->merge($messages, $stored);
         } catch (\Throwable $e) {
-            yield ['event' => 'error', 'data' => ['message' => 'Failed to resolve conversation: '.$e->getMessage()]];
+            yield ['event' => 'error', 'data' => ['message' => 'Failed to resolve conversation: '.$e->getMessage(), 'trace_id' => $traceId]];
 
             return;
         }
+
+        $traceId = $this->observability->generateTraceId();
+        $spanId = $this->observability->generateSpanId();
 
         $classification = $this->llmClassifier->classify($messages);
         $intentName = $classification['intent'] ?? 'chat';
@@ -2226,7 +2242,7 @@ class ChatQueryService
         $jobPostResponse = $this->tryDeterministicJobPostResponse($classification, $messages, $topicSlug);
         if ($jobPostResponse !== null) {
             $answer = $jobPostResponse['answer'];
-            $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+            $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
             $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, array_merge([
                 'intent' => $intentName,
                 'channel' => 'completions',
@@ -2266,15 +2282,15 @@ class ChatQueryService
             $response = $this->llmProvider->complete($enhancedMessages, $model, $temperature, $maxTokens);
         } catch (\Throwable $e) {
             Log::warning('Chat LLM stream completion failed', ['error' => $e->getMessage(), 'model' => $model, 'intent' => $intentName]);
-            yield ['event' => 'error', 'data' => ['message' => 'LLM request failed: '.$e->getMessage()]];
+            yield ['event' => 'error', 'data' => ['message' => 'LLM request failed: '.$e->getMessage(), 'trace_id' => $traceId]];
 
             return;
         }
 
         $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
-        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName);
+        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
         if ($sanitizedAnswer === '') {
-            yield ['event' => 'error', 'data' => ['message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.']];
+            yield ['event' => 'error', 'data' => ['message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.', 'trace_id' => $traceId]];
 
             return;
         }
@@ -2431,7 +2447,7 @@ class ChatQueryService
         }
 
         $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
-        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intent['intent'] ?? 'chat');
+        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intent['intent'] ?? 'chat', $topicSlug);
         if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
@@ -2443,6 +2459,8 @@ class ChatQueryService
             return response()->json([
                 'status' => 'error',
                 'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
+                'trace_id' => $traceId,
+                'span_id' => $spanId,
             ], 500);
         }
 
@@ -2524,13 +2542,13 @@ class ChatQueryService
                 'error_type' => get_class($e),
             ]);
 
-            yield ['event' => 'error', 'data' => ['message' => 'LLM request failed: '.$e->getMessage()]];
+            yield ['event' => 'error', 'data' => ['message' => 'LLM request failed: '.$e->getMessage(), 'trace_id' => $traceId]];
 
             return;
         }
 
         $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
-        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intent['intent'] ?? 'chat');
+        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intent['intent'] ?? 'chat', $topicSlug);
         if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
@@ -2539,7 +2557,7 @@ class ChatQueryService
                 'model' => $model,
             ]);
 
-            yield ['event' => 'error', 'data' => ['message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.']];
+            yield ['event' => 'error', 'data' => ['message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.', 'trace_id' => $traceId]];
 
             return;
         }
@@ -2702,13 +2720,14 @@ class ChatQueryService
         }
     }
 
-    protected function formatResponse(array $response, string $model, ?int $conversationId = null, array $executedToolCalls = []): JsonResponse
+    protected function formatResponse(array $response, string $model, ?int $conversationId = null, array $executedToolCalls = [], ?string $traceId = null): JsonResponse
     {
         $content = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
         if ($content === '') {
             return response()->json([
                 'status' => 'error',
                 'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
+                'trace_id' => $traceId,
             ], 502);
         }
 

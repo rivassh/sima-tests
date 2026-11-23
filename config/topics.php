@@ -17,6 +17,68 @@ return [
                 'تعداد متقاضیان آگهی X چقدر است؟',
                 'کارجویان مرتبط با مهندسی مکانیک را پیدا کن',
             ],
+            // Per-topic guardrail overrides (boolean enable/disable per guardrail)
+            'guardrail_config' => [
+                'pii_enabled' => true,
+                'toxicity_enabled' => true,
+                'language_enabled' => true,
+                'faq_enabled' => false,
+                'cost_guard_enabled' => true,
+                'injection_enabled' => true,
+                'candidate_names_enabled' => true,
+            ],
+            // Per-topic guardrail RULES (patterns, regex, etc.) - merged with global rules
+            'guardrail_rules' => [
+                'pii_enabled' => [
+                    'patterns' => ['custom-pii-pattern'],
+                ],
+                'injection_enabled' => [
+                    'allowed_intents' => ['safe_intent'],
+                ],
+            ],
+            // Chat actions panel config
+            'chat_actions_config' => [
+                'stat_chips' => [
+                    [
+                        'key' => 'candidates',
+                        'label' => 'کارجو',
+                        'icon' => 'users',
+                        'endpoint' => '/api/v1/chat/stats?type=candidates',
+                        'refresh_interval' => 30000,
+                    ],
+                    [
+                        'key' => 'hr',
+                        'label' => 'کارمند',
+                        'icon' => 'building',
+                        'endpoint' => '/api/v1/chat/stats?type=hr',
+                        'refresh_interval' => 60000,
+                        'sub_label_key' => 'departments',
+                    ],
+                ],
+                'action_buttons' => [
+                    [
+                        'key' => 'collect-jobvision',
+                        'label' => 'دریافت داده و رزومه‌های جدید از JobVision',
+                        'icon' => 'download-cloud',
+                        'action' => 'collect-jobvision',
+                        'requires_permission' => 'hr.candidates.collect',
+                        'confirm' => true,
+                        'confirm_message' => 'آیا از دریافت داده و رزومه‌های جدید JobVision مطمئن هستید؟',
+                    ],
+                    [
+                        'key' => 'sync',
+                        'label' => 'همگام‌سازی (Sync)',
+                        'icon' => 'refresh-cw',
+                        'action' => 'sync',
+                        'requires_permission' => 'hr.sync',
+                    ],
+                ],
+                'panel' => [
+                    'title' => 'configure_settings',
+                    'collapsible' => true,
+                    'default_open' => false,
+                ],
+            ],
         ],
 
         'test' => [
@@ -33,6 +95,25 @@ return [
                 'What is in the test collection?',
                 'Show me test documents.',
             ],
+            'guardrail_config' => [
+                'pii_enabled' => true,
+                'toxicity_enabled' => true,
+                'language_enabled' => true,
+                'faq_enabled' => false,
+                'cost_guard_enabled' => true,
+                'injection_enabled' => true,
+                'candidate_names_enabled' => false,
+            ],
+            'guardrail_rules' => [],
+            'chat_actions_config' => [
+                'stat_chips' => [],
+                'action_buttons' => [],
+                'panel' => [
+                    'title' => 'configure_settings',
+                    'collapsible' => true,
+                    'default_open' => false,
+                ],
+            ],
         ],
 
         'health' => [
@@ -46,8 +127,45 @@ return [
             'prompt_classifier_slug' => 'classifier.intent',
             'allowed_tools' => ['retrieve_context', 'vector_search', 'hybrid_search'],
             'examples' => [
-                'مقالات سلامتی چیست؟',
+                'Reach more health articles',
                 'نمایش اسناد مرتبط با درمان',
+            ],
+            'guardrail_config' => [
+                'pii_enabled' => true,
+                'toxicity_enabled' => true,
+                'language_enabled' => true,
+                'faq_enabled' => false,
+                'cost_guard_enabled' => true,
+                'injection_enabled' => true,
+                'candidate_names_enabled' => false,
+            ],
+            'guardrail_rules' => [],
+            'chat_actions_config' => [
+                'stat_chips' => [
+                    [
+                        'key' => 'health_articles',
+                        'label' => 'Reach more health articles',
+                        'icon' => 'file-text',
+                        'endpoint' => '/api/v1/chat/stats?type=health_articles',
+                        'refresh_interval' => 60000,
+                    ],
+                ],
+                'action_buttons' => [
+                    [
+                        'key' => 'refresh-health-index',
+                        'label' => 'بروزرسانی ایندکس سلامتی',
+                        'icon' => 'refresh-cw',
+                        'action' => 'refresh-health-index',
+                        'requires_permission' => 'admin.health.index',
+                        'confirm' => true,
+                        'confirm_message' => 'ایندکس سلامتی بروز شود؟',
+                    ],
+                ],
+                'panel' => [
+                    'title' => 'configure_settings',
+                    'collapsible' => true,
+                    'default_open' => false,
+                ],
             ],
         ],
 
@@ -65,6 +183,25 @@ return [
                 'شرکت چه خدمات‌ای ارائه می‌دهد؟',
                 'آدرس و تماس شرکت چیست؟',
                 'شرکت چه زمانی راه‌اندازی شد؟',
+            ],
+            'guardrail_config' => [
+                'pii_enabled' => true,
+                'toxicity_enabled' => true,
+                'language_enabled' => true,
+                'faq_enabled' => false,
+                'cost_guard_enabled' => true,
+                'injection_enabled' => true,
+                'candidate_names_enabled' => false,
+            ],
+            'guardrail_rules' => [],
+            'chat_actions_config' => [
+                'stat_chips' => [],
+                'action_buttons' => [],
+                'panel' => [
+                    'title' => 'configure_settings',
+                    'collapsible' => true,
+                    'default_open' => false,
+                ],
             ],
         ],
     ],

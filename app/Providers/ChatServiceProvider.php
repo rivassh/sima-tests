@@ -26,6 +26,7 @@ use App\Modules\Chat\Services\ConversationHistoryService;
 use App\Modules\Chat\Services\DomainRegistry;
 use App\Modules\Chat\Services\Embedding\HashingEmbeddingProvider;
 use App\Modules\Chat\Services\GuardrailSettingsManager;
+use App\Modules\Chat\Services\TopicAwareGuardrailManager;
 use App\Modules\Chat\Services\IntentParser;
 use App\Modules\Chat\Services\JobProfileRegistry;
 use App\Modules\Chat\Services\LLMClassifier;
@@ -202,7 +203,15 @@ class ChatServiceProvider extends ServiceProvider
 
         // ToolSanitizer — sanitizes tool results before sending them to the model.
         $this->app->bind(ToolSanitizer::class, function ($app) {
-            return new ToolSanitizer($app->make(GuardrailSettingsManager::class));
+            return new ToolSanitizer($app->make(TopicAwareGuardrailManager::class));
+        });
+
+        // TopicAwareGuardrailManager — merges global + topic guardrails.
+        $this->app->singleton(TopicAwareGuardrailManager::class, function ($app) {
+            return new TopicAwareGuardrailManager(
+                $app->make(GuardrailSettingsManager::class),
+                $app->make(TopicRegistry::class)
+            );
         });
 
         // Chat Query Service (orchestrator)

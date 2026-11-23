@@ -889,4 +889,10 @@ class ChatController extends Controller
 
         return $user?->getAuthIdentifier() !== null ? (string) $user->getAuthIdentifier() : null;
     }
+    public function setTopic(Request $request): JsonResponse
+    {
+        $request->validate(['topic_slug' => 'required|string']);
+        session(['chat_topic' => $request->input('topic_slug')]);
+        return response()->json(['ok' => true]);
+    }
 }

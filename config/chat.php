@@ -14,6 +14,9 @@ return [
     // Topic-driven chat feature flag (rollback to hardcoded behavior when false)
     'topics_enabled' => env('CHAT_TOPICS_ENABLED', true),
 
+    // Default topic slug used when no topic is selected or persisted in session.
+    'default_topic' => env('CHAT_DEFAULT_TOPIC', 'recruitment'),
+
     // Default collection used for RAG-grounded queries
     'default_collection' => env('CHAT_DEFAULT_COLLECTION', 'jobvision-chat'),
 
@@ -289,8 +292,66 @@ return [
     |
     */
 
-    'debug' => [
+'debug' => [
         'trace_enabled' => env('CHAT_DEBUG_TRACE', false),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Default Chat Actions
+    |--------------------------------------------------------------------------
+    |
+    | Default actions panel configuration (the ⋯ menu: stat chips, action
+    | buttons) used when a topic does not define its own chat_actions_config.
+    |
+    */
+
+    'default_actions' => [
+        'stat_chips' => [
+            [
+                'key' => 'candidates',
+                'label' => 'کارجو',
+                'icon' => 'users',
+                'endpoint' => '/api/v1/chat/stats?type=candidates',
+                'refresh_interval' => 30000,
+            ],
+            [
+                'key' => 'hr',
+                'label' => 'کارمند',
+                'icon' => 'building',
+                'endpoint' => '/api/v1/chat/stats?type=hr',
+                'refresh_interval' => 60000,
+                'sub_label_key' => 'departments',
+            ],
+        ],
+        'action_buttons' => [
+            [
+                'key' => 'collect-jobvision',
+                'label' => 'دریافت داده و رزومه‌های جدید از JobVision',
+                'icon' => 'download-cloud',
+                'action' => 'collect-jobvision',
+                'requires_permission' => 'hr.candidates.collect',
+            ],
+            [
+                'key' => 'sync',
+                'label' => 'همگام‌سازی (Sync)',
+                'icon' => 'refresh-cw',
+                'action' => 'sync',
+                'requires_permission' => 'hr.sync',
+            ],
+            [
+                'key' => 'jobvision-token',
+                'label' => 'تنظیم توکن JobVision',
+                'icon' => 'key',
+                'action' => 'jobvision-token',
+                'requires_permission' => 'admin.jobvision.token',
+                'show_condition' => 'token_missing',
+            ],
+        ],
+        'panel' => [
+            'title' => 'configure_settings',
+            'collapsible' => true,
+            'default_open' => false,
+        ],
+    ],
 ];

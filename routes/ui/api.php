@@ -244,6 +244,10 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::get('chat/collections', [ChatController::class, 'collections'])
                 ->name('chat.collections');
 
+            // Persist selected chat topic to session
+            Route::post('chat/topic', [ChatController::class, 'setTopic'])
+                ->name('chat.topic');
+
             // Progress polling snapshot for an in-flight JobVision collection.
             // POST /api/v1/chat/collect starts a collection; this endpoint
             // returns {current, total, remaining} so the chat UI can display
