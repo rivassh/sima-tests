@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property int $id
  * @property int $conversation_id
+ * @property string|null $uuid
+ * @property string|null $error_uuid
  * @property string $role
  * @property string $content
  * @property array|null $metadata
@@ -22,6 +24,8 @@ class ChatMessage extends Model
 
     protected $fillable = [
         'conversation_id',
+        'uuid',
+        'error_uuid',
         'role',
         'content',
         'metadata',
@@ -29,6 +33,8 @@ class ChatMessage extends Model
 
     protected $casts = [
         'metadata' => 'array',
+        'uuid' => 'string',
+        'error_uuid' => 'string',
         'created_at' => 'datetime',
     ];
 

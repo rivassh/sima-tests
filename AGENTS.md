@@ -5,14 +5,25 @@ This repository contains a Laravel application. Complete the following setup bef
 
 ## Prerequisites
 
-Verify that PHP and Composer are available. In this project PHP runs inside the `sima-app` container, so use:
+Verify that PHP and Composer are available. In this project PHP runs inside the `sima-test` container, so use:
 
 ```sh
-docker compose exec sima-app php -v
-docker compose exec sima-app composer -V
+docker compose -f docker-compose.dev.yml --profile app --profile test --profile db --profile cache exec sima-test php -v
+docker compose -f docker-compose.dev.yml --profile app --profile test --profile db --profile cache exec sima-test composer -V
 ```
 
-Do not rely on a host-local `php` binary — it is not installed in this environment. Prefix any `php artisan` / `php` invocation with `docker compose exec sima-app` (e.g. `docker compose exec sima-app php artisan migrate --force`).
+Do not rely on a host-local `php` binary — it is not installed in this environment. Prefix any `php artisan` / `php` invocation with the compose exec above (e.g. `docker compose -f docker-compose.dev.yml --profile app --profile test --profile db --profile cache exec sima-test php artisan migrate --force`).
+
+For convenience, a `Makefile` is provided at the project root:
+
+```sh
+make art <artisan-command>   # e.g. make art migrate --force
+make art test                # shorthand for php artisan test
+make test <path>             # e.g. make test tests/Unit/PromptBuilderTest.php
+make shell                   # open a sh session in sima-test
+make up                      # start dev stack (app, test, db, cache)
+make down                    # stop dev stack
+```
 
 If either command is unavailable, detect the user's operating system and install the prerequisites with the appropriate command:
 
@@ -56,13 +67,12 @@ Boost replaces these bootstrap instructions with guidelines tailored to the appl
 - Format version sections as `## [X.Y.Z] - YYYY-MM-DD`.
 - Include an `[Unreleased]` section at the top for changes not yet released.
 - Changelog entries must describe both the "what" and the "why", including the root cause for fixes.
+## Project Roadmap
 
-## Performance & Roadmap Update Rule (Pre-Commit)
+**Before starting any AI-related work, read `ROADMAP.md`** (at project root) for the active plan, current phase, and completed tasks to avoid duplicating work.
 
-Every commit that introduces a meaningful change (fix, feature, refactor, config change, or performance change) **must** update both of the following files before the commit is created:
+- Full plan: `.kilo/plans/1795263574905-hybrid-ai-migration-plan.md`
+- Roadmap: `ROADMAP.md`
+- AI-related changes must follow the roadmap's phase status and avoid rework already specified in the plan.
 
-1. `PERFORMANCE_AND_ROADMAP.md` — adjust completion percentages in Section 4 to reflect the new state; add new known issues or mark resolved ones in Section 3; link each entry to the specific file path and line number where applicable.
-2. `CHANGELOG.md` — follow the Changelog Rules above (Keep a Changelog standards, `[Unreleased]` section, `### Added` / `### Changed` / `### Fixed` / etc., file path + line links, what + why + root cause).
-
-Failure to update these files blocks the commit.
 </laravel-boost-guidelines>

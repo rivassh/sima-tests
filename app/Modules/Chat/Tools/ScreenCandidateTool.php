@@ -7,6 +7,7 @@ use App\Modules\Chat\Contracts\ToolInterface;
 use App\Services\AI\Agents\CandidateScreeningAgent;
 use App\Services\AI\Contracts\LLMClientInterface;
 use App\Services\Talent\CandidateSourceFactory;
+use Illuminate\Support\Str;
 
 /**
  * Tool to screen a candidate against job requirements.
@@ -45,7 +46,7 @@ class ScreenCandidateTool implements ToolInterface
     public function definition(): array
     {
         return [
-            'description' => 'Screen a specific candidate against job requirements. Provide candidate_id and job_requirements matrix. Returns screening scores and reasoning.',
+            'description' => 'Screen a specific candidate against job requirements. candidate_id must be an actual UUID returned by a prior candidates tool result (never a placeholder such as "UUID of the candidate"). This tool is only for screening a concrete candidate; do not call it to explain usage. Provide candidate_id and job_requirements matrix. Returns screening scores and reasoning.',
             'parameters' => [
                 'type' => 'object',
                 'properties' => [
@@ -91,7 +92,36 @@ class ScreenCandidateTool implements ToolInterface
         $source = $arguments['source'] ?? 'jobvision';
 
         if (empty($candidateId)) {
-            return ['error' => 'candidate_id is required'];
+            return ['success' => false, 'error' => 'candidate_id is required'];
+        }
+
+        if (! Str::isUuid($candidateId)) {
+            return [
+                'success' => false,
+                'error' => 'candidate_id must be a valid UUID (received: '.$candidateId.')',
+            ];
+        }
+
+        if (! is_array($jobRequirements) || $jobRequirements === []) {
+            return [
+                'success' => false,
+                'error' => 'job_requirements must contain at least one requirement with a non-empty skill',
+            ];
+        }
+
+        $hasValidSkill = false;
+        foreach ($jobRequirements as $requirement) {
+            if (is_array($requirement) && isset($requirement['skill']) && is_string($requirement['skill']) && trim($requirement['skill']) !== '') {
+                $hasValidSkill = true;
+                break;
+            }
+        }
+
+        if (! $hasValidSkill) {
+            return [
+                'success' => false,
+                'error' => 'job_requirements must contain at least one requirement with a non-empty skill',
+            ];
         }
 
         // Load candidate from database

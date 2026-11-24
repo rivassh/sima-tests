@@ -658,6 +658,36 @@
     .chat-actions button:hover { border-color: var(--brand); }
     .chat-actions button:disabled { opacity: .55; cursor: not-allowed; }
 
+    .topic-picker {
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        padding: .6rem 1.5rem;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+    }
+    .topic-picker label {
+        font-size: .85rem;
+        color: var(--muted);
+        font-weight: 500;
+        white-space: nowrap;
+    }
+    .topic-picker select {
+        padding: .35rem .6rem;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--bg);
+        color: var(--text);
+        font: inherit;
+        font-size: .85rem;
+        min-width: 180px;
+        cursor: pointer;
+    }
+    .topic-picker select:focus {
+        outline: 2px solid var(--brand-soft);
+        border-color: var(--brand);
+    }
+
     .stat-chip {
         display: inline-flex;
         align-items: center;
@@ -894,18 +924,25 @@
         </div>
     </header>
 
+    <div class="topic-picker" id="topic-picker">
+        <label for="topic-select">موضوع:</label>
+        <select id="topic-select">
+            @foreach($topics ?? config('topics.topics', []) as $slug => $topic)
+                <option value="{{ $slug }}">{{ $topic['label'] }}</option>
+            @endforeach
+        </select>
+    </div>
+
     <main id="messages" aria-live="polite">
         <div class="empty" id="empty">
             <h2>چطور می‌توانم کمک کنم؟</h2>
             <p>پرسش خود را درباره آگهی‌های شغلی، مهارت‌های موردنیاز یا وضعیت استخدام بنویسید.</p>
-            <div class="topic-picker" id="topic-picker">
-                <label for="topic-select">موضوع:</label>
-                <select id="topic-select">
-                    @foreach(config('topics.topics', []) as $slug => $topic)
-                        <option value="{{ $slug }}">{{ $topic['label'] }}</option>
-                    @endforeach
-                </select>
+            <div class="examples" id="examples">
+                @foreach((($topics ?? []) ? (array_values($topics)[0]['examples'] ?? []) : []) as $example)
+                    <button type="button">{{ $example }}</button>
+                @endforeach
             </div>
+            <button type="button" class="examples-fade" id="examples-fade" aria-expanded="false" aria-controls="examples">نمایش بیشتر</button>
         </div>
     </main>
 
@@ -943,11 +980,40 @@
 <script src="/js/vendor/purify.min.js"></script>
 <script>
     const ENDPOINT = '/api/v2/chat/completions';
+    const topicSelect = document.getElementById('topic-select');
+    if (topicSelect) {
+        topicSelect.addEventListener('change', () => {
+            const slug = topicSelect.value;
+            const exs = (TOPIC_EXAMPLES[slug] || []);
+            const label = TOPIC_LABELS[slug] || slug;
+            const description = TOPIC_DESCRIPTIONS[slug] || '';
+
+            const examplesEl = document.getElementById('examples');
+            if (examplesEl) {
+                examplesEl.innerHTML = exs.map(e => `<button type="button">${e}</button>`).join('');
+                wireExamples();
+            }
+
+            // Re-render empty-state title/subtitle for the selected topic.
+            const empty = document.getElementById('empty');
+            if (empty) {
+                const h2 = empty.querySelector('h2');
+                const p = empty.querySelector('p');
+                if (h2) h2.textContent = label ? 'چطور می‌توانم در مورد ' + escapeHtml(label) + ' کمک کنم؟' : 'چطور می‌توانم کمک کنم؟';
+                if (p) p.textContent = description || 'پرسش خود را درباره این موضوع بنویسید.';
+            }
+        });
+    }
+    const TOPIC_COLLECTIONS = @json(collect($topics ?? [])->mapWithKeys(fn($t,$slug)=>[$slug=>$t['default_collection'] ?? null]));
+    const TOPIC_EXAMPLES = @json(collect($topics ?? [])->mapWithKeys(fn($t,$slug)=>[$slug=>$t['examples'] ?? []]));
+    const TOPIC_LABELS = @json(collect($topics ?? [])->mapWithKeys(fn($t,$slug)=>[$slug=>$t['label'] ?? $slug]));
+    const TOPIC_DESCRIPTIONS = @json(collect($topics ?? [])->mapWithKeys(fn($t,$slug)=>[$slug=>$t['description'] ?? '']));
     const COLLECTION_ENDPOINT = '/api/v1/chat/collect';
     const COLLECT_STATUS_ENDPOINT = '/api/v1/chat/collect/status';
     const STATS_ENDPOINT = '/api/v1/chat/stats';
     const JOBVISION_TOKEN_ENDPOINT = '/api/v1/chat/jobvision/token';
     const MODEL = 'youse';
+    const CHAT_DEBUG_VERBOSE = {{ config('chat.debug.verbose', false) ? 'true' : 'false' }};
     const SESSION_EXPIRED_MESSAGE = @json(__('chat.errors.session_expired', [], 'fa'));
 
     const OTP_ENDPOINT = '/api/mobile-auth/send-otp';
@@ -955,8 +1021,9 @@
     const TOKEN_KEY = 'sima_chat_token';
 
     const CHAT_ID_STORAGE_PREFIX = 'sima_chat_';
-    const SIMA_PREFIX = (window.SIMA_PREFIX || '').replace(/\/+$/, '');
-    const CHAT_PATH_PREFIX = SIMA_PREFIX + '/chat/';
+    const CHAT_PATH_PREFIX = '/chat/';
+    const CHAT_CREATE_ENDPOINT = '/api/v1/chat/conversations';
+    const GUEST_UUID_STORAGE_KEY = 'sima_chat_guest_uuid';
     const INITIAL_CHAT_ID = @json($chatId ?? null);
 
     const messagesEl = document.getElementById('messages');
@@ -983,11 +1050,15 @@
     let sending = false;
     let authToken = localStorage.getItem(TOKEN_KEY);
     let currentChatId = INITIAL_CHAT_ID || null;
+    let currentConversationDbId = null;
+    let guestUuid = localStorage.getItem(GUEST_UUID_STORAGE_KEY) || null;
+    let currentMessageUuid = null;
     let lastRequestPayload = null;
     let lastUserMessageText = '';
     let lastChatId = null;
     const responseRenderers = new Map();
     let toastTimer = null;
+    let chatCreatePromise = null;
 
     // --- Chat URL / persistence ---
     // NOTE: the message list variable is named `history`, so the History API
@@ -997,15 +1068,12 @@
     }
 
     function chatIdFromPath(pathname) {
-        const prefix = (window.SIMA_PREFIX || '').replace(/\/+$/, '');
-        const base = prefix + '/chat/';
-        if (!pathname || pathname.indexOf(base) !== 0) return null;
-        const rest = pathname.slice(base.length).replace(/[/?#].*$/, '');
-        if (!rest) return null;
+        const match = /^\/chat\/([^/?#]+)\/?$/.exec(pathname || '');
+        if (!match) return null;
         try {
-            return decodeURIComponent(rest);
+            return decodeURIComponent(match[1]);
         } catch (e) {
-            return rest;
+            return match[1];
         }
     }
 
@@ -1033,7 +1101,97 @@
         }
     }
 
-    function ensureChatId() {
+    /**
+     * Ensure a stable UUID identity for this guest session, persisted in
+     * localStorage so it survives reloads. Generated lazily on first use.
+     * Returns the guest UUID (synchronous; no network required).
+     */
+    function ensureGuestUuid() {
+        if (guestUuid) return guestUuid;
+        const id = (window.crypto && typeof window.crypto.randomUUID === 'function')
+            ? window.crypto.randomUUID()
+            : 'g-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+        guestUuid = id;
+        try {
+            localStorage.setItem(GUEST_UUID_STORAGE_KEY, id);
+        } catch (e) {
+            // Storage unavailable: keep the guest UUID in memory only.
+        }
+        return id;
+    }
+
+    /**
+     * Async chat id resolver with fallback.
+     *
+     * Prefers a server-backed conversation (slug_id) created via
+     * `POST chat/conversations`, linked to the guest session when the caller
+     * is unauthenticated. On any failure, falls back to a client-generated UUID
+     * so chat never blocks. The in-flight promise is cached to avoid duplicate
+     * calls from concurrent triggers.
+     *
+     * @returns {Promise<string>} the conversation id (slug_id or client UUID)
+     */
+    async function ensureChatId() {
+        if (currentChatId) return currentChatId;
+
+        ensureGuestUuid();
+
+        if (chatCreatePromise) {
+            return chatCreatePromise;
+        }
+
+        chatCreatePromise = (async () => {
+            try {
+                const r = await fetch(CHAT_CREATE_ENDPOINT, {
+                    method: 'POST',
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify({ guest_uuid: guestUuid }),
+                });
+                if (!r.ok) {
+                    throw new Error('create failed: ' + r.status);
+                }
+                const j = await r.json();
+                const slug = j?.data?.slug_id;
+                const dbId = j?.data?.id;
+                const returnedGuestUuid = j?.data?.guest_uuid ?? null;
+                if (!slug) {
+                    throw new Error('missing slug_id');
+                }
+
+                currentChatId = slug;
+                currentConversationDbId = dbId ?? null;
+                if (returnedGuestUuid) {
+                    guestUuid = returnedGuestUuid;
+                    try {
+                        localStorage.setItem(GUEST_UUID_STORAGE_KEY, returnedGuestUuid);
+                    } catch (e) {}
+                }
+                const target = CHAT_PATH_PREFIX + encodeURIComponent(slug);
+                if (window.location.pathname !== target) {
+                    window.history.pushState({ chatId: slug }, '', target);
+                }
+                try {
+                    localStorage.setItem(chatStorageKey(slug), '[]');
+                } catch (e) {
+                    // Storage unavailable or full: keep the conversation in memory only.
+                }
+                return slug;
+            } catch (e) {
+                // Fall back to a client-side UUID so chat never blocks.
+                return ensureChatIdSync();
+            } finally {
+                chatCreatePromise = null;
+            }
+        })();
+
+        return chatCreatePromise;
+    }
+
+    /**
+     * Synchronous client-only UUID fallback (no network). Used when the
+     * server-backed conversation cannot be created.
+     */
+    function ensureChatIdSync() {
         if (currentChatId) return currentChatId;
         const id = (window.crypto && typeof window.crypto.randomUUID === 'function')
             ? window.crypto.randomUUID()
@@ -1413,7 +1571,8 @@
         emptyEl = document.createElement('div');
         emptyEl.id = 'empty';
         emptyEl.className = 'empty';
-        emptyEl.innerHTML = '<h2>چطور می‌توانم کمک کنم؟</h2><p>پرسش خود را درباره آگهی‌های شغلی، مهارت‌های موردنیاز یا وضعیت استخدام بنویسید.</p><div class="examples" id="examples"><button type="button">چه شغل‌های فعالی داریم؟</button><button type="button">برای برنامه‌نویس لاراول چه مهارت‌هایی لازم است؟</button><button type="button">کدام شهرها بیشترین آگهی شغلی دارند؟</button></div><button type="button" class="examples-fade" id="examples-fade" aria-expanded="false" aria-controls="examples">نمایش بیشتر</button>';
+        const exs = (TOPIC_EXAMPLES[topicSelect?.value] || []).map(e => `<button type="button">${e}</button>`).join('');
+        emptyEl.innerHTML = `<h2>چطور می‌توانم کمک کنم؟</h2><p>پرسش خود را درباره موضوع انتخاب‌شده بپرسید.</p><div class="examples" id="examples">${exs}</div><button type="button" class="examples-fade" id="examples-fade" aria-expanded="false" aria-controls="examples">نمایش بیشتر</button>`;
         messagesEl.appendChild(emptyEl);
         wireExamples();
     }
@@ -1474,7 +1633,7 @@
                             </button>
                         </div>
                         <div id="widget-content-${Date.now()}" class="widget-content" role="region" aria-hidden="true">
-                            ${renderedContent}
+                            ${processLinks(renderedContent)}
                         </div>
                     </div>
                 `;
@@ -1499,7 +1658,7 @@
                     }
                 });
             } else {
-                bubble.innerHTML = renderedContent;
+                bubble.innerHTML = processLinks(renderedContent);
             }
         } else {
             bubble.textContent = content;
@@ -1622,6 +1781,52 @@
         }
 
         return { title, description };
+    }
+
+    /**
+     * Rewrite anchor tags in rendered HTML so internal links trigger generative
+     * UI navigation and external links open in a new tab with a security
+     * warning attribute.
+     * @param {string} html - Rendered HTML content.
+     * @returns {string} - HTML with processed anchors.
+     */
+    function processLinks(html) {
+        const temp = document.createElement('div');
+        temp.innerHTML = html;
+
+        const anchors = temp.querySelectorAll('a');
+        anchors.forEach(a => {
+            const href = a.getAttribute('href');
+            if (!href || href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:')) {
+                return;
+            }
+
+            const isExternal = /^https?:\/\//i.test(href)
+                && new URL(href).origin !== window.location.origin;
+
+            if (isExternal) {
+                a.setAttribute('target', '_blank');
+                a.setAttribute('rel', 'noopener noreferrer');
+                a.setAttribute('aria-label', 'باز شدن در tabs جدید: ' + (a.textContent || href));
+                const warning = document.createElement('span');
+                warning.className = 'link-warning';
+                warning.textContent = ' (این پیوند به سایت خارجی می‌رود و در تب جدید باز می‌شود)';
+                a.appendChild(warning);
+            } else {
+                // Internal link: generative UI navigation via pushState.
+                a.setAttribute('data-internal-link', 'true');
+                a.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const target = href.startsWith('/') ? href : '/' + href;
+                    if (window.location.pathname !== target) {
+                        window.history.pushState({ path: target }, '', target);
+                        window.dispatchEvent(new CustomEvent('chat:navigate', { detail: { path: target } }));
+                    }
+                });
+            }
+        });
+
+        return temp.innerHTML;
     }
 
     registerResponseRenderer('markdown', renderMarkdown);
@@ -1978,6 +2183,7 @@
         let answer = '';
         let answerFormat = 'markdown';
         let rawResponseData = null; // Store full assistant_message event data
+        let thinkingContent = ''; // Model thinking, only populated when CHAT_DEBUG_VERBOSE is on
 
         const handleFrame = (frame) => {
             const lines = frame.split(/\r?\n/);
@@ -2068,8 +2274,14 @@
                 answer = data.content || '';
                 answerFormat = data.content_format || 'markdown';
                 rawResponseData = data; // Store full response data for detail view
+                rawResponseData.trace = data.trace || null; // Store trace if present
             } else if (event === 'error') {
                 throw new Error(data.message || 'در پردازش درخواست خطایی رخ داد.');
+            } else if (event === 'thinking') {
+                // Model thinking (CoT) surfaced only when CHAT_DEBUG_VERBOSE is on.
+                // Stored separately so the client can render it in a debug panel,
+                // never mixed into the assistant answer content.
+                thinkingContent = data.content || '';
             }
         };
 
@@ -2098,7 +2310,7 @@
             reader.releaseLock();
         }
 
-        return { content: answer, format: answerFormat, rawResponse: rawResponseData };
+        return { content: answer, format: answerFormat, rawResponse: rawResponseData, thinking: thinkingContent };
     }
 
     /**
@@ -2106,7 +2318,7 @@
      * @param {Object} progressWidget - The progress widget object returned by addProgressWidget.
      * @param {Object} responseData - The final assistant_message event data.
      */
-    function addResponseDetail(progressWidget, responseData) {
+    function addResponseDetail(progressWidget, responseData, thinkingContent = '') {
         if (!progressWidget || !progressWidget.wrapper) return;
 
         const stepsContainer = progressWidget.wrapper.querySelector('.progress-steps');
@@ -2137,6 +2349,40 @@
             </details>
         `;
 
+        // Thinking detail section (only shown when CHAT_DEBUG_VERBOSE is on and
+        // the server provided a thinking field).
+        if (CHAT_DEBUG_VERBOSE && thinkingContent) {
+            const thinkingId = 'thinking-detail-' + Date.now();
+            const thinkingHtml = `
+                <details class="progress-detail thinking-detail" id="${thinkingId}">
+                    <summary class="detail-summary">
+                        <span class="detail-icon">🧠</span>
+                        <span class="detail-title">مدل استدلال (Thinking)</span>
+                        <span class="detail-badge">verbose</span>
+                    </summary>
+                    <div class="detail-content">
+                        <div class="detail-row"><strong>محتوای استدلال:</strong></div>
+                        <pre class="detail-text">${escapeHtml(thinkingContent)}</pre>
+                    </div>
+                </details>
+            `;
+
+            const firstStep = stepsContainer.querySelector('.progress-step');
+            if (firstStep) {
+                firstStep.insertAdjacentHTML('beforebegin', thinkingHtml);
+            } else {
+                stepsContainer.insertAdjacentHTML('afterbegin', thinkingHtml);
+            }
+
+            const newDetail = stepsContainer.querySelector(`#${thinkingId}`);
+            if (newDetail) {
+                const summary = newDetail.querySelector('.detail-summary');
+                summary.addEventListener('click', () => {
+                    newDetail.toggleAttribute('open');
+                });
+            }
+        }
+
         // Insert before the first progress step (after request detail)
         const firstStep = stepsContainer.querySelector('.progress-step');
         if (firstStep) {
@@ -2146,6 +2392,78 @@
         }
 
         // Add click handler
+        const newDetail = stepsContainer.querySelector(`#${detailId}`);
+        if (newDetail) {
+            const summary = newDetail.querySelector('.detail-summary');
+            summary.addEventListener('click', () => {
+                newDetail.toggleAttribute('open');
+            });
+        }
+    }
+
+    /**
+     * Add trace detail section to progress widget.
+     * @param {Object} progressWidget - The progress widget object.
+     * @param {Object} rawResponse - The raw assistant_message event data (may contain .trace).
+     */
+    function addTraceDetail(progressWidget, rawResponse) {
+        if (!progressWidget || !progressWidget.wrapper) return;
+        if (!rawResponse || !rawResponse.trace) return;
+
+        const stepsContainer = progressWidget.wrapper.querySelector('.progress-steps');
+        if (!stepsContainer) return;
+
+        // Remove existing trace detail if any
+        const existing = stepsContainer.querySelector('.trace-detail');
+        if (existing) existing.remove();
+
+        const trace = rawResponse.trace;
+        const detailId = 'trace-detail-' + Date.now();
+
+        const toolsHtml = (trace.tools || []).map(t => `
+            <div class="detail-row"><strong>ابزار:</strong> ${escapeHtml(t.name || '')}</div>
+            <div class="detail-row"><strong>تاخیر:</strong> ${t.latency_ms || 0} ms</div>
+            <div class="detail-row"><strong>آرگومان‌ها:</strong> <pre class="detail-json">${escapeHtml(typeof t.arguments === 'string' ? t.arguments : JSON.stringify(t.arguments, null, 2))}</pre></div>
+            <div class="detail-row"><strong>چانک‌ها:</strong> ${t.result_chunks || 0}</div>
+            ${t.error ? `<div class="detail-row" style="color: var(--danger);"><strong>خطا:</strong> ${escapeHtml(t.error)}</div>` : ''}
+        `).join('');
+
+        const detailHtml = `
+            <details class="progress-detail trace-detail" id="${detailId}">
+                <summary class="detail-summary">
+                    <span class="detail-icon">🔍</span>
+                    <span class="detail-title">دیباگ تمیز (Trace Detail)</span>
+                    <span class="detail-badge">${trace.enabled ? 'فعال' : 'غیرفعال'}</span>
+                </summary>
+                <div class="detail-content">
+                    <div class="detail-row"><strong>پوینت پایانی:</strong> ${escapeHtml(trace.request.endpoint || '')}</div>
+                    <div class="detail-row"><strong>مدل:</strong> ${escapeHtml(trace.request.model || '')}</div>
+                    <div class="detail-row"><strong>کلیه colección:</strong> ${escapeHtml(trace.request.context_collection || '—')}</div>
+                    <div class="detail-row"><strong>تعداد پیام‌ها:</strong> ${trace.request.message_count || 0}</div>
+                    <div class="detail-row"><strong>پیام کاربر:</strong> <pre class="detail-text">${escapeHtml(trace.request.user_message || '')}</pre></div>
+
+                    <div class="detail-row"><strong>کلیه بازیابی:</strong> ${escapeHtml(trace.retrieval.collection || '—')}</div>
+                    <div class="detail-row"><strong>چانک‌های یافت شده:</strong> ${trace.retrieval.chunks_found || 0}</div>
+                    <div class="detail-row"><strong>چانک‌های استفاده شده:</strong> ${trace.retrieval.chunks_used || 0}</div>
+
+                    ${toolsHtml ? `<div class="detail-row"><strong>اجراهای ابزار:</strong></div>${toolsHtml}` : ''}
+
+                    ${trace.response ? `
+                    <div class="detail-row"><strong>طول پاسخ:</strong> ${trace.response.content_length || 0} کاراکتر</div>
+                    <div class="detail-row"><strong>منابع:</strong> <pre class="detail-json">${escapeHtml(JSON.stringify(trace.response.sources || {}, null, 2))}</pre></div>
+                    ` : ''}
+                </div>
+            </details>
+        `;
+
+        // Insert before the first progress step
+        const firstStep = stepsContainer.querySelector('.progress-step');
+        if (firstStep) {
+            firstStep.insertAdjacentHTML('beforebegin', detailHtml);
+        } else {
+            stepsContainer.insertAdjacentHTML('afterbegin', detailHtml);
+        }
+
         const newDetail = stepsContainer.querySelector(`#${detailId}`);
         if (newDetail) {
             const summary = newDetail.querySelector('.detail-summary');
@@ -2216,7 +2534,8 @@
                 throw new Error('پاسخی از سرور دریافت نشد.');
             }
 
-            addResponseDetail(progress, answer);
+            addResponseDetail(progress, answer, answer.thinking);
+            addTraceDetail(progress, answer.rawResponse);
             finalizeProgressWidget(progress.content);
 
             const entry = { role: 'assistant', content: answer.content, format: answer.format || 'markdown' };
@@ -2255,10 +2574,20 @@
         sendEl.disabled = true;
         inputEl.disabled = true;
 
-        ensureChatId();
+        await ensureChatId();
         const chatIdAtSend = currentChatId;
 
-        history.push({ role: 'user', content: text });
+        currentMessageUuid = (window.crypto && typeof window.crypto.randomUUID === 'function')
+            ? window.crypto.randomUUID()
+            : (function () {
+                const buf = new Uint8Array(16);
+                (window.crypto || window.msCrypto).getRandomValues(buf);
+                buf[6] = (buf[6] & 0x0f) | 0x40;
+                buf[8] = (buf[8] & 0x3f) | 0x80;
+                const hex = Array.from(buf).map(b => b.toString(16).padStart(2, '0'));
+                return hex.slice(0,4).join('') + '-' + hex.slice(4,6).join('') + '-' + hex.slice(6,8).join('') + '-' + hex.slice(8,10).join('') + '-' + hex.slice(10,16).join('');
+            })();
+        history.push({ role: 'user', content: text, uuid: currentMessageUuid });
         addMessage('user', text);
         persistCurrentChat();
         const isCandidateSearch = /کارجو|کاندید|candidate|رزومه|غربال|screen|hpht|مهندس مکانیک/iu.test(text);
@@ -2268,8 +2597,16 @@
             temperature: 0.3,
             max_tokens: 1000,
             stream: true,
-            tool_choice: isCandidateSearch ? 'required' : 'auto'
+            tool_choice: isCandidateSearch ? 'required' : 'auto',
+            context_collection: TOPIC_COLLECTIONS[topicSelect?.value] || undefined,
+            topic_slug: topicSelect?.value || undefined,
+            conversation_uuid: chatIdAtSend,
+            guest_uuid: guestUuid
         };
+        requestPayload.message_uuid = currentMessageUuid;
+        if (currentConversationDbId) {
+            requestPayload.conversation_id = currentConversationDbId;
+        }
         const progress = addProgressWidget(isCandidateSearch
             ? 'شرح شغل را به معیارهای ارزیابی تبدیل می‌کنم، پروفایل‌های کارجویان را جست‌وجو می‌کنم و شواهد هر معیار را بررسی می‌کنم...'
             : 'در حال بررسی اطلاعات مرتبط و آماده‌سازی پاسخ...',
@@ -2310,7 +2647,8 @@
             }
 
             // Add response detail to progress widget
-            addResponseDetail(progress, answer);
+            addResponseDetail(progress, answer, answer.thinking);
+            addTraceDetail(progress, answer.rawResponse);
 
             finalizeProgressWidget(progress.content);
 
@@ -2456,7 +2794,7 @@
         }
     });
 
-    document.getElementById('clear')?.addEventListener('click', () => {
+    document.getElementById('clear')?.addEventListener('click', async () => {
         const btn = document.getElementById('clear');
         if (btn.dataset.mode === 'login') {
             openAuthModal();
@@ -2464,15 +2802,11 @@
             if (confirm('آیا از پاک کردن تاریخچه مطمئن هستید؟')) {
                 history = [];
                 currentChatId = null;
-                // Generate a new unique chat ID and URL for the fresh conversation.
-                // This ensures every new chat gets its own address immediately,
-                // making it reachable via browser back/forward navigation.
-                const newId = (window.crypto && typeof window.crypto.randomUUID === 'function')
-                    ? window.crypto.randomUUID()
-                    : 'c-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
-                currentChatId = newId;
-                const target = CHAT_PATH_PREFIX + encodeURIComponent(newId);
-                window.history.pushState({ chatId: newId }, '', target);
+                currentConversationDbId = null;
+                chatCreatePromise = null;
+                // Create a DB-backed conversation so the fresh chat is
+                // addressable and persisted; falls back to client UUID on error.
+                await ensureChatId();
                 showEmptyState();
             }
         }
@@ -2539,14 +2873,11 @@
     // Assign a unique URL to every new chat session immediately.
     // If the user lands on /chat without a chat ID, generate one so the
     // conversation is addressable and supports browser back/forward navigation.
-    if (!chatIdFromPath(window.location.pathname) && !INITIAL_CHAT_ID) {
-        const newId = (window.crypto && typeof window.crypto.randomUUID === 'function')
-            ? window.crypto.randomUUID()
-            : 'c-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
-        currentChatId = newId;
-        const target = CHAT_PATH_PREFIX + encodeURIComponent(newId);
-        window.history.replaceState({ chatId: newId }, '', target);
-    }
+    (async function initChatId() {
+        if (!chatIdFromPath(window.location.pathname) && !INITIAL_CHAT_ID) {
+            await ensureChatId();
+        }
+    })();
 
     // Restore the conversation referenced by the URL (/chat/{id}), if any.
     const initialChatId = chatIdFromPath(window.location.pathname) || INITIAL_CHAT_ID;

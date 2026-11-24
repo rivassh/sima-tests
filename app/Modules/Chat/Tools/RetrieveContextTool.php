@@ -103,7 +103,7 @@ class RetrieveContextTool implements ToolInterface
                     ],
                     'collection' => [
                         'type' => 'string',
-                        'description' => 'The knowledge collection to search (e.g. jobvision-chat, candidates, org-docs, hr-policies).',
+                        'description' => 'The knowledge collection to search (e.g. jobvision-chat, candidates, org-docs, hr-policies, health, engineering-standards).',
                     ],
                     'top_k' => [
                         'type' => 'integer',

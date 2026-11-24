@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Telescope\TelescopeServiceProvider;
+use OpenApi\Analysers\AttributeAnnotationFactory;
+use OpenApi\Analysers\DocBlockAnnotationFactory;
+use OpenApi\Analysers\ReflectionAnalyser;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -70,6 +73,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('chat_query', function (Request $request) {
             return Limit::perMinute(10)->by($request->user()?->id ?: $request->ip());
         });
+        // Rate limiter for public conversation creation (max 30 requests per minute per user/IP)
+        RateLimiter::for('chat_conversations', function (Request $request) {
+            return Limit::perMinute(30)->by($request->user()?->id ?: $request->ip());
+        });
 
         // Map the single morph type used by every user class onto the canonical
         // RBAC auth model. Spatie's permission tables store `model_type`; without
@@ -84,5 +91,21 @@ class AppServiceProvider extends ServiceProvider
 
         // Keep the Elasticsearch candidate index in sync with the database.
         Candidate::observe(CandidateObserver::class);
+
+        // Configure l5-swagger to parse both PHP 8 attributes and @OA\ docblock
+        // annotations. The analyser object cannot live in config/l5-swagger.php
+        // because config cache serialization (var_export) rejects object instances,
+        // so it is set here at runtime instead. Skip during config:cache and
+        // optimize (which runs config:cache internally in the same process) since
+        // those commands boot a fresh app and try to serialize all config values.
+        $argv = $_SERVER['argv'] ?? [];
+        if (! in_array('config:cache', $argv, true) && ! in_array('optimize', $argv, true)) {
+            config([
+                'l5-swagger.defaults.scanOptions.analyser' => new ReflectionAnalyser([
+                    new AttributeAnnotationFactory(),
+                    new DocBlockAnnotationFactory(),
+                ]),
+            ]);
+        }
     }
 }

@@ -26,6 +26,11 @@ class Kernel extends ConsoleKernel
         $schedule->command('hr:send-assignment-emails')
             ->everyFiveMinutes()
             ->runInBackground();
+
+        // Rebuild chat candidate corpus after applicant crawl
+        $schedule->command('chat:index candidates')
+            ->everyTenMinutes()
+            ->runInBackground();
     }
 
     /**

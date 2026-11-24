@@ -37,24 +37,24 @@ class FallbackChatProvider implements ChatProviderInterface
     ) {
     }
 
-    public function complete(array $messages, string $model = '', float $temperature = 0.7, ?int $maxTokens = null, ?array $tools = null): array
+    public function complete(array $messages, string $model = '', float $temperature = 0.7, ?int $maxTokens = null, ?array $tools = null, ?string $responseFormat = null): array
     {
         try {
-            return $this->primary->complete($messages, $model, $temperature, $maxTokens, $tools);
+            return $this->primary->complete($messages, $model, $temperature, $maxTokens, $tools, $responseFormat);
         } catch (InfrastructureException $e) {
-            return $this->handleFallback($e, function () use ($messages, $model, $temperature, $maxTokens, $tools) {
-                return $this->fallback->complete($messages, $model, $temperature, $maxTokens, $tools);
+            return $this->handleFallback($e, function () use ($messages, $model, $temperature, $maxTokens, $tools, $responseFormat) {
+                return $this->fallback->complete($messages, "", $temperature, $maxTokens, $tools, $responseFormat);
             });
         }
     }
 
-    public function completeWithTools(array $messages, array $tools, string $model = '', float $temperature = 0.7, ?int $maxTokens = null, ?string $toolChoice = null): array
+    public function completeWithTools(array $messages, array $tools, string $model = '', float $temperature = 0.7, ?int $maxTokens = null, ?string $toolChoice = null, ?string $responseFormat = null): array
     {
         try {
-            return $this->primary->completeWithTools($messages, $tools, $model, $temperature, $maxTokens, $toolChoice);
+            return $this->primary->completeWithTools($messages, $tools, $model, $temperature, $maxTokens, $toolChoice, $responseFormat);
         } catch (InfrastructureException $e) {
-            return $this->handleFallback($e, function () use ($messages, $tools, $model, $temperature, $maxTokens, $toolChoice) {
-                return $this->fallback->completeWithTools($messages, $tools, $model, $temperature, $maxTokens, $toolChoice);
+            return $this->handleFallback($e, function () use ($messages, $tools, $model, $temperature, $maxTokens, $toolChoice, $responseFormat) {
+                return $this->fallback->completeWithTools($messages, $tools, "", $temperature, $maxTokens, $toolChoice, $responseFormat);
             });
         }
     }

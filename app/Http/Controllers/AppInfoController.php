@@ -11,7 +11,7 @@ class AppInfoController extends Controller
     {
         return response()->json([
             'status' => 'success',
-            'data' => AppVersion::info(50),
+            'data' => AppVersion::info(),
         ]);
     }
 }

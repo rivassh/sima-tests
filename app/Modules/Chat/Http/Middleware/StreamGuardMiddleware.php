@@ -26,7 +26,7 @@ class StreamGuardMiddleware
      * upstream models (cost, latency, or availability surprises).
      */
     protected const ALLOWED_MODELS = [
-        'youse', 'cohere/north-mini-code:free',
+        'youse', 'cohere/north-mini-code:free', 'mimo',
     ];
 
     /**

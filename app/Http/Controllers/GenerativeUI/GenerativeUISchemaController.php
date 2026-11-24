@@ -7,10 +7,45 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
+use OpenApi\Annotations as OA;
+
+/**
+ * @OA\Tag(
+ *     name="Generative UI",
+ *     description="Generative UI dashboard schema"
+ * )
+ */
 class GenerativeUISchemaController extends Controller
 {
     public const ALLOWED_WIDGET_TYPES = ['chart', 'table', 'card', 'form', 'chat_card', 'chat_table', 'chat_form'];
 
+    /**
+     * @OA\Post(
+     *     path="/api/v1/generative-ui/dashboard-schema",
+     *     tags={"Generative UI"},
+     *     summary="Dashboard schema",
+     *     description="Generate generative UI dashboard schema.",
+     *     security={{"sanctum":{}}},
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(
+     *             required={"widgets"},
+     *             @OA\Property(property="widgets", type="array", @OA\Items(type="string")),
+     *             @OA\Property(property="layout", type="string", example="grid"),
+     *             @OA\Property(property="filters", type="array", @OA\Items(type="object"))
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Dashboard schema",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="success", type="boolean", example=true),
+     *             @OA\Property(property="schema", type="object")
+     *         )
+     *     ),
+     *     @OA\Response(response=422, description="Validation error")
+     * )
+     */
     public function dashboardSchema(Request $request): JsonResponse
     {
         $validated = $request->validate([

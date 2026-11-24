@@ -9,8 +9,14 @@ use App\Models\Candidate;
 use App\Models\JobPost;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use OpenApi\Annotations as OA;
 
 /**
+ * @OA\Tag(
+ *     name="HR Job Posts",
+ *     description="HR job posts"
+ * )
+ *
  * Lists job posts with per-status candidate counts for the per-job kanban.
  *
  * `job_posts.status` is an enum of `active|closed|draft`, so "inactive" is
@@ -28,6 +34,19 @@ class JobPostController extends Controller
 
     /**
      * GET /api/v1/hr/jobs?status=active|inactive|all&q=
+     *
+     * @OA\Get(
+     *     path="/api/v1/hr/jobs",
+     *     tags={"HR Job Posts"},
+     *     summary="List job posts",
+     *     description="List job posts with per-status candidate counts.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Response(
+     *         response=200,
+     *         description="Job posts",
+     *         @OA\JsonContent(type="object")
+     *     )
+     * )
      */
     public function index(Request $request): JsonResponse
     {

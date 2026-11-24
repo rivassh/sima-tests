@@ -6,7 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\IndexCandidatesRequest;
 use App\Models\Candidate;
 use Illuminate\Http\JsonResponse;
+use OpenApi\Annotations as OA;
 
+/**
+ * @OA\Tag(
+ *     name="HR Candidates",
+ *     description="HR candidates — index, show, stats, filters"
+ * )
+ */
 class CandidateController extends Controller
 {
     /**
@@ -14,6 +21,19 @@ class CandidateController extends Controller
      *
      * @param IndexCandidatesRequest $request
      * @return JsonResponse
+     *
+     * @OA\Get(
+     *     path="/api/v1/hr/candidates",
+     *     tags={"HR Candidates"},
+     *     summary="List candidates",
+     *     description="Display a listing of candidates with search and filtering.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Response(
+     *         response=200,
+     *         description="Candidates list",
+     *         @OA\JsonContent(type="object")
+     *     )
+     * )
      */
     public function index(IndexCandidatesRequest $request): JsonResponse
     {
@@ -102,7 +122,20 @@ class CandidateController extends Controller
     /**
      * Get available statuses and sources for filter dropdowns.
      *
-     * @return JsonResponse
+     * @OA\Get(
+     *     path="/api/v1/hr/candidates/filters",
+     *     tags={"HR Candidates"},
+     *     summary="Candidate filters",
+     *     description="Get available statuses and sources for filter dropdowns.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Response(
+     *         response=200,
+     *         description="Filters",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="data", type="object")
+     *         )
+     *     )
+     * )
      */
     public function filters(): JsonResponse
     {
@@ -136,7 +169,20 @@ class CandidateController extends Controller
     /**
      * Get summary statistics for candidates.
      *
-     * @return JsonResponse
+     * @OA\Get(
+     *     path="/api/v1/hr/candidates-stats",
+     *     tags={"HR Candidates"},
+     *     summary="Candidate stats",
+     *     description="Get summary statistics for candidates.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Response(
+     *         response=200,
+     *         description="Candidate stats",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="data", type="object")
+     *         )
+     *     )
+     * )
      */
     public function stats(): JsonResponse
     {

@@ -69,6 +69,11 @@
     - Validate LLM/tool output against JSON schema before yielding
     - Yield `error` event on schema mismatch
 
+17. **Enforce permissions on JobVision chat endpoints** - Pending
+    - `POST /api/v1/chat/jobvision/token` must require `admin.jobvision.token` permission
+    - `POST /api/v1/chat/collect` must require `hr.candidates.collect` permission
+    - Currently any authenticated user can access both endpoints
+
 ---
 
 ### 🟡 Priority 3: Medium (Functionality)
@@ -81,6 +86,13 @@
 10. **Add API Response Standardization**
     - Create `ApiResponse` class with `success()`, `error()`, `paginate()` methods
     - Update all controllers to use standardized responses
+
+11. **Add `HasFactory` to chat models** - Pending
+    - `ChatConversation` and `ChatMessage` models are missing `HasFactory` trait
+    - This prevents model factory-based testing and seeding
+
+12. **Frontend work** - Pending
+    - Remaining frontend tasks from BDD test scenario implementation
 
 11. **Add API Versioning**
     - Prefix all routes with `/api/v1/`

@@ -26,7 +26,7 @@ class MimoAdapterChatProvider implements ChatProviderInterface
         $this->apiKey = $apiKey;
     }
 
-    public function complete(array $messages, string $model = '', float $temperature = 0.7, ?int $maxTokens = null, ?array $tools = null): array
+    public function complete(array $messages, string $model = '', float $temperature = 0.7, ?int $maxTokens = null, ?array $tools = null, ?string $responseFormat = null): array
     {
         if (empty($tools)) {
             $model = $model ?: config('llm.default_model', 'youse');
@@ -42,6 +42,10 @@ class MimoAdapterChatProvider implements ChatProviderInterface
                 $payload['max_tokens'] = $maxTokens;
             }
 
+            if ($responseFormat !== null) {
+                $payload['response_format'] = $this->mapResponseFormat($responseFormat);
+            }
+
             $response = $this->postChatCompletions($payload);
 
             if ($response->failed()) {
@@ -51,10 +55,10 @@ class MimoAdapterChatProvider implements ChatProviderInterface
             return $this->dropReasoningFields($response->json());
         }
 
-        return $this->completeWithTools($messages, $tools, $model, $temperature, $maxTokens);
+        return $this->completeWithTools($messages, $tools, $model, $temperature, $maxTokens, null, $responseFormat);
     }
 
-    public function completeWithTools(array $messages, array $tools, string $model = '', float $temperature = 0.7, ?int $maxTokens = null, ?string $toolChoice = null): array
+    public function completeWithTools(array $messages, array $tools, string $model = '', float $temperature = 0.7, ?int $maxTokens = null, ?string $toolChoice = null, ?string $responseFormat = null): array
     {
         $model = $model ?: config('llm.default_model', 'youse');
 
@@ -69,6 +73,10 @@ class MimoAdapterChatProvider implements ChatProviderInterface
 
         if ($toolChoice !== null) {
             $payload['tool_choice'] = $toolChoice;
+        }
+
+        if ($responseFormat !== null) {
+            $payload['response_format'] = $this->mapResponseFormat($responseFormat);
         }
 
         $response = $this->postChatCompletions($payload);
@@ -92,6 +100,21 @@ class MimoAdapterChatProvider implements ChatProviderInterface
         }
 
         return $data;
+    }
+
+    /**
+     * Map simple response format keys to OpenAI API format.
+     *
+     * @param string $format 'json' or 'text'
+     * @return array
+     */
+    protected function mapResponseFormat(string $format): array
+    {
+        return match ($format) {
+            'json' => ['type' => 'json_object'],
+            'text' => ['type' => 'text'],
+            default => ['type' => 'text'],
+        };
     }
 
     protected function postChatCompletions(array $payload)
@@ -119,7 +142,7 @@ class MimoAdapterChatProvider implements ChatProviderInterface
         try {
             return $request->post("{$this->baseUrl}/chat/completions", $payload);
         } catch (\Throwable $e) {
-            throw new InfrastructureException('Chat upstream request failed: '.$e->getMessage(), 0, $e);
+            throw new InfrastructureException('Chat upstream request failed: ' . $e->getMessage(), $e);
         }
     }
 
@@ -174,11 +197,18 @@ class MimoAdapterChatProvider implements ChatProviderInterface
             return $data;
         }
 
+        $verbose = (bool) config('chat.debug.verbose', false);
         $forbidden = ProgressStatus::FORBIDDEN_FIELDS;
+        $thinking = [];
 
         // Top-level reasoning fields.
         foreach ($forbidden as $field) {
-            unset($data[$field]);
+            if (isset($data[$field])) {
+                $thinking[$field] = $data[$field];
+                if (! $verbose) {
+                    unset($data[$field]);
+                }
+            }
         }
 
         // Per-message reasoning fields (non-streaming choices[0].message).
@@ -190,17 +220,35 @@ class MimoAdapterChatProvider implements ChatProviderInterface
 
                 if (isset($choice['message']) && is_array($choice['message'])) {
                     foreach ($forbidden as $field) {
-                        unset($data['choices'][$index]['message'][$field]);
+                        if (isset($data['choices'][$index]['message'][$field])) {
+                            $thinking["choices.{$index}.message.{$field}"] = $data['choices'][$index]['message'][$field];
+                            if (! $verbose) {
+                                unset($data['choices'][$index]['message'][$field]);
+                            } else {
+                                $data['choices'][$index]['message']['thinking'] = $data['choices'][$index]['message'][$field];
+                            }
+                        }
                     }
                 }
 
                 // Streaming delta payloads: choices[0].delta.reasoning_content.
                 if (isset($choice['delta']) && is_array($choice['delta'])) {
                     foreach ($forbidden as $field) {
-                        unset($data['choices'][$index]['delta'][$field]);
+                        if (isset($data['choices'][$index]['delta'][$field])) {
+                            $thinking["choices.{$index}.delta.{$field}"] = $data['choices'][$index]['delta'][$field];
+                            if (! $verbose) {
+                                unset($data['choices'][$index]['delta'][$field]);
+                            } else {
+                                $data['choices'][$index]['delta']['thinking'] = $data['choices'][$index]['delta'][$field];
+                            }
+                        }
                     }
                 }
             }
+        }
+
+        if ($verbose && $thinking !== []) {
+            $data['thinking'] = $thinking;
         }
 
         // Strip embedded <think> blocks from message content so a model that
@@ -212,6 +260,9 @@ class MimoAdapterChatProvider implements ChatProviderInterface
             $stripped = preg_replace('/<(think|analysis|internal)>.*?(?:<\/\1>|$)/isu', '', $content) ?? $content;
             $stripped = preg_replace('/\*\*think:\s*.*?\*\*/isu', '', $stripped) ?? $stripped;
             if ($stripped !== $content) {
+                if ($verbose) {
+                    $data['thinking']['content_blocks'] = $content;
+                }
                 if (isset($data['choices'][0]['message'])) {
                     $data['choices'][0]['message']['content'] = $stripped;
                 }

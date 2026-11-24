@@ -23,9 +23,9 @@ class ConversationHistoryService
         private ConversationRepositoryInterface $repository
     ) {}
 
-    public function resolveConversation(?string $conversationId, ?string $userId = null): ChatConversation
+    public function resolveConversation(?string $conversationId, ?string $userId = null, ?string $guestUuid = null): ChatConversation
     {
-        return $this->repository->resolveConversation($conversationId, $userId);
+        return $this->repository->resolveConversation($conversationId, $userId, $guestUuid);
     }
 
     /**
@@ -61,6 +61,8 @@ class ConversationHistoryService
 
     /**
      * Persist the client messages that are not yet stored, plus the answer.
+     *
+     * @param  array<string, mixed>  $message
      */
     public function persist(array $clientMessages, array $storedMessages, ChatConversation $conversation, string $answer, array $metadata = []): void
     {
@@ -84,7 +86,7 @@ class ConversationHistoryService
             }
 
             $known[] = $fingerprint;
-            $this->repository->storeMessage((int) $conversation->id, $role, $content);
+            $this->repository->storeMessage((int) $conversation->id, $role, $content, [], $message['uuid'] ?? null);
         }
 
         if ($answer !== '') {

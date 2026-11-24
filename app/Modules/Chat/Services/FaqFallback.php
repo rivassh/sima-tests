@@ -28,18 +28,6 @@ class FaqFallback
         'how to reset password' => 'Contact your system administrator. Password reset is handled via the HR module.',
         'how to add a new department' => 'POST /api/v1/hr/departments with name, parent_id, manager_id, and description.',
         'what is the org chart' => 'GET /api/v1/hr/org-chart returns the hierarchical department tree with employee counts.',
-        // Candidate name privacy — only block name-specific queries, NOT skill/count queries
-        'candidate names' => 'اطلاعاتی درباره نام کارجوها در داده‌های موجود نیست.',
-        'name candidates' => 'اطلاعاتی درباره نام کارجوها در داده‌های موجود نیست.',
-        'give me candidate names' => 'اطلاعاتی درباره نام کارجوها در داده‌های موجود نیست.',
-        'اسم کارجوها را بده' => 'اطلاعاتی درباره نام کارجوها در داده‌های موجود نیست.',
-        'اسم کارجو را بده' => 'اطلاعاتی درباره نام کارجوها در داده‌های موجود نیست.',
-        'لیست نام کارجوها' => 'اطلاعاتی درباره نام کارجوها در داده‌های موجود نیست.',
-        'نام کارجوها را بده' => 'اطلاعاتی درباره نام کارجوها در داده‌های موجود نیست.',
-        'نام کارجوها را نشان بده' => 'اطلاعاتی درباره نام کارجوها در داده‌های موجود نیست.',
-        'show candidate names' => 'اطلاعاتی درباره نام کارجوها در داده‌های موجود نیست.',
-        'names of candidates' => 'اطلاعاتی درباره نام کارجوها در داده‌های موجود نیست.',
-        'candidate name' => 'اطلاعاتی درباره نام کارجوها در داده‌های موجود نیست.',
     ];
 
     /**
@@ -61,11 +49,6 @@ class FaqFallback
             if (str_contains($lower, strtolower($keyphrase))) {
                 return ['answer' => $answer];
             }
-        }
-
-        // Persian name queries — privacy rule (only blocks name requests, not skill searches)
-        if (preg_match('/(?:بده|نمایش|لیست|show|Give|give).*(?:اسم|نام).*کارجو/u', $message)) {
-            return ['answer' => 'اطلاعاتی درباره نام کارجوها در داده‌های موجود نیست. لطفاً از شناسه‌های کارجو برای جستجو استفاده کنید.'];
         }
 
         return null;
