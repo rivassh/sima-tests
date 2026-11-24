@@ -1623,6 +1623,7 @@ class ChatQueryService
             $stored = $this->history->recentMessages((int) $conversation->id);
             $messages = $this->history->merge($messages, $stored);
 
+        $traceId = $this->observability->generateTraceId();
         $spanId = $this->observability->generateSpanId();
         $finalAnswerResult = null;
 
