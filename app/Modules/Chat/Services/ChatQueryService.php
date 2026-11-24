@@ -200,6 +200,7 @@ class ChatQueryService
         $maxValidationAttempts = max(0, (int) config('chat.tools.max_validation_attempts', 2));
 
         $conversation = $this->history->resolveConversation($conversationId, $userId, $guestUuid);
+        $this->enforceTopicPersistence($topicSlug, $conversation);
         $stored = $this->history->recentMessages((int) $conversation->id);
         $messages = $this->history->merge($messages, $stored);
 
@@ -787,6 +788,7 @@ class ChatQueryService
         }
 
         $conversation = $this->history->resolveConversation($conversationId, $userId, $guestUuid);
+        $this->enforceTopicPersistence($topicSlug, $conversation);
         $stored = $this->history->recentMessages((int) $conversation->id);
         $messages = $this->history->merge($messages, $stored);
 
@@ -915,6 +917,7 @@ class ChatQueryService
         $topicSlug = null;
 
         $conversation = $this->history->resolveConversation($conversationId, $userId, $guestUuid);
+        $this->enforceTopicPersistence($topicSlug, $conversation);
         $stored = $this->history->recentMessages((int) $conversation->id);
         $messages = $this->history->merge($messages, $stored);
         $messages = $this->injectSystemPrompt($messages, $intentName, $intent);
@@ -1276,6 +1279,26 @@ class ChatQueryService
         }
 
         return $this->topicRegistry->firstEnabledSlug();
+    }
+
+    /**
+     * Enforce topic persistence: if a conversation already has an initial_topic
+     * stored, the client must not be able to switch to a different topicSlug.
+     *
+     * @throws \JsonException
+     */
+    protected function enforceTopicPersistence(?string $topicSlug, ?ChatConversation $conversation): void
+    {
+        if ($conversation === null) {
+            return;
+        }
+
+        $context = $conversation->context ?? [];
+        $storedTopic = $context['initial_topic'] ?? null;
+
+        if ($storedTopic !== null && $storedTopic !== '' && $topicSlug !== null && $topicSlug !== '' && $topicSlug !== $storedTopic) {
+            throw new \JsonException('Topic switching is not allowed within an existing conversation. Conversation is locked to topic: '.$storedTopic, 400);
+        }
     }
 
     /**
@@ -1672,6 +1695,7 @@ class ChatQueryService
             }
 
         $conversation = $this->history->resolveConversation($conversationId, $userId, $guestUuid);
+        $this->enforceTopicPersistence($topicSlug, $conversation);
         $stored = $this->history->recentMessages((int) $conversation->id);
         $messages = $this->history->merge($messages, $stored);
 
@@ -2392,6 +2416,7 @@ class ChatQueryService
         $traceId = $this->observability->generateTraceId();
         try {
             $conversation = $this->history->resolveConversation($conversationId, $userId, $guestUuid);
+            $this->enforceTopicPersistence($topicSlug, $conversation);
             $stored = $this->history->recentMessages((int) $conversation->id);
             $messages = $this->history->merge($messages, $stored);
         } catch (\Throwable $e) {

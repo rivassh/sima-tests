@@ -239,4 +239,102 @@ public function test_inject_system_prompt_uses_stored_initial_topic_for_greeting
             $domainRegistry
         );
     }
+
+    public function test_enforce_topic_persistence_rejects_topic_switch(): void
+    {
+        $this->seedBasePersona();
+
+        $registry = new ToolRegistry;
+        $registry->registerTool(new CandidatesTool);
+        $registry->registerTool(new FinalAnswerTool);
+
+        $topics = Mockery::mock(TopicRegistry::class);
+        $topics->shouldNotReceive('firstEnabledSlug');
+
+        $conversation = new ChatConversation;
+        $conversation->context = ['initial_topic' => 'health'];
+
+        $service = $this->makeService($topics, $registry);
+
+        // Try to switch from health to recruitment - should throw
+        $reflection = new \ReflectionMethod($service, 'enforceTopicPersistence');
+        $reflection->setAccessible(true);
+
+        $this->expectException(\JsonException::class);
+        $this->expectExceptionMessage('Topic switching is not allowed');
+
+        $reflection->invoke($service, 'recruitment', $conversation);
+    }
+
+    public function test_enforce_topic_persistence_allows_same_topic(): void
+    {
+        $this->seedBasePersona();
+
+        $registry = new ToolRegistry;
+        $registry->registerTool(new CandidatesTool);
+        $registry->registerTool(new FinalAnswerTool);
+
+        $topics = Mockery::mock(TopicRegistry::class);
+        $topics->shouldNotReceive('firstEnabledSlug');
+
+        $conversation = new ChatConversation;
+        $conversation->context = ['initial_topic' => 'health'];
+
+        $service = $this->makeService($topics, $registry);
+
+        // Same topic should not throw
+        $reflection = new \ReflectionMethod($service, 'enforceTopicPersistence');
+        $reflection->setAccessible(true);
+
+        $reflection->invoke($service, 'health', $conversation);
+        $this->assertTrue(true); // No exception thrown
+    }
+
+    public function test_enforce_topic_persistence_allows_null_topic_slug(): void
+    {
+        $this->seedBasePersona();
+
+        $registry = new ToolRegistry;
+        $registry->registerTool(new CandidatesTool);
+        $registry->registerTool(new FinalAnswerTool);
+
+        $topics = Mockery::mock(TopicRegistry::class);
+        $topics->shouldNotReceive('firstEnabledSlug');
+
+        $conversation = new ChatConversation;
+        $conversation->context = ['initial_topic' => 'health'];
+
+        $service = $this->makeService($topics, $registry);
+
+        // Null topic slug should not throw (uses stored topic)
+        $reflection = new \ReflectionMethod($service, 'enforceTopicPersistence');
+        $reflection->setAccessible(true);
+
+        $reflection->invoke($service, null, $conversation);
+        $this->assertTrue(true); // No exception thrown
+    }
+
+    public function test_enforce_topic_persistence_allows_empty_conversation(): void
+    {
+        $this->seedBasePersona();
+
+        $registry = new ToolRegistry;
+        $registry->registerTool(new CandidatesTool);
+        $registry->registerTool(new FinalAnswerTool);
+
+        $topics = Mockery::mock(TopicRegistry::class);
+
+        $conversation = new ChatConversation;
+        $conversation->context = [];
+
+        $service = $this->makeService($topics, $registry);
+
+        // No stored topic - any topic slug should be allowed
+        $reflection = new \ReflectionMethod($service, 'enforceTopicPersistence');
+        $reflection->setAccessible(true);
+
+        $reflection->invoke($service, 'recruitment', $conversation);
+        $reflection->invoke($service, 'health', $conversation);
+        $this->assertTrue(true); // No exception thrown
+    }
 }
