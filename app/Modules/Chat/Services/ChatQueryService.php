@@ -1605,6 +1605,7 @@ class ChatQueryService
      */
     public function completeWithToolsStreaming(array $messages, string $model, float $temperature, ?int $maxTokens, array $tools, int $maxToolRounds = 3, ?string $conversationId = null, ?string $userId = null, ?string $toolChoice = null, ?string $contextCollection = null, ?string $topicSlug = null, ?string $guestUuid = null): \Generator
     {
+        $traceId = $this->observability->generateTraceId();
         try {
             // Initialize debug trace (opt-in via config).
             $this->trace['enabled'] = (bool) config('chat.debug.trace_enabled', false);
@@ -1623,7 +1624,6 @@ class ChatQueryService
             $stored = $this->history->recentMessages((int) $conversation->id);
             $messages = $this->history->merge($messages, $stored);
 
-        $traceId = $this->observability->generateTraceId();
         $spanId = $this->observability->generateSpanId();
         $finalAnswerResult = null;
 
