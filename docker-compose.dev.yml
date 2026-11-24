@@ -132,7 +132,7 @@ services:
         build:
             context: ./docker/elasticsearch
             dockerfile: Dockerfile
-        image: sima-elasticsearch:8.11.0-icu
+        image: hmdshariati/elastic:8.11.0-icu
         container_name: sima-elasticsearch-dev
         restart: unless-stopped
         profiles: ["search"]
