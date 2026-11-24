@@ -247,16 +247,18 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             // Persist selected chat topic to session
             Route::post('chat/topic', [ChatController::class, 'setTopic'])
                 ->name('chat.topic');
-
-            // Progress polling snapshot for an in-flight JobVision collection.
-            // POST /api/v1/chat/collect starts a collection; this endpoint
-            // returns {current, total, remaining} so the chat UI can display
-            // live progress while the user waits for completion.
-            Route::get('chat/collect/status', [ChatController::class, 'getCollectStatus'])
                 ->name('chat.collect.status');
+        });
+
+        // Conversation creation is open to guests (no auth) so guest chat can
+        // persist a conversation and be traced by guest_uuid. History reads
+        // still require authentication for access control.
+        Route::post('chat/conversations', [ChatController::class, 'createConversation'])
+            ->middleware('throttle:chat_conversations')
+            ->name('chat.conversations.create');
+
+        Route::middleware(['auth:sanctum'])->group(function () {
             // Conversation history endpoints (require authenticated user for access control)
-            Route::post('chat/conversations', [ChatController::class, 'createConversation'])
-                ->name('chat.conversations.create');
             Route::get('chat/conversations', [ChatController::class, 'conversations'])
                 ->name('chat.conversations');
             Route::get('chat/conversations/{conversationId}', [ChatController::class, 'conversationMessages'])

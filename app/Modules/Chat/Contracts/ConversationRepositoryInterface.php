@@ -17,13 +17,18 @@ interface ConversationRepositoryInterface
      *
      * An unknown or absent id yields a freshly created conversation — a client
      * can never attach itself to another client's thread by guessing an id.
+     * When $guestUuid is provided and the caller is not authenticated, the
+     * conversation is linked to that guest session.
      */
-    public function resolveConversation(?string $conversationId, ?string $userId = null): ChatConversation;
+    public function resolveConversation(?string $conversationId, ?string $userId = null, ?string $guestUuid = null): ChatConversation;
 
     /**
      * Persist a message into a conversation.
+     *
+     * When $messageUuid is provided, an existing message carrying the same UUID
+     * within the conversation is not re-inserted (idempotent sends).
      */
-    public function storeMessage(int $conversationId, string $role, string $content, array $metadata = []): void;
+    public function storeMessage(int $conversationId, string $role, string $content, array $metadata = [], ?string $messageUuid = null): void;
 
     /**
      * Return the stored messages of a conversation, oldest first.

@@ -193,12 +193,12 @@ class ChatQueryService
      * @param  int  $maxToolRounds  Maximum number of tool-call round trips (default 3).
      * @param  string|null  $toolChoice  Optional tool_choice directive for the first round.
      */
-    public function completeWithTools(array $messages, string $model, float $temperature, ?int $maxTokens, array $tools, int $maxToolRounds = 3, ?string $conversationId = null, ?string $userId = null, ?string $toolChoice = null, ?string $contextCollection = null, ?string $topicSlug = null): JsonResponse
+    public function completeWithTools(array $messages, string $model, float $temperature, ?int $maxTokens, array $tools, int $maxToolRounds = 3, ?string $conversationId = null, ?string $userId = null, ?string $toolChoice = null, ?string $contextCollection = null, ?string $topicSlug = null, ?string $guestUuid = null): JsonResponse
     {
         $maxToolRounds = max(1, $maxToolRounds);
         $maxValidationAttempts = max(0, (int) config('chat.tools.max_validation_attempts', 2));
 
-        $conversation = $this->history->resolveConversation($conversationId, $userId);
+        $conversation = $this->history->resolveConversation($conversationId, $userId, $guestUuid);
         $stored = $this->history->recentMessages((int) $conversation->id);
         $messages = $this->history->merge($messages, $stored);
 
@@ -765,7 +765,7 @@ class ChatQueryService
      * When $tools is provided, the LLM may request tool calls; those are
      * executed via the ToolRegistry and the conversation is re-sent.
      */
-    public function complete(array $messages, string $model, float $temperature, ?int $maxTokens, ?string $conversationId = null, ?string $userId = null, ?string $contextCollection = null, ?array $tools = null, ?string $toolChoice = null, ?string $topicSlug = null): JsonResponse
+    public function complete(array $messages, string $model, float $temperature, ?int $maxTokens, ?string $conversationId = null, ?string $userId = null, ?string $contextCollection = null, ?array $tools = null, ?string $toolChoice = null, ?string $topicSlug = null, ?string $guestUuid = null): JsonResponse
     {
         $tools = $this->resolveTools($tools, $userId, $topicSlug);
 
@@ -782,10 +782,11 @@ class ChatQueryService
                 toolChoice: $toolChoice,
                 contextCollection: $contextCollection,
                 topicSlug: $topicSlug,
+                guestUuid: $guestUuid,
             );
         }
 
-        $conversation = $this->history->resolveConversation($conversationId, $userId);
+        $conversation = $this->history->resolveConversation($conversationId, $userId, $guestUuid);
         $stored = $this->history->recentMessages((int) $conversation->id);
         $messages = $this->history->merge($messages, $stored);
 
@@ -894,13 +895,13 @@ class ChatQueryService
     /**
      * Handle a RAG-grounded chat query (the "2nd prompt" shape: collection_id + top_k).
      */
-    public function completeWithCollection(array $messages, string $model, string $collectionName, int $topK, float $temperature = 0.3, ?int $maxTokens = null, ?string $conversationId = null, ?string $userId = null): JsonResponse
+    public function completeWithCollection(array $messages, string $model, string $collectionName, int $topK, float $temperature = 0.3, ?int $maxTokens = null, ?string $conversationId = null, ?string $userId = null, ?string $guestUuid = null): JsonResponse
     {
         $intent = $this->llmClassifier->classify($messages);
         $intentName = $intent['intent'] ?? 'chat';
         $topicSlug = null;
 
-        $conversation = $this->history->resolveConversation($conversationId, $userId);
+        $conversation = $this->history->resolveConversation($conversationId, $userId, $guestUuid);
         $stored = $this->history->recentMessages((int) $conversation->id);
         $messages = $this->history->merge($messages, $stored);
         $messages = $this->injectSystemPrompt($messages, $intentName, $intent);
@@ -1605,7 +1606,7 @@ class ChatQueryService
      * real-time tool progress bubbles alongside the final answer or
      * display an error if the LLM request fails.
      */
-    public function completeWithToolsStreaming(array $messages, string $model, float $temperature, ?int $maxTokens, array $tools, int $maxToolRounds = 3, ?string $conversationId = null, ?string $userId = null, ?string $toolChoice = null, ?string $contextCollection = null, ?string $topicSlug = null): \Generator
+    public function completeWithToolsStreaming(array $messages, string $model, float $temperature, ?int $maxTokens, array $tools, int $maxToolRounds = 3, ?string $conversationId = null, ?string $userId = null, ?string $toolChoice = null, ?string $contextCollection = null, ?string $topicSlug = null, ?string $guestUuid = null): \Generator
     {
         try {
             // Initialize debug trace (opt-in via config).
@@ -1621,7 +1622,7 @@ class ChatQueryService
                 ];
             }
 
-            $conversation = $this->history->resolveConversation($conversationId, $userId);
+            $conversation = $this->history->resolveConversation($conversationId, $userId, $guestUuid);
             $stored = $this->history->recentMessages((int) $conversation->id);
             $messages = $this->history->merge($messages, $stored);
 
@@ -2324,10 +2325,10 @@ class ChatQueryService
      * @param  string|null  $contextCollection  Optional knowledge collection for RAG grounding.
      * @return \Generator<int, array{event: string, data: mixed}>
      */
-    public function completeStream(array $messages, string $model = 'youse', float $temperature = 0.3, ?int $maxTokens = null, ?string $contextCollection = null, ?string $topicSlug = null): \Generator
+    public function completeStream(array $messages, string $model = 'youse', float $temperature = 0.3, ?int $maxTokens = null, ?string $contextCollection = null, ?string $topicSlug = null, ?string $conversationId = null, ?string $userId = null, ?string $guestUuid = null): \Generator
     {
         try {
-            $conversation = $this->history->resolveConversation(null, null);
+            $conversation = $this->history->resolveConversation($conversationId, $userId, $guestUuid);
             $stored = $this->history->recentMessages((int) $conversation->id);
             $messages = $this->history->merge($messages, $stored);
         } catch (\Throwable $e) {

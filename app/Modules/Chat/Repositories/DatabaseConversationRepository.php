@@ -7,13 +7,14 @@ use App\Modules\Chat\Models\ChatConversation;
 use App\Modules\Chat\Models\ChatMessage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * Stores chat history in the `chat_conversations` / `chat_messages` tables.
  */
 class DatabaseConversationRepository implements ConversationRepositoryInterface
 {
-    public function resolveConversation(?string $conversationId, ?string $userId = null): ChatConversation
+    public function resolveConversation(?string $conversationId, ?string $userId = null, ?string $guestUuid = null): ChatConversation
     {
         if ($conversationId !== null && $conversationId !== '' && ctype_digit($conversationId)) {
             $existing = ChatConversation::find((int) $conversationId);
@@ -23,19 +24,51 @@ class DatabaseConversationRepository implements ConversationRepositoryInterface
             }
         }
 
+        // UUID / slug_id based lookup: reuse an existing conversation when the
+        // caller supplies a known slug_id. Guests can resume their own
+        // guest-created conversations (user_id is null) by slug_id.
+        if ($conversationId !== null && $conversationId !== '' && ! ctype_digit($conversationId)) {
+            $existing = ChatConversation::where('slug_id', $conversationId)->first();
+
+            if ($existing !== null) {
+                if ($userId === null) {
+                    if ($existing->user_id === null
+                        && $guestUuid !== null
+                        && (string) $existing->guest_uuid === $guestUuid) {
+                        return $existing;
+                    }
+                } elseif ((string) $existing->user_id === $userId) {
+                    return $existing;
+                }
+            }
+        }
+
         return ChatConversation::create([
             'user_id' => $userId,
+            'guest_uuid' => $guestUuid,
             'title' => null,
         ]);
     }
 
-    public function storeMessage(int $conversationId, string $role, string $content, array $metadata = []): void
+    public function storeMessage(int $conversationId, string $role, string $content, array $metadata = [], ?string $messageUuid = null): void
     {
         if ($content === '') {
             return;
         }
 
         try {
+            // Idempotency: a message already persisted under this UUID is not
+            // re-inserted, so duplicate sends never duplicate rows.
+            if ($messageUuid !== null) {
+                $existing = ChatMessage::where('conversation_id', $conversationId)
+                    ->where('uuid', $messageUuid)
+                    ->first();
+
+                if ($existing !== null) {
+                    return;
+                }
+            }
+
             $lastMessage = ChatMessage::where('conversation_id', $conversationId)
                 ->orderBy('created_at', 'desc')
                 ->first();
@@ -46,6 +79,7 @@ class DatabaseConversationRepository implements ConversationRepositoryInterface
 
             ChatMessage::create([
                 'conversation_id' => $conversationId,
+                'uuid' => $messageUuid ?? (string) Str::uuid(),
                 'role' => $role,
                 'content' => $content,
                 'metadata' => $metadata ?: null,

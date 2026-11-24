@@ -73,6 +73,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('chat_query', function (Request $request) {
             return Limit::perMinute(10)->by($request->user()?->id ?: $request->ip());
         });
+        // Rate limiter for public conversation creation (max 30 requests per minute per user/IP)
+        RateLimiter::for('chat_conversations', function (Request $request) {
+            return Limit::perMinute(30)->by($request->user()?->id ?: $request->ip());
+        });
 
         // Map the single morph type used by every user class onto the canonical
         // RBAC auth model. Spatie's permission tables store `model_type`; without

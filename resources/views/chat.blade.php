@@ -1023,6 +1023,7 @@
     const CHAT_ID_STORAGE_PREFIX = 'sima_chat_';
     const CHAT_PATH_PREFIX = '/chat/';
     const CHAT_CREATE_ENDPOINT = '/api/v1/chat/conversations';
+    const GUEST_UUID_STORAGE_KEY = 'sima_chat_guest_uuid';
     const INITIAL_CHAT_ID = @json($chatId ?? null);
 
     const messagesEl = document.getElementById('messages');
@@ -1050,6 +1051,8 @@
     let authToken = localStorage.getItem(TOKEN_KEY);
     let currentChatId = INITIAL_CHAT_ID || null;
     let currentConversationDbId = null;
+    let guestUuid = localStorage.getItem(GUEST_UUID_STORAGE_KEY) || null;
+    let currentMessageUuid = null;
     let lastRequestPayload = null;
     let lastUserMessageText = '';
     let lastChatId = null;
@@ -1098,35 +1101,40 @@
         }
     }
 
-    function ensureChatId() {
-        if (currentChatId) return currentChatId;
+    /**
+     * Ensure a stable UUID identity for this guest session, persisted in
+     * localStorage so it survives reloads. Generated lazily on first use.
+     * Returns the guest UUID (synchronous; no network required).
+     */
+    function ensureGuestUuid() {
+        if (guestUuid) return guestUuid;
         const id = (window.crypto && typeof window.crypto.randomUUID === 'function')
             ? window.crypto.randomUUID()
-            : 'c-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
-        currentChatId = id;
-        const target = CHAT_PATH_PREFIX + encodeURIComponent(id);
-        if (window.location.pathname !== target) {
-            window.history.pushState({ chatId: id }, '', target);
+            : 'g-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+        guestUuid = id;
+        try {
+            localStorage.setItem(GUEST_UUID_STORAGE_KEY, id);
+        } catch (e) {
+            // Storage unavailable: keep the guest UUID in memory only.
         }
         return id;
     }
 
     /**
-     * Create a DB-backed conversation and use its slug_id as the chat id.
+     * Async chat id resolver with fallback.
      *
-     * On success: sets currentChatId to the server slug_id, pushes the URL,
-     * and persists an empty array to localStorage under that key. Also stores
-     * the integer DB id in currentConversationDbId so subsequent completions
-     * requests can pass it as conversation_id for persistence.
+     * Prefers a server-backed conversation (slug_id) created via
+     * `POST chat/conversations`, linked to the guest session when the caller
+     * is unauthenticated. On any failure, falls back to a client-generated UUID
+     * so chat never blocks. The in-flight promise is cached to avoid duplicate
+     * calls from concurrent triggers.
      *
-     * On failure (network/auth): falls back to a client-side UUID so the chat
-     * never blocks. The in-flight promise is cached to avoid duplicate calls
-     * from concurrent triggers (multiple tabs / rapid sends).
+     * @returns {Promise<string>} the conversation id (slug_id or client UUID)
      */
-    async function ensureServerChatId() {
-        if (currentChatId) {
-            return currentChatId;
-        }
+    async function ensureChatId() {
+        if (currentChatId) return currentChatId;
+
+        ensureGuestUuid();
 
         if (chatCreatePromise) {
             return chatCreatePromise;
@@ -1137,6 +1145,7 @@
                 const r = await fetch(CHAT_CREATE_ENDPOINT, {
                     method: 'POST',
                     headers: getAuthHeaders(),
+                    body: JSON.stringify({ guest_uuid: guestUuid }),
                 });
                 if (!r.ok) {
                     throw new Error('create failed: ' + r.status);
@@ -1144,12 +1153,19 @@
                 const j = await r.json();
                 const slug = j?.data?.slug_id;
                 const dbId = j?.data?.id;
+                const returnedGuestUuid = j?.data?.guest_uuid ?? null;
                 if (!slug) {
                     throw new Error('missing slug_id');
                 }
 
                 currentChatId = slug;
                 currentConversationDbId = dbId ?? null;
+                if (returnedGuestUuid) {
+                    guestUuid = returnedGuestUuid;
+                    try {
+                        localStorage.setItem(GUEST_UUID_STORAGE_KEY, returnedGuestUuid);
+                    } catch (e) {}
+                }
                 const target = CHAT_PATH_PREFIX + encodeURIComponent(slug);
                 if (window.location.pathname !== target) {
                     window.history.pushState({ chatId: slug }, '', target);
@@ -1162,13 +1178,30 @@
                 return slug;
             } catch (e) {
                 // Fall back to a client-side UUID so chat never blocks.
-                return ensureChatId();
+                return ensureChatIdSync();
             } finally {
                 chatCreatePromise = null;
             }
         })();
 
         return chatCreatePromise;
+    }
+
+    /**
+     * Synchronous client-only UUID fallback (no network). Used when the
+     * server-backed conversation cannot be created.
+     */
+    function ensureChatIdSync() {
+        if (currentChatId) return currentChatId;
+        const id = (window.crypto && typeof window.crypto.randomUUID === 'function')
+            ? window.crypto.randomUUID()
+            : 'c-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+        currentChatId = id;
+        const target = CHAT_PATH_PREFIX + encodeURIComponent(id);
+        if (window.location.pathname !== target) {
+            window.history.pushState({ chatId: id }, '', target);
+        }
+        return id;
     }
 
     function messagesFromHistory() {
@@ -2541,10 +2574,20 @@
         sendEl.disabled = true;
         inputEl.disabled = true;
 
-        await ensureServerChatId();
+        await ensureChatId();
         const chatIdAtSend = currentChatId;
 
-        history.push({ role: 'user', content: text });
+        currentMessageUuid = (window.crypto && typeof window.crypto.randomUUID === 'function')
+            ? window.crypto.randomUUID()
+            : (function () {
+                const buf = new Uint8Array(16);
+                (window.crypto || window.msCrypto).getRandomValues(buf);
+                buf[6] = (buf[6] & 0x0f) | 0x40;
+                buf[8] = (buf[8] & 0x3f) | 0x80;
+                const hex = Array.from(buf).map(b => b.toString(16).padStart(2, '0'));
+                return hex.slice(0,4).join('') + '-' + hex.slice(4,6).join('') + '-' + hex.slice(6,8).join('') + '-' + hex.slice(8,10).join('') + '-' + hex.slice(10,16).join('');
+            })();
+        history.push({ role: 'user', content: text, uuid: currentMessageUuid });
         addMessage('user', text);
         persistCurrentChat();
         const isCandidateSearch = /کارجو|کاندید|candidate|رزومه|غربال|screen|hpht|مهندس مکانیک/iu.test(text);
@@ -2556,8 +2599,11 @@
             stream: true,
             tool_choice: isCandidateSearch ? 'required' : 'auto',
             context_collection: TOPIC_COLLECTIONS[topicSelect?.value] || undefined,
-            topic_slug: topicSelect?.value || undefined
+            topic_slug: topicSelect?.value || undefined,
+            conversation_uuid: chatIdAtSend,
+            guest_uuid: guestUuid
         };
+        requestPayload.message_uuid = currentMessageUuid;
         if (currentConversationDbId) {
             requestPayload.conversation_id = currentConversationDbId;
         }
@@ -2760,7 +2806,7 @@
                 chatCreatePromise = null;
                 // Create a DB-backed conversation so the fresh chat is
                 // addressable and persisted; falls back to client UUID on error.
-                await ensureServerChatId();
+                await ensureChatId();
                 showEmptyState();
             }
         }
@@ -2829,7 +2875,7 @@
     // conversation is addressable and supports browser back/forward navigation.
     (async function initChatId() {
         if (!chatIdFromPath(window.location.pathname) && !INITIAL_CHAT_ID) {
-            await ensureServerChatId();
+            await ensureChatId();
         }
     })();
 

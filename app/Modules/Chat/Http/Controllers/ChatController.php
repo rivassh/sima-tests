@@ -9,6 +9,8 @@ use App\Models\JobPost;
 use App\Modules\Chat\Contracts\CollectionRegistryInterface;
 use App\Modules\Chat\Http\Middleware\StreamGuardMiddleware;
 use App\Modules\Chat\Models\ChatConversation;
+use App\Modules\Chat\Models\ChatError;
+use App\Modules\Chat\Models\ChatGuest;
 use App\Modules\Chat\Models\ChatMessage;
 use App\Modules\Chat\Services\ChatQueryService;
 use App\Modules\Chat\Services\CircuitBreaker;
@@ -26,6 +28,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use OpenApi\Annotations as OA;
 
@@ -128,6 +132,9 @@ class ChatController extends Controller
             'temperature' => 'sometimes|numeric|between:0,2',
             'max_tokens' => 'sometimes|integer|between:1,8192',
             'conversation_id' => 'sometimes|integer|digits_between:1,20',
+            'conversation_uuid' => 'sometimes|uuid',
+            'guest_uuid' => 'sometimes|uuid',
+            'message_uuid' => 'sometimes|uuid',
             'context_collection' => 'sometimes|string|max:64',
             'topic_slug' => 'sometimes|string|max:64',
             'tools' => 'sometimes|array|max:10',
@@ -140,6 +147,24 @@ class ChatController extends Controller
         ]);
 
         $topicSlug = $validated['topic_slug'] ?? null;
+
+        $conversationId = $validated['conversation_uuid'] ?? (isset($validated['conversation_id']) ? (string) $validated['conversation_id'] : null);
+        $guestUuid = $validated['guest_uuid'] ?? null;
+        $messageUuid = $validated['message_uuid'] ?? null;
+
+        // Inject message_uuid into the last user message so it reaches persistence.
+        $messages = $validated['messages'];
+        if ($messageUuid !== null) {
+            $lastUserIndex = null;
+            foreach (array_keys($messages) as $i) {
+                if (($messages[$i]['role'] ?? null) === 'user') {
+                    $lastUserIndex = $i;
+                }
+            }
+            if ($lastUserIndex !== null) {
+                $messages[$lastUserIndex]['uuid'] = $messageUuid;
+            }
+        }
 
         $stream = $request->boolean('stream');
 
@@ -196,13 +221,14 @@ class ChatController extends Controller
                 set_time_limit(180);
                 if (! empty($tools)) {
                     $streamGenerator = $this->chatService->completeWithToolsStreaming(
-                        messages: $validated['messages'],
+                        messages: $messages,
                         model: $validated['model'] ?? 'youse',
                         temperature: $validated['temperature'] ?? 0.7,
                         maxTokens: $validated['max_tokens'] ?? null,
                         tools: $tools,
                         maxToolRounds: (int) config('chat.tools.max_rounds', 3),
-                        conversationId: isset($validated['conversation_id']) ? (string) $validated['conversation_id'] : null,
+                        conversationId: $conversationId,
+                        guestUuid: $guestUuid,
                         userId: $this->resolveUserId($request),
                         toolChoice: $validated['tool_choice'] ?? null,
                         contextCollection: $validated['context_collection'] ?? null,
@@ -210,12 +236,15 @@ class ChatController extends Controller
                     );
                 } else {
                     $streamGenerator = $this->chatService->completeStream(
-                        messages: $validated['messages'],
+                        messages: $messages,
                         model: $validated['model'] ?? 'youse',
                         temperature: $validated['temperature'] ?? 0.7,
                         maxTokens: $validated['max_tokens'] ?? null,
                         contextCollection: $validated['context_collection'] ?? null,
                         topicSlug: $topicSlug,
+                        conversationId: $conversationId,
+                        guestUuid: $guestUuid,
+                        userId: $this->resolveUserId($request),
                     );
                 }
 
@@ -240,6 +269,9 @@ class ChatController extends Controller
                     'X-Accel-Buffering' => 'no',
                 ]);
             } catch (\Throwable $e) {
+                $this->persistError($conversationId, $messageUuid, 'stream_error', $e->getMessage(), [
+                    'model' => $validated['model'] ?? 'youse',
+                ]);
                 return $this->streamErrorResponse([
                     'message' => $e->getMessage(),
                     'type' => 'stream_error',
@@ -294,35 +326,51 @@ class ChatController extends Controller
             );
 
             if (empty($tools)) {
-                return $this->chatService->complete(
-                    messages: $validated['messages'],
-                    model: $validated['model'] ?? 'youse',
-                    temperature: $validated['temperature'] ?? 0.7,
-                    maxTokens: $validated['max_tokens'] ?? null,
-                    conversationId: isset($validated['conversation_id']) ? (string) $validated['conversation_id'] : null,
-                    userId: $this->resolveUserId($request),
-                    contextCollection: $validated['context_collection'] ?? null,
-                    topicSlug: $topicSlug,
-                );
+                try {
+                    return $this->chatService->complete(
+                        messages: $messages,
+                        model: $validated['model'] ?? 'youse',
+                        temperature: $validated['temperature'] ?? 0.7,
+                        maxTokens: $validated['max_tokens'] ?? null,
+                        conversationId: $conversationId,
+                        guestUuid: $guestUuid,
+                        userId: $this->resolveUserId($request),
+                        contextCollection: $validated['context_collection'] ?? null,
+                        topicSlug: $topicSlug,
+                    );
+                } catch (\Throwable $e) {
+                    $this->persistError($conversationId, $messageUuid, 'complete_error', $e->getMessage(), [
+                        'model' => $validated['model'] ?? 'youse',
+                    ]);
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => $e->getMessage(),
+                        'type' => 'complete_error',
+                    ], 500);
+                }
             }
 
             try {
                 set_time_limit(180);
 
                 return $this->chatService->completeWithTools(
-                    messages: $validated['messages'],
+                    messages: $messages,
                     model: $validated['model'] ?? 'youse',
                     temperature: $validated['temperature'] ?? 0.7,
                     maxTokens: $validated['max_tokens'] ?? null,
                     tools: $tools,
                     maxToolRounds: (int) config('chat.tools.max_rounds', 3),
-                    conversationId: isset($validated['conversation_id']) ? (string) $validated['conversation_id'] : null,
+                    conversationId: $conversationId,
+                    guestUuid: $guestUuid,
                     userId: $this->resolveUserId($request),
                     toolChoice: $validated['tool_choice'] ?? null,
                     contextCollection: $validated['context_collection'] ?? null,
                     topicSlug: $topicSlug,
                 );
             } catch (\Throwable $e) {
+                $this->persistError($conversationId, $messageUuid, 'tool_error', $e->getMessage(), [
+                    'model' => $validated['model'] ?? 'youse',
+                ]);
                 return response()->json([
                     'status' => 'error',
                     'message' => $e->getMessage(),
@@ -339,11 +387,12 @@ class ChatController extends Controller
         }
 
         return $this->chatService->complete(
-            messages: $validated['messages'],
+            messages: $messages,
             model: $validated['model'] ?? 'youse',
             temperature: $validated['temperature'] ?? 0.7,
             maxTokens: $validated['max_tokens'] ?? null,
-            conversationId: isset($validated['conversation_id']) ? (string) $validated['conversation_id'] : null,
+            conversationId: $conversationId,
+            guestUuid: $guestUuid,
             userId: $this->resolveUserId($request),
             contextCollection: $validated['context_collection'] ?? null,
             tools: $validated['tools'] ?? null,
@@ -796,7 +845,7 @@ class ChatController extends Controller
         ]);
 
         return $this->chatService->completeWithCollection(
-            messages: $validated['messages'],
+            messages: $messages,
             model: $validated['model'] ?? 'youse',
             collectionName: $validated['collection_id'],
             topK: $validated['top_k'],
@@ -897,16 +946,26 @@ class ChatController extends Controller
      */
     public function createConversation(Request $request): JsonResponse
     {
+        $validated = $request->validate([
+            'guest_uuid' => 'sometimes|uuid',
+        ]);
+
         $conversation = ChatConversation::create([
             'user_id' => $this->resolveUserId($request),
+            'guest_uuid' => $validated['guest_uuid'] ?? null,
             'title' => null,
         ]);
+
+        if ($validated['guest_uuid'] ?? null) {
+            ChatGuest::firstOrCreate(['uuid' => $validated['guest_uuid']]);
+        }
 
         return response()->json([
             'status' => 'success',
             'data' => [
                 'id' => (int) $conversation->id,
                 'slug_id' => $conversation->slug_id,
+                'guest_uuid' => $conversation->guest_uuid,
                 'created_at' => $conversation->created_at?->toIso8601String(),
             ],
         ]);
@@ -945,6 +1004,45 @@ class ChatController extends Controller
 
         return $user?->getAuthIdentifier() !== null ? (string) $user->getAuthIdentifier() : null;
     }
+
+    /**
+     * Persist a chat error row linked to a conversation (by slug_id) and/or message UUID.
+     */
+    protected function persistError(?string $conversationId, ?string $messageUuid, string $code, string $message, array $metadata = []): void
+    {
+        try {
+            $conversationUuid = null;
+            if ($conversationId !== null && $conversationId !== '') {
+                if (ctype_digit($conversationId)) {
+                    $conversationUuid = ChatConversation::find((int) $conversationId)?->slug_id;
+                } else {
+                    $conversation = ChatConversation::where('slug_id', $conversationId)->first();
+                    $conversationUuid = $conversation?->slug_id;
+                }
+            }
+
+            $error = ChatError::create([
+                'uuid' => (string) Str::uuid(),
+                'conversation_id' => $conversationUuid,
+                'message_uuid' => $messageUuid,
+                'code' => $code,
+                'message' => $message,
+                'metadata' => $metadata ?: null,
+            ]);
+
+            if ($messageUuid !== null) {
+                ChatMessage::where('uuid', $messageUuid)
+                    ->update(['error_uuid' => $error->uuid]);
+            }
+        } catch (\Throwable $e) {
+            // Error persistence must never mask or break the original failure.
+            Log::warning('Failed to persist chat error', [
+                'code' => $code,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
     public function setTopic(Request $request): JsonResponse
     {
         $request->validate(['topic_slug' => 'required|string']);
