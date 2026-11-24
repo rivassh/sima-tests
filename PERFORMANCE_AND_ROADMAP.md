@@ -126,6 +126,7 @@ Pending:
 | Queue integration (Horizon monitoring, queued emails/crawlers/search) | `TODO.md:113` | 20% |
 | API documentation (OpenAPI/Swagger) | `TODO.md:118` | 0% |
 | Security headers (CSP, X-Frame-Options, etc.) | `TODO.md:123` | 0% |
+| **Design-token single source of truth** (brand/theme tokens in `config/theme.php`, `SIMA_THEME_*` overrides, build-time substitution via `scripts/sima-design-tokens.php` into `resources/css/design-tokens.css`) | `config/theme.php:28-61`, `scripts/sima-design-tokens.php:36-118` | **100%** |
 
 ---
 
