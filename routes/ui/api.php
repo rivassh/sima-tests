@@ -247,7 +247,6 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             // Persist selected chat topic to session
             Route::post('chat/topic', [ChatController::class, 'setTopic'])
                 ->name('chat.topic');
-                ->name('chat.collect.status');
         });
 
         // Conversation creation is open to guests (no auth) so guest chat can
