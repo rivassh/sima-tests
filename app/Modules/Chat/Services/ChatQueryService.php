@@ -143,12 +143,13 @@ class ChatQueryService
      * @param  array|null  $explicitTools  If provided, intersect with these
      * @return array<int, string>
      */
-    protected function buildAllowedTools(?string $topicSlug = null, ?string $userId = null, ?array $explicitTools = null): array
+    protected function buildAllowedTools(?string $topicSlug = null, ?string $userId = null, ?array $explicitTools = null, ?ChatConversation $conversation = null): array
     {
         // Resolve the topic allowlist from the user-selected topic. Fall back
-        // to the first enabled topic only when no topic was selected (legacy
-        // callers). Never leak tools from a topic the user did not select.
-        $slug = $topicSlug ?? $this->topicRegistry->firstEnabledSlug();
+        // to the conversation's stored initial topic, then to the first
+        // enabled topic only when neither is available (legacy callers).
+        // Never leak tools from a topic the user did not select.
+        $slug = $this->resolveEffectiveTopic($topicSlug, $conversation);
         $topic = $this->topicRegistry->get($slug);
         $topicTools = $topic['allowed_tools'] ?? [];
 
@@ -224,7 +225,7 @@ class ChatQueryService
         // Assemble the system prompt server-side from the base + topic
         // templates, replacing any client-supplied system message, so the
         // frontend no longer owns the prompt.
-        $messages = $this->injectSystemPrompt($messages, $intentName, $intent, $topicSlug);
+        $messages = $this->injectSystemPrompt($messages, $intentName, $intent, $topicSlug, $conversation);
 
         // Obvious greetings/chit-chat/metadata turns do not need a tool call.
         // This is deliberately conservative: only short, explicit social or
@@ -247,7 +248,7 @@ class ChatQueryService
         }
 
         // Build allowed_tools for this request
-        $allowedTools = $this->buildAllowedTools($topicSlug, $userId);
+        $allowedTools = $this->buildAllowedTools($topicSlug, $userId, null, $conversation);
         $authContext = ['user_id' => $userId, 'allowed_tools' => $allowedTools];
 
         // Check if intent is handled by a domain provider
@@ -789,6 +790,20 @@ class ChatQueryService
         $stored = $this->history->recentMessages((int) $conversation->id);
         $messages = $this->history->merge($messages, $stored);
 
+        // Resolve effective topic once: explicit topic_slug, then stored
+        // initial_topic, then first-enabled-topic fallback.
+        $effectiveTopic = $this->resolveEffectiveTopic($topicSlug, $conversation);
+
+        // Persist the initial topic when a conversation starts with a
+        // non-default topic, so subsequent turns in the same thread keep
+        // using it instead of falling back to the first-enabled topic.
+        if ($topicSlug !== null && $topicSlug !== '') {
+            $context = $conversation->context ?? [];
+            if (! isset($context['initial_topic'])) {
+                $this->history->saveContext((int) $conversation->id, ['initial_topic' => $topicSlug]);
+            }
+        }
+
         $spanId = $this->observability->generateSpanId();
 
         $this->observability->emit('chat.turn.start', [
@@ -805,9 +820,9 @@ class ChatQueryService
         // Parse intent for metrics/routing (does not alter flow for chat-only queries).
         $intent = $this->llmClassifier->classify($messages);
         $intentName = $intent['intent'] ?? 'chat';
-        $messages = $this->injectSystemPrompt($messages, $intentName, $intent, $topicSlug);
+        $messages = $this->injectSystemPrompt($messages, $intentName, $intent, $effectiveTopic, $conversation);
 
-        $jobPostResponse = $this->tryDeterministicJobPostResponse($intent, $messages, $topicSlug);
+        $jobPostResponse = $this->tryDeterministicJobPostResponse($intent, $messages, $effectiveTopic);
         if ($jobPostResponse !== null) {
             $answer = $jobPostResponse['answer'];
             $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
@@ -826,10 +841,10 @@ class ChatQueryService
             ], $model, (int) $conversation->id);
         }
 
-        $contextCollection = $contextCollection ??         $this->topicRegistry->resolveCollection($topicSlug ?? $this->topicRegistry->firstEnabledSlug(), [], null);
+        $contextCollection = $contextCollection ?? $this->topicRegistry->resolveCollection($effectiveTopic, [], null);
         $this->resolvedContextCollection = $contextCollection;
 
-        $enhancedMessages = $this->groundWithContext($messages, $contextCollection, $intentName, $topicSlug);
+        $enhancedMessages = $this->groundWithContext($messages, $contextCollection, $intentName, $effectiveTopic);
 
         try {
             $start = microtime(true);
@@ -1072,7 +1087,7 @@ class ChatQueryService
      * @param  array<int,array<string,mixed>>  $messages
      * @param  array{intent:string,collection:?string,query:?string,confidence:float,reasoning:string,suggested_tools:array,extracted_params:array}  $classification
      */
-    protected function injectSystemPrompt(array $messages, string $intent, array $classification, ?string $topicSlug = null): array
+    protected function injectSystemPrompt(array $messages, string $intent, array $classification, ?string $topicSlug = null, ?ChatConversation $conversation = null): array
     {
         // Full tool definitions (not just names) so the model knows each tool's
         // schema and can select the correct tool for the turn.
@@ -1086,15 +1101,21 @@ class ChatQueryService
             'instruction' => 'You MUST call the final_answer tool at the end of every tool-calling turn. Provide final_answer in markdown. Optionally include sources and links. Links: {url, internal?, label?}. Internal links are rendered by the generative UI; external links show a warning and open in a new tab.',
         ];
 
+        // Resolve the effective topic: explicit topic_slug wins, then the
+        // conversation's stored initial_topic, then the first enabled topic.
+        // This keeps greetings/no-tool turns in a health/safety conversation
+        // from defaulting to the recruitment persona.
+        $effectiveTopic = $this->resolveEffectiveTopic($topicSlug, $conversation);
+
         // Suppress the intent-specific topic fragment when the detected intent
         // does not belong to the user-selected topic. This stops job/candidate
         // instructions from leaking into an unrelated topic (e.g. a
         // company-profile turn the classifier mislabels as a job intent).
-        $includeTopicPrompt = $this->intentBelongsToTopic($intent, $classification['collection'] ?? null, $topicSlug);
+        $includeTopicPrompt = $this->intentBelongsToTopic($intent, $classification['collection'] ?? null, $effectiveTopic);
 
         $systemPrompt = $this->promptBuilder->buildSystemPrompt($intent, [
             'current_date' => now()->toDateString(),
-            'user_language' => 'Persian',
+            'user_language' => $this->promptBuilder->detectUserLanguage($messages),
             'conversation_summary' => $classification['reasoning'] ?? '',
             'available_tools' => $availableTools,
             'response_structure' => json_encode($responseStructure, JSON_UNESCAPED_UNICODE),
@@ -1213,7 +1234,7 @@ class ChatQueryService
      * @param  array<int,array<string,mixed>>|null  $tools
      * @return array<int,array<string,mixed>>
      */
-    public function resolveTools(?array $tools, ?string $userId = null, ?string $topicSlug = null): array
+    public function resolveTools(?array $tools, ?string $userId = null, ?string $topicSlug = null, ?ChatConversation $conversation = null): array
     {
         if (! config('chat.tools.enabled', false)) {
             return [];
@@ -1223,8 +1244,38 @@ class ChatQueryService
             return $tools;
         }
 
-        $allowedTools = $this->buildAllowedTools($topicSlug, $userId);
+        $allowedTools = $this->buildAllowedTools($topicSlug, $userId, null, $conversation);
         return $this->toolRegistry->definitions(['user_id' => $userId, 'allowed_tools' => $allowedTools]);
+    }
+
+    /**
+     * Resolve the effective topic slug for a turn.
+     *
+     * Precedence:
+     *   1. Explicit $topicSlug from the request.
+     *   2. The conversation's stored initial_topic (set when the conversation
+     *      starts with a topic other than the default).
+     *   3. The first enabled topic (legacy fallback).
+     *
+     * This guarantees that greetings/no-tool turns in a health/safety
+     * conversation use the health persona, not the recruitment default.
+     */
+    protected function resolveEffectiveTopic(?string $topicSlug, ?ChatConversation $conversation = null): string
+    {
+        if ($topicSlug !== null && $topicSlug !== '') {
+            return $topicSlug;
+        }
+
+        if ($conversation !== null) {
+            $context = $conversation->context ?? [];
+            if (isset($context['initial_topic'])
+                && is_string($context['initial_topic'])
+                && $context['initial_topic'] !== '') {
+                return $context['initial_topic'];
+            }
+        }
+
+        return $this->topicRegistry->firstEnabledSlug();
     }
 
     /**
@@ -1620,9 +1671,23 @@ class ChatQueryService
                 ];
             }
 
-            $conversation = $this->history->resolveConversation($conversationId, $userId, $guestUuid);
-            $stored = $this->history->recentMessages((int) $conversation->id);
-            $messages = $this->history->merge($messages, $stored);
+        $conversation = $this->history->resolveConversation($conversationId, $userId, $guestUuid);
+        $stored = $this->history->recentMessages((int) $conversation->id);
+        $messages = $this->history->merge($messages, $stored);
+
+        // Resolve effective topic once: explicit topic_slug, then stored
+        // initial_topic, then first-enabled-topic fallback.
+        $effectiveTopic = $this->resolveEffectiveTopic($topicSlug, $conversation);
+
+        // Persist the initial topic when a conversation starts with a
+        // non-default topic, so subsequent turns in the same thread keep
+        // using it instead of falling back to the first-enabled topic.
+        if ($topicSlug !== null && $topicSlug !== '') {
+            $context = $conversation->context ?? [];
+            if (! isset($context['initial_topic'])) {
+                $this->history->saveContext((int) $conversation->id, ['initial_topic' => $topicSlug]);
+            }
+        }
 
         $spanId = $this->observability->generateSpanId();
         $finalAnswerResult = null;
@@ -1639,7 +1704,7 @@ class ChatQueryService
 
             $classification = $this->llmClassifier->classify($messages);
             $intentName = $classification['intent'] ?? 'chat';
-            $messages = $this->injectSystemPrompt($messages, $intentName, $classification, $topicSlug);
+            $messages = $this->injectSystemPrompt($messages, $intentName, $classification, $effectiveTopic, $conversation);
 
             // Obvious social/capability turns bypass tools entirely, unless the
             // caller explicitly required a tool call.
@@ -1724,7 +1789,7 @@ class ChatQueryService
                 return;
             }
 
-            $allowedTools = $this->buildAllowedTools($topicSlug, $userId);
+            $allowedTools = $this->buildAllowedTools($effectiveTopic, $userId, null, $conversation);
             $authContext = ['user_id' => $userId, 'allowed_tools' => $allowedTools];
 
             // Check if intent is handled by a domain provider
@@ -2335,14 +2400,28 @@ class ChatQueryService
             return;
         }
 
+        // Resolve effective topic once: explicit topic_slug, then stored
+        // initial_topic, then first-enabled-topic fallback.
+        $effectiveTopic = $this->resolveEffectiveTopic($topicSlug, $conversation);
+
+        // Persist the initial topic when a conversation starts with a
+        // non-default topic, so subsequent turns in the same thread keep
+        // using it instead of falling back to the first-enabled topic.
+        if ($topicSlug !== null && $topicSlug !== '') {
+            $context = $conversation->context ?? [];
+            if (! isset($context['initial_topic'])) {
+                $this->history->saveContext((int) $conversation->id, ['initial_topic' => $topicSlug]);
+            }
+        }
+
         $spanId = $this->observability->generateSpanId();
 
         $classification = $this->llmClassifier->classify($messages);
         $intentName = $classification['intent'] ?? 'chat';
-        $messages = $this->injectSystemPrompt($messages, $intentName, $classification, $topicSlug);
-        $contextCollection = $contextCollection ??         $this->topicRegistry->resolveCollection($topicSlug ?? $this->topicRegistry->firstEnabledSlug(), [], null);
+        $messages = $this->injectSystemPrompt($messages, $intentName, $classification, $effectiveTopic, $conversation);
+        $contextCollection = $contextCollection ?? $this->topicRegistry->resolveCollection($effectiveTopic, [], null);
 
-        $jobPostResponse = $this->tryDeterministicJobPostResponse($classification, $messages, $topicSlug);
+        $jobPostResponse = $this->tryDeterministicJobPostResponse($classification, $messages, $effectiveTopic);
         if ($jobPostResponse !== null) {
             $answer = $jobPostResponse['answer'];
             $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);

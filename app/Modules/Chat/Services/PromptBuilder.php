@@ -37,6 +37,43 @@ class PromptBuilder
     }
 
     /**
+     * Detect the user's language from the last user message.
+     *
+     * Returns 'Persian' when the text contains Persian characters, 'English'
+     * when it contains Latin letters, and falls back to 'Persian' for mixed or
+     * unknown text so the default behaviour stays Persian-first.
+     *
+     * @param  array<string, mixed>  $messages  Message array to scan.
+     * @return string 'Persian'|'English'
+     */
+    public function detectUserLanguage(array $messages): string
+    {
+        $text = '';
+        foreach (array_reverse($messages) as $message) {
+            if (isset($message['role'], $message['content'])
+                && $message['role'] === 'user'
+                && is_string($message['content'])
+                && trim($message['content']) !== '') {
+                $text = $message['content'];
+                break;
+            }
+        }
+
+        if ($text === '') {
+            return 'Persian';
+        }
+
+        $hasPersian = preg_match('/[\x{0600}-\x{06FF}\x{0750}-\x{077F}\x{FB50}-\x{FDFF}\x{FE70}-\x{FEFF}]/u', $text) === 1;
+        $hasEnglish = preg_match('/[a-zA-Z]/', $text) === 1;
+
+        if ($hasEnglish && ! $hasPersian) {
+            return 'English';
+        }
+
+        return 'Persian';
+    }
+
+    /**
      * Retrieve context chunks for a query.
      *
      * @param  string  $collectionName  Collection identifier.
@@ -175,7 +212,7 @@ class PromptBuilder
     {
         $merged = array_merge([
             'current_date' => now()->toDateString(),
-            'user_language' => 'Persian',
+            'user_language' => $this->detectUserLanguage($variables),
             'conversation_summary' => '',
             'available_tools' => '',
         ], $variables);
