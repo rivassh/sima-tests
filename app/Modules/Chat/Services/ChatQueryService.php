@@ -202,7 +202,6 @@ class ChatQueryService
         $stored = $this->history->recentMessages((int) $conversation->id);
         $messages = $this->history->merge($messages, $stored);
 
-        $traceId = $this->observability->generateTraceId();
         $spanId = $this->observability->generateSpanId();
 
         $this->observability->emit('chat.turn.start', [
@@ -790,7 +789,6 @@ class ChatQueryService
         $stored = $this->history->recentMessages((int) $conversation->id);
         $messages = $this->history->merge($messages, $stored);
 
-        $traceId = $this->observability->generateTraceId();
         $spanId = $this->observability->generateSpanId();
 
         $this->observability->emit('chat.turn.start', [
@@ -906,7 +904,6 @@ class ChatQueryService
         $messages = $this->history->merge($messages, $stored);
         $messages = $this->injectSystemPrompt($messages, $intentName, $intent);
 
-        $traceId = $this->observability->generateTraceId();
         $spanId = $this->observability->generateSpanId();
 
         $this->observability->emit('chat.turn.start', [
@@ -1626,7 +1623,6 @@ class ChatQueryService
             $stored = $this->history->recentMessages((int) $conversation->id);
             $messages = $this->history->merge($messages, $stored);
 
-        $traceId = $this->observability->generateTraceId();
         $spanId = $this->observability->generateSpanId();
         $finalAnswerResult = null;
 
@@ -2327,6 +2323,7 @@ class ChatQueryService
      */
     public function completeStream(array $messages, string $model = 'youse', float $temperature = 0.3, ?int $maxTokens = null, ?string $contextCollection = null, ?string $topicSlug = null, ?string $conversationId = null, ?string $userId = null, ?string $guestUuid = null): \Generator
     {
+        $traceId = $this->observability->generateTraceId();
         try {
             $conversation = $this->history->resolveConversation($conversationId, $userId, $guestUuid);
             $stored = $this->history->recentMessages((int) $conversation->id);
@@ -2337,7 +2334,6 @@ class ChatQueryService
             return;
         }
 
-        $traceId = $this->observability->generateTraceId();
         $spanId = $this->observability->generateSpanId();
 
         $classification = $this->llmClassifier->classify($messages);
