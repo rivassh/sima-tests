@@ -337,4 +337,75 @@ public function test_inject_system_prompt_uses_stored_initial_topic_for_greeting
         $reflection->invoke($service, 'health', $conversation);
         $this->assertTrue(true); // No exception thrown
     }
+
+    public function test_greeting_with_health_topic_returns_health_persona_not_job_help(): void
+    {
+        $this->seedBasePersona();
+
+        $registry = new ToolRegistry;
+        $registry->registerTool(new CandidatesTool);
+        $registry->registerTool(new FinalAnswerTool);
+
+        $topics = Mockery::mock(TopicRegistry::class);
+        // Health topic should be used, not recruitment
+        $topics->shouldNotReceive('firstEnabledSlug');
+        $topics->shouldReceive('get')->with('health')->andReturn([
+            'allowed_tools' => ['retrieve_context', 'vector_search', 'hybrid_search'],
+            'default_collection' => 'health',
+            'prompt_base_slug' => 'base.persona',
+            'prompt_classifier_slug' => 'classifier.intent',
+        ]);
+
+        $conversation = new ChatConversation;
+        $conversation->context = ['initial_topic' => 'health'];
+
+        $service = $this->makeService($topics, $registry);
+
+        // Simulate a greeting that triggers isObviousNoToolRequest
+        $messages = [
+            ['role' => 'user', 'content' => 'hello'],
+        ];
+
+        // Use reflection to test the private isObviousNoToolRequest method
+        $reflection = new \ReflectionMethod($service, 'isObviousNoToolRequest');
+        $reflection->setAccessible(true);
+        $isNoTool = $reflection->invoke($service, $messages);
+        $this->assertTrue($isNoTool, 'Greeting should be classified as no-tool request');
+
+        // Test injectSystemPrompt uses health topic, not recruitment
+        $reflection2 = new \ReflectionMethod($service, 'injectSystemPrompt');
+        $reflection2->setAccessible(true);
+
+        $result = $reflection2->invoke(
+            $service,
+            $messages,
+            'chat',
+            ['intent' => 'chat', 'collection' => null, 'query' => null, 'confidence' => 0.95, 'reasoning' => 'greeting', 'suggested_tools' => [], 'extracted_params' => []],
+            null,
+            $conversation
+        );
+
+        $this->assertNotEmpty($result);
+        $this->assertSame('system', $result[0]['role']);
+
+        // The system prompt should NOT contain job/candidate help text
+        $systemPrompt = $result[0]['content'] ?? '';
+        
+        // These are phrases that would indicate job/candidate help (recruitment persona)
+        $jobHelpPhrases = [
+            'جستجوی یک شغل خاص',
+            'پیدا کردن یک نامزد مناسب',
+            'دنبال یک شغل یا موقعیت کاری',
+            'جستجوی شغل',
+            'یافتن کاندید',
+        ];
+
+        foreach ($jobHelpPhrases as $phrase) {
+            $this->assertStringNotContainsString($phrase, $systemPrompt, 
+                "System prompt should not contain job/candidate help phrase: $phrase");
+        }
+
+        // The prompt should contain health-related content or at least the base persona
+        $this->assertStringContainsString('ســـیــمـا', $systemPrompt);
+    }
 }
