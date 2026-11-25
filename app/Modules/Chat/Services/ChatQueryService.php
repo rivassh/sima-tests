@@ -53,6 +53,7 @@ class ChatQueryService
     protected ChatObservability $observability;
 
     protected ToolSanitizer $sanitizer;
+    protected ReasoningGuard $reasoningGuard;
 
     /**
      * Which knowledge collection grounded the last answer, and how many
@@ -101,7 +102,8 @@ class ChatQueryService
         TopicRegistry $topicRegistry,
         DomainRegistry $domainRegistry,
         ?ChatObservability $observability = null,
-        ?ToolSanitizer $sanitizer = null
+        ?ToolSanitizer $sanitizer = null,
+        ?ReasoningGuard $reasoningGuard = null
     ) {
         $this->llmProvider = $llmProvider;
         $this->intentParser = $intentParser;
@@ -114,6 +116,7 @@ class ChatQueryService
         $this->domainRegistry = $domainRegistry;
         $this->observability = $observability ?? app(ChatObservability::class);
         $this->sanitizer = $sanitizer ?? app(ToolSanitizer::class);
+        $this->reasoningGuard = $reasoningGuard ?? app(ReasoningGuard::class);
     }
 
     /**
@@ -2896,23 +2899,12 @@ class ChatQueryService
         }
     }
 
-    protected function sanitizeAssistantContent(string $content): string
+    protected function sanitizeAssistantContent(string $content, string $intent = 'chat', ?string $userLang = null): string
     {
-        $content = preg_replace('/<(think|analysis|internal)>.*?(?:<\/\1>|$)/isu', '', $content) ?? $content;
-        $content = preg_replace('/\*\*think:\s*.*?\*\*/isu', '', $content) ?? $content;
-        $content = trim($content);
-
-        if (preg_match('/^\s*(?:#{1,6}\s*)?(?:\*\*)?(?:internal monologue|monologue|reasoning|analysis|thinking|the user asks|the user|we need to|i need to|let(?:\'|’)s (?:call|think)|step\s+\d+|phase\s+\d+|round\s+\d+|مرحله(?:‌ای)? که انجام می‌دهم|استدلال)(?:\*\*)?(?:\s*[:：.]|\s|$)/iu', $content)) {
-            $finalMarker = '/(?:final answer|the actual answer|final response|answer\s*[:：]|پاسخ نهایی|پاسخ پایانی|نتیجه نهایی)\s*/iu';
-            if (preg_match_all($finalMarker, $content, $matches, PREG_OFFSET_CAPTURE) > 0) {
-                $lastMarker = end($matches[0]);
-                $content = substr($content, $lastMarker[1]);
-            } else {
-                return '';
-            }
+        if ($this->reasoningGuard === null) {
+            $this->reasoningGuard = new ReasoningGuard();
         }
-
-        return trim($content);
+        return $this->reasoningGuard->inspect($content, $intent, $userLang)['content'];
     }
 
     /**
