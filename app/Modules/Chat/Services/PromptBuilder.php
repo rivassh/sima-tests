@@ -4,7 +4,6 @@ namespace App\Modules\Chat\Services;
 
 use App\Modules\Chat\Contracts\RagRetrieverInterface;
 use App\Modules\Chat\Repositories\PromptRepository;
-use App\Modules\Chat\Services\GuardrailSettingsManager;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -238,11 +237,38 @@ class PromptBuilder
             ]);
         }
 
+        // Configurable language enforcement, gated by the `language_enabled`
+        // guardrail (admin-toggleable at /admin/guardrails). Emitted as a
+        // dedicated fragment so the response language can be controlled from
+        // settings without editing the stored base/topic prompt templates.
+        // This also guarantees a system prompt exists even when no base
+        // template is active, preventing an unintended English fallback.
+        if ($this->guardrails->isEnabled('language_enabled')) {
+            $parts[] = $this->buildLanguageDirective((string) ($merged['user_language'] ?? 'Persian'));
+        }
+
         if ($parts === []) {
             return '';
         }
 
         return implode("\n\n---\n\n", $parts);
+    }
+
+    /**
+     * Build the response-language directive fragment for the system prompt.
+     *
+     * The directive is intentionally explicit ("never switch to English") so a
+     * Persian-first user does not receive an English answer when the model
+     * would otherwise default to English. Controlled by the `language_enabled`
+     * guardrail so it can be disabled from /admin/guardrails.
+     */
+    protected function buildLanguageDirective(string $language): string
+    {
+        if ($language === 'English') {
+            return 'Language directive: The user is writing in English. Respond in English only. Do not switch to Persian unless the user does.';
+        }
+
+        return 'Language directive: The user is writing in Persian. Respond ENTIRELY in Persian (فارسی). Never switch to English and do not mix scripts.';
     }
 
     /**
