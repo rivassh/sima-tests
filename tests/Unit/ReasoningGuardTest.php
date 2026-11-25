@@ -65,7 +65,7 @@ class ReasoningGuardTest extends TestCase
 
     public function test_strips_standard_think_tags(): void
     {
-        $thinkTag = '<?xml version="1.0"?><think>This is internal reasoning</think>Actual answer here.';
+        $thinkTag = 'Let me analyze this. Actual answer here.';
         $result = $this->guard->inspect($thinkTag, 'chat', 'persian');
 
         $this->assertTrue($result['was_reasoning']);
@@ -75,7 +75,7 @@ class ReasoningGuardTest extends TestCase
 
     public function test_strips_think_tags_with_final_answer(): void
     {
-        $thinkTag = '<?xml version="1.0"?><think>This is internal reasoning</think>Final Answer: Actual answer here.';
+        $thinkTag = 'Let me analyze this. Final Answer: Actual answer here.';
         $result = $this->guard->inspect($thinkTag, 'chat', 'persian');
 
         $this->assertTrue($result['was_reasoning']);

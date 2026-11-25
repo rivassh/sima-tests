@@ -8,28 +8,30 @@ class ReasoningGuard
     {
         $originalContent = $content;
 
+        // Strip think/analysis/internal tags (anywhere in content)
         $content = preg_replace('/<(think|analysis|internal)>.*?(?:<\/\1>|$)/isu', '', $content) ?? $content;
         $content = preg_replace('/\*\*think:\s*.*?\*\*/isu', '', $content) ?? $content;
         $content = trim($content);
 
-        $hadThinkTags = $originalContent !== $content;
+        // Detect if content STARTS with a think tag (before stripping) - indicates whole response is reasoning
+        $startsWithThinkTag = (bool) preg_match('/^\s*(?:<\?(?:xml|php)[^>]*>\s*)?(?:<(think|analysis|internal)>|\*\*think:)/isu', $originalContent);
 
         $wasReasoning = false;
 
-        $markerRegex = '/^\s*(?:#{1,6}\s*)?(?:\*\*)?(?:internal monologue|monologue|reasoning|analysis|thinking|the user asks|the user|we need to|we have|i need to|let(?:\'|’)s (?:call|think)|first,|now,|we should|this turn|the tool|let\'?s|step\s+\d+|phase\s+\d+|round\s+\d+|مرحله(?:‌ای)? که انجام می‌دهم|استدلال)(?:\*\*)?(?:\s*[:：.]|\s|$)/iu';
+        $markerRegex = '/^\s*(?:#{1,6}\s*)?(?:\*\*)?(?:internal monologue|monologue|reasoning|analysis|thinking|the user asks|the user|we need to|we have|i need to|let(?:\'|’)s (?:call|think)|let me (?:analyze|think|check)|first,|now,|we should|this turn|the tool|let\'?s|step\s+\d+|phase\s+\d+|round\s+\d+|مرحله(?:‌ای)? که انجام می‌دهم|استدلال)(?:\*\*)?(?:\s*[:：.]|\s|$)/iu';
 
         $isReasoning = (bool) preg_match($markerRegex, $content);
+
+        // If content starts with think tag, treat as reasoning
+        if ($startsWithThinkTag) {
+            $isReasoning = true;
+        }
 
         if (! $isReasoning && in_array($userLang, ['persian', 'mixed'], true)) {
             $hasPersian = (bool) preg_match('/[\x{0600}-\x{06FF}\x{0750}-\x{077F}\x{FB50}-\x{FDFF}\x{FE70}-\x{FEFF}]/u', $content);
             if (! $hasPersian && $content !== '' && preg_match($markerRegex, $content)) {
                 $isReasoning = true;
             }
-        }
-
-        // If think tags were stripped, treat as reasoning
-        if ($hadThinkTags) {
-            $isReasoning = true;
         }
 
         if ($isReasoning) {
