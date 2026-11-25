@@ -66,7 +66,9 @@ class FinalAnswerTool implements ToolInterface
                     ],
                     'links' => [
                         'type' => 'array',
-                        'description' => 'List of links referenced by the answer. Each entry has url (required), internal (boolean), label (string). Internal links are rendered by the generative UI; external links show a warning and open in a new tab.',
+                        'description' => config('chat.generative_ui.enabled', false)
+                            ? 'List of links referenced by the answer. Each entry has url (required), internal (boolean), label (string). Internal links are rendered by the generative UI; external links show a warning and open in a new tab.'
+                            : 'List of links referenced by the answer. Each entry has url (required), internal (boolean), label (string). Internal links are plain text references; external links open in a new tab.',
                         'items' => [
                             'type' => 'object',
                             'properties' => [

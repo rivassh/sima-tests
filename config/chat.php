@@ -328,6 +328,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Generative UI
+    |--------------------------------------------------------------------------
+    |
+    | When enabled, the system prompt and tool definitions promise an
+    | interactive generative UI (render_dynamic_ui widgets, internal link
+    | navigation). When disabled (default), the legacy text-only mode is
+    | restored: no generative-UI promise is injected into the system prompt
+    | or FinalAnswerTool definition, preserving backward compatibility for
+    | clients that cannot render the generative UI.
+    |
+    */
+
+    'generative_ui' => [
+        'enabled' => filter_var(env('CHAT_GENERATIVE_UI_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Default Chat Actions
     |--------------------------------------------------------------------------
     |

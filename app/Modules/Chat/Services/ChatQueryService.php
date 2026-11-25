@@ -1124,7 +1124,9 @@ class ChatQueryService
             'tool' => config('chat.response_structure.tool_name', 'final_answer'),
             'required' => config('chat.response_structure.required_fields', ['final_answer']),
             'optional' => config('chat.response_structure.optional_fields', ['sources', 'links']),
-            'instruction' => 'You MUST call the final_answer tool at the end of every tool-calling turn. Provide final_answer in markdown. Optionally include sources and links. Links: {url, internal?, label?}. Internal links are rendered by the generative UI; external links show a warning and open in a new tab.',
+            'instruction' => config('chat.generative_ui.enabled', false)
+                ? 'You MUST call the final_answer tool at the end of every tool-calling turn. Provide final_answer in markdown. Optionally include sources and links. Links: {url, internal?, label?}. Internal links are rendered by the generative UI; external links show a warning and open in a new tab.'
+                : 'You MUST call the final_answer tool at the end of every tool-calling turn. Provide final_answer in markdown. Optionally include sources and links. Links: {url, internal?, label?}. Internal links are plain text references; external links open in a new tab.',
         ];
 
         // Resolve the effective topic: explicit topic_slug wins, then the
