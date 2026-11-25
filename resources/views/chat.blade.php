@@ -1815,6 +1815,9 @@
                 a.appendChild(warning);
             } else {
                 // Internal link: generative UI navigation via pushState.
+                if (a.getAttribute('data-internal-link') === 'true') {
+                    return;
+                }
                 a.setAttribute('data-internal-link', 'true');
                 a.addEventListener('click', (e) => {
                     e.preventDefault();
@@ -2919,6 +2922,12 @@
 
     // Browser back/forward: swap the visible conversation without a reload.
     window.addEventListener('popstate', () => {
+        restoreChat(chatIdFromPath(window.location.pathname));
+        inputEl.focus();
+    });
+
+    // Internal-link navigation dispatched by processLinks (pushState): swap view.
+    window.addEventListener('chat:navigate', () => {
         restoreChat(chatIdFromPath(window.location.pathname));
         inputEl.focus();
     });
