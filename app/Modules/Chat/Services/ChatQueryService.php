@@ -6,7 +6,6 @@ use App\Jobs\LearningEvent;
 use App\Modules\Chat\Contracts\ChatProviderInterface;
 use App\Modules\Chat\Contracts\RagRetrieverInterface;
 use App\Modules\Chat\Models\ChatConversation;
-use App\Modules\Chat\Services\TopicRegistry;
 use App\Modules\Chat\Tools\ToolAuthorizationException;
 use App\Modules\Chat\Tools\ToolRegistry;
 use App\Modules\Chat\Tools\ToolValidationException;
@@ -68,8 +67,6 @@ class ChatQueryService
      * The collection resolved for this turn (from context_collection param
      * or topic default). Used to force retrieve_context to search the
      * correct corpus instead of letting the LLM pick an arbitrary one.
-     *
-     * @var string|null
      */
     protected ?string $resolvedContextCollection = null;
 
@@ -139,7 +136,6 @@ class ChatQueryService
      *
      * @param  string|null  $topicSlug  The user-selected topic slug. Falls back
      *                                  to the first enabled topic when null.
-     * @param  string|null  $userId
      * @param  array|null  $explicitTools  If provided, intersect with these
      * @return array<int, string>
      */
@@ -201,7 +197,15 @@ class ChatQueryService
         $maxValidationAttempts = max(0, (int) config('chat.tools.max_validation_attempts', 2));
 
         $conversation = $this->history->resolveConversation($conversationId, $userId, $guestUuid);
-        $this->enforceTopicPersistence($topicSlug, $conversation);
+        try {
+            $this->enforceTopicPersistence($topicSlug, $conversation);
+        } catch (\JsonException $e) {
+            return response()->json([
+                'status' => 'error',
+                'error' => 'topic_switch_forbidden',
+                'message' => $e->getMessage(),
+            ], 400);
+        }
         $stored = $this->history->recentMessages((int) $conversation->id);
         $messages = $this->history->merge($messages, $stored);
 
@@ -345,7 +349,7 @@ class ChatQueryService
             );
         }
 
-        $contextCollection = $contextCollection ??         $this->topicRegistry->resolveCollection($topicSlug ?? $this->topicRegistry->firstEnabledSlug(), [], null);
+        $contextCollection = $contextCollection ?? $this->topicRegistry->resolveCollection($topicSlug ?? $this->topicRegistry->firstEnabledSlug(), [], null);
         $this->resolvedContextCollection = $contextCollection;
 
         // Ground the prompt with retrieved knowledge BEFORE the tool loop, so
@@ -790,7 +794,15 @@ class ChatQueryService
         }
 
         $conversation = $this->history->resolveConversation($conversationId, $userId, $guestUuid);
-        $this->enforceTopicPersistence($topicSlug, $conversation);
+        try {
+            $this->enforceTopicPersistence($topicSlug, $conversation);
+        } catch (\JsonException $e) {
+            return response()->json([
+                'status' => 'error',
+                'error' => 'topic_switch_forbidden',
+                'message' => $e->getMessage(),
+            ], 400);
+        }
         $stored = $this->history->recentMessages((int) $conversation->id);
         $messages = $this->history->merge($messages, $stored);
 
@@ -815,9 +827,9 @@ class ChatQueryService
             'span_id' => $spanId,
             'conversation_id' => (int) $conversation->id,
             'user_id' => $userId,
-                    'model' => $model,
-                    'tool_count' => 0,
-                ]);
+            'model' => $model,
+            'tool_count' => 0,
+        ]);
 
         $finalAnswerResult = null;
 
@@ -914,15 +926,24 @@ class ChatQueryService
      */
     public function completeWithCollection(array $messages, string $model, string $collectionName, int $topK, float $temperature = 0.3, ?int $maxTokens = null, ?string $conversationId = null, ?string $userId = null, ?string $guestUuid = null): JsonResponse
     {
+        $traceId = $this->observability->generateTraceId();
         $intent = $this->llmClassifier->classify($messages);
         $intentName = $intent['intent'] ?? 'chat';
         $topicSlug = null;
 
         $conversation = $this->history->resolveConversation($conversationId, $userId, $guestUuid);
-        $this->enforceTopicPersistence($topicSlug, $conversation);
+        try {
+            $this->enforceTopicPersistence($topicSlug, $conversation);
+        } catch (\JsonException $e) {
+            return response()->json([
+                'status' => 'error',
+                'error' => 'topic_switch_forbidden',
+                'message' => $e->getMessage(),
+            ], 400);
+        }
         $stored = $this->history->recentMessages((int) $conversation->id);
         $messages = $this->history->merge($messages, $stored);
-        $messages = $this->injectSystemPrompt($messages, $intentName, $intent);
+        $messages = $this->injectSystemPrompt($messages, $intentName, $intent, $topicSlug, $conversation);
 
         $spanId = $this->observability->generateSpanId();
 
@@ -1194,7 +1215,7 @@ class ChatQueryService
      */
     protected function groundWithContext(array $messages, ?string $contextCollection = null, ?string $intent = null, ?string $topicSlug = null): array
     {
-        $contextCollection = $contextCollection ??         $this->topicRegistry->resolveCollection($topicSlug ?? $this->topicRegistry->firstEnabledSlug(), [], null);
+        $contextCollection = $contextCollection ?? $this->topicRegistry->resolveCollection($topicSlug ?? $this->topicRegistry->firstEnabledSlug(), [], null);
 
         $this->grounding = ['collection' => $contextCollection, 'chunks' => 0];
 
@@ -1250,6 +1271,7 @@ class ChatQueryService
         }
 
         $allowedTools = $this->buildAllowedTools($topicSlug, $userId, null, $conversation);
+
         return $this->toolRegistry->definitions(['user_id' => $userId, 'allowed_tools' => $allowedTools]);
     }
 
@@ -1696,29 +1718,29 @@ class ChatQueryService
                 ];
             }
 
-        $conversation = $this->history->resolveConversation($conversationId, $userId, $guestUuid);
-        $this->enforceTopicPersistence($topicSlug, $conversation);
-        $stored = $this->history->recentMessages((int) $conversation->id);
-        $messages = $this->history->merge($messages, $stored);
+            $conversation = $this->history->resolveConversation($conversationId, $userId, $guestUuid);
+            $this->enforceTopicPersistence($topicSlug, $conversation);
+            $stored = $this->history->recentMessages((int) $conversation->id);
+            $messages = $this->history->merge($messages, $stored);
 
-        // Resolve effective topic once: explicit topic_slug, then stored
-        // initial_topic, then first-enabled-topic fallback.
-        $effectiveTopic = $this->resolveEffectiveTopic($topicSlug, $conversation);
+            // Resolve effective topic once: explicit topic_slug, then stored
+            // initial_topic, then first-enabled-topic fallback.
+            $effectiveTopic = $this->resolveEffectiveTopic($topicSlug, $conversation);
 
-        // Persist the initial topic when a conversation starts with a
-        // non-default topic, so subsequent turns in the same thread keep
-        // using it instead of falling back to the first-enabled topic.
-        if ($topicSlug !== null && $topicSlug !== '') {
-            $context = $conversation->context ?? [];
-            if (! isset($context['initial_topic'])) {
-                $this->history->saveContext((int) $conversation->id, ['initial_topic' => $topicSlug]);
+            // Persist the initial topic when a conversation starts with a
+            // non-default topic, so subsequent turns in the same thread keep
+            // using it instead of falling back to the first-enabled topic.
+            if ($topicSlug !== null && $topicSlug !== '') {
+                $context = $conversation->context ?? [];
+                if (! isset($context['initial_topic'])) {
+                    $this->history->saveContext((int) $conversation->id, ['initial_topic' => $topicSlug]);
+                }
             }
-        }
 
-        $spanId = $this->observability->generateSpanId();
-        $finalAnswerResult = null;
+            $spanId = $this->observability->generateSpanId();
+            $finalAnswerResult = null;
 
-        $this->observability->emit('chat.turn.start', [
+            $this->observability->emit('chat.turn.start', [
                 'trace_id' => $traceId,
                 'span_id' => $spanId,
                 'conversation_id' => (int) $conversation->id,
@@ -1743,18 +1765,18 @@ class ChatQueryService
                     return;
                 }
 
-        $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
-        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
+                $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
+                $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
 
-        // If the terminal final_answer tool was executed, use its structured
-        // result directly as the final answer (sources and links included),
-        // overriding the model content so formatResponse emits the tool text.
-        if ($finalAnswerResult !== null && is_array($finalAnswerResult)) {
-            $finalAnswerText = (string) ($finalAnswerResult['final_answer'] ?? '');
-            $answerSources = $finalAnswerResult['sources'] ?? $this->grounding;
-            $answerLinks = $finalAnswerResult['links'] ?? [];
-            $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($finalAnswerText, $intentName, $topicSlug);
-        }
+                // If the terminal final_answer tool was executed, use its structured
+                // result directly as the final answer (sources and links included),
+                // overriding the model content so formatResponse emits the tool text.
+                if ($finalAnswerResult !== null && is_array($finalAnswerResult)) {
+                    $finalAnswerText = (string) ($finalAnswerResult['final_answer'] ?? '');
+                    $answerSources = $finalAnswerResult['sources'] ?? $this->grounding;
+                    $answerLinks = $finalAnswerResult['links'] ?? [];
+                    $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($finalAnswerText, $intentName, $topicSlug);
+                }
                 if ($sanitizedAnswer === '') {
                     yield ['event' => 'error', 'data' => ['message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.', 'trace_id' => $traceId]];
 
@@ -1888,7 +1910,7 @@ class ChatQueryService
                 }
             }
 
-            $contextCollection = $contextCollection ??         $this->topicRegistry->resolveCollection($topicSlug ?? $this->topicRegistry->firstEnabledSlug(), [], null);
+            $contextCollection = $contextCollection ?? $this->topicRegistry->resolveCollection($topicSlug ?? $this->topicRegistry->firstEnabledSlug(), [], null);
             $this->resolvedContextCollection = $contextCollection;
 
             Log::debug('chat.context_collection_resolved', [
@@ -2418,7 +2440,15 @@ class ChatQueryService
         $traceId = $this->observability->generateTraceId();
         try {
             $conversation = $this->history->resolveConversation($conversationId, $userId, $guestUuid);
-            $this->enforceTopicPersistence($topicSlug, $conversation);
+            try {
+                $this->enforceTopicPersistence($topicSlug, $conversation);
+            } catch (\JsonException $e) {
+                return response()->json([
+                    'status' => 'error',
+                    'error' => 'topic_switch_forbidden',
+                    'message' => $e->getMessage(),
+                ], 400);
+            }
             $stored = $this->history->recentMessages((int) $conversation->id);
             $messages = $this->history->merge($messages, $stored);
         } catch (\Throwable $e) {

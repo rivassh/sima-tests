@@ -408,4 +408,198 @@ public function test_inject_system_prompt_uses_stored_initial_topic_for_greeting
         // The prompt should contain health-related content or at least the base persona
         $this->assertStringContainsString('ســـیــمـا', $systemPrompt);
     }
+
+    public function test_completeWithTools_returns_400_on_topic_switch(): void
+    {
+        $this->seedBasePersona();
+
+        $registry = new ToolRegistry;
+        $registry->registerTool(new CandidatesTool);
+        $registry->registerTool(new FinalAnswerTool);
+
+        $topics = Mockery::mock(TopicRegistry::class);
+        $topics->shouldNotReceive('firstEnabledSlug');
+        $topics->shouldReceive('get')->with('health')->andReturn([
+            'allowed_tools' => ['retrieve_context'],
+            'default_collection' => 'health',
+            'prompt_base_slug' => 'base.persona',
+            'prompt_classifier_slug' => 'classifier.intent',
+        ]);
+
+        $conversation = new ChatConversation;
+        $conversation->id = 1;
+        $conversation->context = ['initial_topic' => 'health'];
+
+        $mockHistory = $this->createMock(ConversationHistoryService::class);
+        $mockHistory->method('resolveConversation')->willReturn($conversation);
+        $mockHistory->method('recentMessages')->willReturn([]);
+        $mockHistory->method('merge')->willReturnArgument(0);
+
+        $mockProvider = $this->createMock(ChatProviderInterface::class);
+        $mockRetriever = $this->createMock(RagRetrieverInterface::class);
+        $intentParser = new IntentParser;
+        $llmClassifier = $this->createMock(LLMClassifier::class);
+        $llmClassifier->method('classify')->willReturn(['intent' => 'chat', 'collection' => null, 'query' => null, 'confidence' => 0.9, 'reasoning' => '', 'suggested_tools' => [], 'extracted_params' => []]);
+        $promptBuilder = new PromptBuilder($mockRetriever, new \App\Modules\Chat\Repositories\PromptRepository(300));
+        $domainRegistry = new DomainRegistry;
+
+        $service = new ChatQueryService(
+            $mockProvider,
+            $intentParser,
+            $llmClassifier,
+            $promptBuilder,
+            $mockRetriever,
+            $mockHistory,
+            $registry,
+            $topics,
+            $domainRegistry
+        );
+
+        // Attempt to switch from health to recruitment topic
+        $response = $service->completeWithTools(
+            messages: [['role' => 'user', 'content' => 'test']],
+            model: 'test-model',
+            temperature: 0.3,
+            maxTokens: 100,
+            tools: [],
+            conversationId: '1',
+            userId: 'test-user',
+            topicSlug: 'recruitment'  // Different from stored 'health'
+        );
+
+        $this->assertEquals(400, $response->getStatusCode());
+        $data = json_decode($response->getContent(), true);
+        $this->assertArrayHasKey('message', $data);
+        $this->assertStringContainsString('Topic switching is not allowed', $data['message']);
+    }
+
+    public function test_complete_returns_400_on_topic_switch(): void
+    {
+        $this->seedBasePersona();
+
+        $registry = new ToolRegistry;
+        $registry->registerTool(new CandidatesTool);
+        $registry->registerTool(new FinalAnswerTool);
+
+        $topics = Mockery::mock(TopicRegistry::class);
+        $topics->shouldNotReceive('firstEnabledSlug');
+        $topics->shouldReceive('get')->with('health')->andReturn([
+            'allowed_tools' => ['retrieve_context'],
+            'default_collection' => 'health',
+            'prompt_base_slug' => 'base.persona',
+            'prompt_classifier_slug' => 'classifier.intent',
+        ]);
+
+        $conversation = new ChatConversation;
+        $conversation->id = 1;
+        $conversation->context = ['initial_topic' => 'health'];
+
+        $mockHistory = $this->createMock(ConversationHistoryService::class);
+        $mockHistory->method('resolveConversation')->willReturn($conversation);
+        $mockHistory->method('recentMessages')->willReturn([]);
+        $mockHistory->method('merge')->willReturnArgument(0);
+
+        $mockProvider = $this->createMock(ChatProviderInterface::class);
+        $mockRetriever = $this->createMock(RagRetrieverInterface::class);
+        $intentParser = new IntentParser;
+        $llmClassifier = $this->createMock(LLMClassifier::class);
+        $llmClassifier->method('classify')->willReturn(['intent' => 'chat', 'collection' => null, 'query' => null, 'confidence' => 0.9, 'reasoning' => '', 'suggested_tools' => [], 'extracted_params' => []]);
+        $promptBuilder = new PromptBuilder($mockRetriever, new \App\Modules\Chat\Repositories\PromptRepository(300));
+        $domainRegistry = new DomainRegistry;
+
+        $service = new ChatQueryService(
+            $mockProvider,
+            $intentParser,
+            $llmClassifier,
+            $promptBuilder,
+            $mockRetriever,
+            $mockHistory,
+            $registry,
+            $topics,
+            $domainRegistry
+        );
+
+        // Attempt to switch from health to recruitment topic
+        $response = $service->complete(
+            messages: [['role' => 'user', 'content' => 'test']],
+            model: 'test-model',
+            temperature: 0.3,
+            maxTokens: 100,
+            conversationId: '1',
+            userId: 'test-user',
+            topicSlug: 'recruitment'  // Different from stored 'health'
+        );
+
+        $this->assertEquals(400, $response->getStatusCode());
+        $data = json_decode($response->getContent(), true);
+        $this->assertArrayHasKey('message', $data);
+        $this->assertStringContainsString('Topic switching is not allowed', $data['message']);
+    }
+
+    public function test_completeWithCollection_allows_null_topic_slug(): void
+    {
+        $this->seedBasePersona();
+
+        $registry = new ToolRegistry;
+        $registry->registerTool(new CandidatesTool);
+        $registry->registerTool(new FinalAnswerTool);
+
+        $topics = Mockery::mock(TopicRegistry::class);
+        // completeWithCollection doesn't accept topicSlug (uses null)
+        // When topicSlug is null and conversation has stored topic, it should use stored topic
+        $topics->shouldReceive('get')->with('health')->andReturn([
+            'allowed_tools' => ['retrieve_context'],
+            'default_collection' => 'health',
+            'prompt_base_slug' => 'base.persona',
+            'prompt_classifier_slug' => 'classifier.intent',
+        ])->zeroOrMoreTimes();
+
+        $conversation = new ChatConversation;
+        $conversation->id = 1;
+        $conversation->context = ['initial_topic' => 'health'];
+
+        $mockHistory = $this->createMock(ConversationHistoryService::class);
+        $mockHistory->method('resolveConversation')->willReturn($conversation);
+        $mockHistory->method('recentMessages')->willReturn([]);
+        $mockHistory->method('merge')->willReturnArgument(0);
+
+        $mockProvider = $this->createMock(ChatProviderInterface::class);
+        $mockProvider->method('complete')->willReturn([
+            'choices' => [['message' => ['content' => 'test response']]],
+            'usage' => ['prompt_tokens' => 10, 'completion_tokens' => 20, 'total_tokens' => 30],
+        ]);
+        $mockRetriever = $this->createMock(RagRetrieverInterface::class);
+        $mockRetriever->method('retrieve')->willReturn([]);
+        $intentParser = new IntentParser;
+        $llmClassifier = $this->createMock(LLMClassifier::class);
+        $llmClassifier->method('classify')->willReturn(['intent' => 'chat', 'collection' => 'health', 'query' => null, 'confidence' => 0.9, 'reasoning' => '', 'suggested_tools' => [], 'extracted_params' => []]);
+        $promptBuilder = new PromptBuilder($mockRetriever, new \App\Modules\Chat\Repositories\PromptRepository(300));
+        $domainRegistry = new DomainRegistry;
+
+        $service = new ChatQueryService(
+            $mockProvider,
+            $intentParser,
+            $llmClassifier,
+            $promptBuilder,
+            $mockRetriever,
+            $mockHistory,
+            $registry,
+            $topics,
+            $domainRegistry
+        );
+
+        // completeWithCollection doesn't accept topicSlug parameter (uses null)
+        // When topicSlug is null, enforceTopicPersistence should allow it (uses stored topic)
+        $response = $service->completeWithCollection(
+            messages: [['role' => 'user', 'content' => 'test']],
+            model: 'test-model',
+            collectionName: 'health',
+            topK: 5,
+            conversationId: '1',
+            userId: 'test-user'
+        );
+
+        // Should succeed since topicSlug is null and stored topic is used
+        $this->assertEquals(200, $response->getStatusCode());
+    }
 }
