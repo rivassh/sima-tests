@@ -1014,6 +1014,7 @@
     const JOBVISION_TOKEN_ENDPOINT = '/api/v1/chat/jobvision/token';
     const MODEL = 'youse';
     const CHAT_DEBUG_VERBOSE = {{ config('chat.debug.verbose', false) ? 'true' : 'false' }};
+    const CHAT_GENERATIVE_UI_ENABLED = {{ config('chat.generative_ui.enabled', false) ? 'true' : 'false' }};
     const SESSION_EXPIRED_MESSAGE = @json(__('chat.errors.session_expired', [], 'fa'));
 
     const OTP_ENDPOINT = '/api/mobile-auth/send-otp';
@@ -2176,6 +2177,98 @@
         `;
     }
 
+    /**
+     * Render a render_dynamic_ui payload ({component,title,fields,data,action})
+     * into a self-contained HTML widget block.
+     * @param {Object} payload - The tool result payload.
+     * @returns {string|null} - HTML string or null if payload is invalid.
+     */
+    function renderDynamicUiWidget(payload) {
+        if (!payload || !payload.component || !payload.title) {
+            return null;
+        }
+        const { component, title, fields = [], data = [], action } = payload;
+        const esc = escapeHtml;
+        let body = '';
+        switch (component) {
+            case 'table': {
+                const cols = fields.length ? fields : (data.length && typeof data[0] === 'object' ? Object.keys(data[0]) : []);
+                const header = cols.map(c => `<th>${esc(String(c))}</th>`).join('');
+                const rows = data.map(row => {
+                    const cells = cols.map(c => {
+                        const v = row && typeof row === 'object' && row[c] !== undefined ? row[c] : '';
+                        return `<td>${esc(String(v))}</td>`;
+                    }).join('');
+                    return `<tr>${cells}</tr>`;
+                }).join('');
+                body = `<table style="width:100%;border-collapse:collapse;"><thead><tr>${header}</tr></thead><tbody>${rows}</tbody></table>`;
+                break;
+            }
+            case 'card': {
+                const rowsHtml = fields.map(f => {
+                    const label = typeof f === 'string' ? f : (f.label || '');
+                    const value = typeof f === 'string' ? '' : (f.value ?? '');
+                    return `<div class="detail-row"><strong>${esc(String(label))}</strong>: <span>${esc(String(value))}</span></div>`;
+                }).join('');
+                body = `<div class="detail-content">${rowsHtml}</div>`;
+                break;
+            }
+            case 'form': {
+                const inputsHtml = fields.map(f => {
+                    const label = typeof f === 'string' ? f : (f.label || '');
+                    const value = typeof f === 'string' ? '' : (f.value ?? '');
+                    return `<div class="detail-section"><div class="detail-section-title">${esc(String(label))}</div><div class="detail-text">${esc(String(value))}</div></div>`;
+                }).join('');
+                body = `<div class="screening-reasoning-wrapper">${inputsHtml}</div>`;
+                break;
+            }
+            case 'chart': {
+                body = `<div class="detail-text">نمودار: ${esc(String(title))}</div>`;
+                break;
+            }
+            default: {
+                body = `<div class="detail-text">${esc(String(payload.data || ''))}</div>`;
+            }
+        }
+        const actionHtml = action ? `<div class="detail-row"><strong>عمل:</strong> <code>${esc(String(action))}</code></div>` : '';
+        return `
+            <div class="widget-collapsible" data-collapsed="true">
+                <div class="widget-header" tabindex="0" role="button" aria-expanded="false">
+                    <div>
+                        <div class="widget-title">${esc(String(title))}</div>
+                    </div>
+                    <button class="widget-toggle" aria-label="باز و بسته کردن">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    </button>
+                </div>
+                <div class="widget-content">${body}${actionHtml}</div>
+            </div>
+        `;
+    }
+
+    /**
+     * Render structured {url, internal, label} links from final_answer.links.
+     * Internal links become pushState navigation when generative UI is on;
+     * otherwise links render as plain text (backward-compatible text-only mode).
+     * @param {Array} links - Array of {url, internal, label}.
+     * @returns {string} - HTML block (empty when no links).
+     */
+    function renderLinksBlock(links) {
+        if (!links || !links.length) {
+            return '';
+        }
+        const esc = escapeHtml;
+        const items = links.map(link => {
+            const label = esc(String(link.label || link.url));
+            const url = esc(String(link.url));
+            if (CHAT_GENERATIVE_UI_ENABLED) {
+                return `<a href="${url}">${label}</a>`;
+            }
+            return `<span>${label}</span>`;
+        }).join(' ');
+        return `<div class="detail-section"><div class="detail-section-title">پیوندها</div><div class="detail-text">${items}</div></div>`;
+    }
+
     async function readChatStream(response, typing) {
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
@@ -2262,6 +2355,13 @@
                         addMessage('assistant', screeningWidget, 'screening');
                     }
                     addStepToProgressWidget(typing, 'tool_done', 'ارزیابی کاندید تکمیل شد', { tool: data.tool, tool_label: data.tool_label, toolOutput: data.result });
+                } else if (data.tool === 'render_dynamic_ui' && CHAT_GENERATIVE_UI_ENABLED && data.result) {
+                    // Render generative UI widget (table/card/form/chart) from the tool payload.
+                    const widgetHtml = renderDynamicUiWidget(data.result);
+                    if (widgetHtml) {
+                        addMessage('assistant', widgetHtml, 'screening');
+                    }
+                    addStepToProgressWidget(typing, 'tool_done', 'نمای کاربردی ایجاد شد', { tool: data.tool, tool_label: data.tool_label, toolOutput: data.result });
                 }
             } else if (event === 'assistant_message') {
                 // Guard: assistant_message must never carry reasoning-like fields.
@@ -2272,6 +2372,11 @@
                     }
                 }
                 answer = data.content || '';
+                // Render internal links from final_answer.links as in-app navigation
+                // (gated behind the generative UI flag; text-only mode keeps them as plain text).
+                if (data.links && data.links.length) {
+                    answer += '\n\n' + renderLinksBlock(data.links);
+                }
                 answerFormat = data.content_format || 'markdown';
                 rawResponseData = data; // Store full response data for detail view
                 rawResponseData.trace = data.trace || null; // Store trace if present
