@@ -53,6 +53,7 @@ class ChatQueryService
     protected ChatObservability $observability;
 
     protected ToolSanitizer $sanitizer;
+
     protected ReasoningGuard $reasoningGuard;
 
     /**
@@ -671,7 +672,8 @@ class ChatQueryService
             }
         }
 
-        $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
+        $userLang = $this->detectUserLanguage($messages);
+        $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''), $intentName, $userLang);
         $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
 
         // If the terminal final_answer tool was executed, use its structured
@@ -683,6 +685,20 @@ class ChatQueryService
             $answerLinks = $finalAnswerResult['links'] ?? [];
             $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($finalAnswerText, $intentName, $topicSlug);
         }
+
+        // Recovery: the model produced reasoning-only content (no usable answer)
+        // but tools already ran. Try one clean synthesis, then fall back to a
+        // deterministic tool-result summary instead of a hard 502.
+        if ($sanitizedAnswer === '' && ! empty($executedToolCalls)) {
+            $synthesized = $this->forceFinalAnswer($enhancedMessages, $model, $temperature, $maxTokens);
+            $sanitizedSynthesized = $this->sanitizeAssistantContent($synthesized, $intentName, $userLang);
+            $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($sanitizedSynthesized, $intentName, $topicSlug);
+
+            if ($sanitizedAnswer === '') {
+                $sanitizedAnswer = $this->buildForcedToolSummary($executedToolCalls);
+            }
+        }
+
         if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
@@ -891,8 +907,19 @@ class ChatQueryService
             ], 500);
         }
 
-        $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
+        $userLang = $this->detectUserLanguage($messages);
+        $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''), $intentName, $userLang);
         $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
+        if ($sanitizedAnswer === '') {
+            // Reasoning-only content with no tools: try one clean synthesis
+            // before giving up with a 502.
+            $synthesized = $this->forceFinalAnswer($messages, $model, $temperature, $maxTokens);
+            $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay(
+                $this->sanitizeAssistantContent($synthesized, $intentName, $userLang),
+                $intentName,
+                $topicSlug
+            );
+        }
         if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
@@ -1694,6 +1721,23 @@ class ChatQueryService
     }
 
     /**
+     * Detect the language of the last user message so the reasoning guard can
+     * gate its English-as-CoT heuristic on the user's actual language. Returns
+     * null when there is no user text (guard falls back to marker-only).
+     */
+    protected function detectUserLanguage(array $messages): ?string
+    {
+        $lastUser = $this->getLastUserMessage($messages);
+        $text = trim((string) ($lastUser['content'] ?? ''));
+
+        if ($text === '') {
+            return null;
+        }
+
+        return app(LanguageDetector::class)->detect($text);
+    }
+
+    /**
      * Handle a chat completion request with native tool-calling support,
      * streaming SSE events to the client as tools execute.
      *
@@ -2326,10 +2370,23 @@ class ChatQueryService
             $answerLinks = $finalAnswerResult['links'] ?? [];
             $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($finalAnswerText, $intentName, $topicSlug);
         } else {
-            $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
+            $userLang = $this->detectUserLanguage($messages);
+            $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''), $intentName, $userLang);
             $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
             $answerSources = $this->grounding;
             $answerLinks = [];
+
+            // Recovery: reasoning-only content but tools ran. Try one clean
+            // synthesis, then a deterministic tool-result summary, before 502.
+            if ($sanitizedAnswer === '' && ! empty($executedToolCalls)) {
+                $synthesized = $this->forceFinalAnswer($enhancedMessages, $model, $temperature, $maxTokens);
+                $sanitizedSynthesized = $this->sanitizeAssistantContent($synthesized, $intentName, $userLang);
+                $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($sanitizedSynthesized, $intentName, $topicSlug);
+
+                if ($sanitizedAnswer === '') {
+                    $sanitizedAnswer = $this->buildForcedToolSummary($executedToolCalls);
+                }
+            }
         }
         if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
@@ -2531,8 +2588,19 @@ class ChatQueryService
             return;
         }
 
-        $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
+        $userLang = $this->detectUserLanguage($messages);
+        $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''), $intentName, $userLang);
         $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
+        if ($sanitizedAnswer === '') {
+            // Reasoning-only content with no tools: try one clean synthesis
+            // before giving up.
+            $synthesized = $this->forceFinalAnswer($messages, $model, $temperature, $maxTokens);
+            $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay(
+                $this->sanitizeAssistantContent($synthesized, $intentName, $userLang),
+                $intentName,
+                $topicSlug
+            );
+        }
         if ($sanitizedAnswer === '') {
             yield ['event' => 'error', 'data' => ['message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.', 'trace_id' => $traceId]];
 
@@ -2690,14 +2758,26 @@ class ChatQueryService
             ], 500);
         }
 
-        $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
-        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intent['intent'] ?? 'chat', $topicSlug);
+        $intentName = $intent['intent'] ?? 'chat';
+        $userLang = $this->detectUserLanguage($messages);
+        $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''), $intentName, $userLang);
+        $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, null);
+        if ($sanitizedAnswer === '') {
+            // Reasoning-only content with no tools: try one clean synthesis
+            // before giving up with a 502.
+            $synthesized = $this->forceFinalAnswer($messages, $model, $temperature, $maxTokens);
+            $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay(
+                $this->sanitizeAssistantContent($synthesized, $intentName, $userLang),
+                $intentName,
+                null
+            );
+        }
         if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
                 'span_id' => $spanId,
-                'status' => 'empty_answer',
-                'model' => $model,
+                'status' => 'empty_response',
+                'tool_rounds' => 0,
             ]);
 
             return response()->json([
@@ -2705,7 +2785,7 @@ class ChatQueryService
                 'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
                 'trace_id' => $traceId,
                 'span_id' => $spanId,
-            ], 500);
+            ], 502);
         }
 
         $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, array_merge([
@@ -2902,8 +2982,9 @@ class ChatQueryService
     protected function sanitizeAssistantContent(string $content, string $intent = 'chat', ?string $userLang = null): string
     {
         if ($this->reasoningGuard === null) {
-            $this->reasoningGuard = new ReasoningGuard();
+            $this->reasoningGuard = new ReasoningGuard;
         }
+
         return $this->reasoningGuard->inspect($content, $intent, $userLang)['content'];
     }
 
