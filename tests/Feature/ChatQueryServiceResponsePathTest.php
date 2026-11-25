@@ -669,4 +669,78 @@ class ChatQueryServiceResponsePathTest extends TestCase
         $this->assertStringContainsString('آمار شغلی', $jobCount);
         $this->assertStringNotContainsString('Job-statistics instructions', $jobCount);
     }
+
+    public function test_complete_with_tools_recovers_to_tool_summary_when_model_returns_cot_only(): void
+    {
+        $this->toolRegistry->register(
+            'test_tool',
+            fn (array $args): array => ['ok' => true],
+            ['name' => 'test_tool', 'description' => 'test', 'parameters' => ['type' => 'object', 'properties' => new \stdClass]],
+        );
+
+        $cotOnly = 'We have the tool response. We need to produce final answer in Persian.';
+
+        $this->mockProvider->expects($this->exactly(2))
+            ->method('completeWithTools')
+            ->willReturnOnConsecutiveCalls(
+                $this->cotToolResponse('', [['id' => 'call_1', 'type' => 'function', 'function' => ['name' => 'test_tool', 'arguments' => '{}']]]),
+                $this->cotResponse($cotOnly),
+            );
+
+        $completeCallCount = 0;
+        $this->mockProvider->expects($this->atLeastOnce())
+            ->method('complete')
+            ->willReturnCallback(function () use (&$completeCallCount, $cotOnly) {
+                $completeCallCount++;
+                if ($completeCallCount === 1) {
+                    return $this->intentResponse();
+                }
+                return $this->cotResponse($cotOnly);
+            });
+
+        $response = $this->service->completeWithTools(
+            messages: [['role' => 'user', 'content' => 'چند تا مهندس نفت خوب معرفی کن']],
+            model: 'test-model',
+            temperature: 0.3,
+            maxTokens: null,
+            tools: [['type' => 'function', 'function' => ['name' => 'test_tool', 'description' => 'test', 'parameters' => ['type' => 'object', 'properties' => new \stdClass]]]],
+            maxToolRounds: 5,
+            conversationId: null,
+            userId: 'test-user'
+        );
+
+        $this->assertEquals(200, $response->getStatusCode());
+        $data = json_decode($response->getContent(), true);
+        $assistantContent = $data['data']['choices'][0]['message']['content'];
+        $this->assertStringNotContainsString('We have the tool response', $assistantContent);
+        $this->assertStringContainsString('پاسخ نهایی', $assistantContent);
+    }
+
+    public function test_max_tokens_default_sent_to_provider_when_omitted(): void
+    {
+        $capturedMaxTokens = null;
+
+        $this->mockProvider->expects($this->once())
+            ->method('completeWithTools')
+            ->willReturnCallback(function ($messages, $tools, $model, $temperature, $maxTokens) use (&$capturedMaxTokens) {
+                $capturedMaxTokens = $maxTokens;
+                return $this->cotResponse('Answer');
+            });
+
+        $response = $this->service->completeWithTools(
+            messages: [['role' => 'user', 'content' => 'test']],
+            model: 'test-model',
+            temperature: 0.3,
+            maxTokens: 2048,
+            tools: [],
+            maxToolRounds: 3,
+            conversationId: null,
+            userId: 'test-user'
+        );
+
+        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertEquals(2048, $capturedMaxTokens);
+    }
+
+
 }
