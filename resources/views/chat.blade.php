@@ -1024,6 +1024,9 @@
     const CHAT_ID_STORAGE_PREFIX = 'sima_chat_';
     const CHAT_PATH_PREFIX = '/chat/';
     const CHAT_CREATE_ENDPOINT = '/api/v1/chat/conversations';
+    // GET /api/v1/chat/conversations/{id} returns the persisted messages of a
+    // single conversation (used to hydrate a thread on a fresh browser).
+    const chatConversationEndpoint = (id) => '/api/v1/chat/conversations/' + encodeURIComponent(id);
     const GUEST_UUID_STORAGE_KEY = 'sima_chat_guest_uuid';
     const INITIAL_CHAT_ID = @json($chatId ?? null);
 
@@ -1595,6 +1598,59 @@
         const restored = loadChatMessages(id);
         history = restored;
         renderMessages(restored);
+
+        // If this browser has no local copy of the conversation, pull the
+        // persisted messages from the server. This makes shared links, a fresh
+        // browser, or cleared localStorage still render the saved thread
+        // instead of an empty screen.
+        if (id && restored.length === 0) {
+            fetchConversationMessages(id);
+        }
+    }
+
+    // Fetch the persisted messages of a conversation from the API, render them,
+    // and cache them in localStorage. No-op if the user navigated elsewhere
+    // while the request was in flight.
+    async function fetchConversationMessages(id) {
+        if (!id) return;
+        try {
+            // Guests must present their guest_uuid so the server can authorize
+            // reading a guest-owned thread (see conversationMessages access
+            // control). Authenticated callers are authorized by their token.
+            ensureGuestUuid();
+            const base = chatConversationEndpoint(id);
+            const url = guestUuid ? base + '?guest_uuid=' + encodeURIComponent(guestUuid) : base;
+
+            const res = await fetch(url, {
+                headers: getAuthHeaders(),
+                method: 'GET',
+            });
+            if (!res.ok) return;
+
+            const payload = await res.json();
+            if (!payload || payload.status !== 'success' || !Array.isArray(payload.data)) {
+                return;
+            }
+
+            // The user may have switched to another chat while we waited.
+            if (currentChatId !== id) return;
+
+            const mapped = payload.data
+                .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+                .map((m) => ({ role: m.role, content: m.content, format: m.format || 'markdown' }));
+
+            if (!mapped.length) return;
+
+            history = mapped;
+            try {
+                localStorage.setItem(chatStorageKey(id), JSON.stringify(mapped));
+            } catch (e) {
+                // Storage unavailable or full: keep the conversation in memory only.
+            }
+            renderMessages(mapped);
+        } catch (e) {
+            // Network/parse failure: leave the current (empty) view untouched.
+        }
     }
 
     function addMessage(role, content, format = 'markdown') {

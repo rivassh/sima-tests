@@ -102,6 +102,7 @@ class DatabaseConversationRepository implements ConversationRepositoryInterface
                 ->limit($limit)
                 ->get()
                 ->reverse()
+                ->values()
                 ->map(fn (ChatMessage $message) => [
                     'role' => $message->role,
                     'content' => $message->content,
@@ -240,16 +241,20 @@ class DatabaseConversationRepository implements ConversationRepositoryInterface
             return null;
         }
 
+        // Most recent turns, oldest-first: desc + limit + reverse so a long
+        // conversation returns its latest messages rather than the first N.
         $messages = ChatMessage::where('conversation_id', $conversationId)
-            ->orderBy('created_at', 'asc')
-            ->orderBy('id', 'asc')
+            ->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc')
             ->limit($limit)
             ->get()
+            ->reverse()
             ->map(fn (ChatMessage $message) => [
                 'role' => $message->role,
                 'content' => $message->content,
                 'metadata' => $message->metadata,
             ])
+            ->values()
             ->all();
 
         $result = new \stdClass;
