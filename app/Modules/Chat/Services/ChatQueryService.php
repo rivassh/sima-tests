@@ -725,6 +725,7 @@ class ChatQueryService
                 }
             }
         }
+        $userLang = $this->detectUserLanguage($messages);
         $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''), $intentName, $userLang);
         $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
 

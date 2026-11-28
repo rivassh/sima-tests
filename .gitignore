@@ -30,6 +30,7 @@ Thumbs.db
 .ki*
 old
 *.har
+*.harl
 jobvision
 .local
 composer.lock
@@ -50,3 +51,5 @@ seed_candidates.php
 seed_candidates2.php
 sima
 docker-compose.yml
+seed_*
+fix_*
