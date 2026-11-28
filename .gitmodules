@@ -4,9 +4,6 @@
 [submodule "modules/nlp-worker"]
 	path = modules/nlp-worker
 	url = /opt/ymls/sima-nlp-worker.git
-[submodule "services/modular-mimo-adapter"]
-	path = services/modular-mimo-adapter
-	url = /opt/repos/bare/mimo-adapter-module.git
 [submodule "processmaker"]
 	path = processmaker
 	url = http://github.com/BPMNmaker/processmaker.git
@@ -17,3 +14,6 @@
 [submodule "blackbox-tests"]
 	path = blackbox-tests
 	url = https://github.com/rivassh/sima-blackbox-tests.git
+[submodule "services/modular-mimo-adapter"]
+	path = services/modular-mimo-adapter
+	url = https://github.com/rivassh/modular-mimo-adapter
