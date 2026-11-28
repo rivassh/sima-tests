@@ -56,3 +56,47 @@ collections: collection
 clear-views:
 	$(exec-app) php artisan view:clear
 	$(exec-app) php artisan cache:clear
+
+
+# Production commands
+COMPOSE_PROD := docker compose -f docker-compose.prod.yml
+exec-prod = $(COMPOSE_PROD) exec sima-app
+
+# Start production stack
+up-prod:
+	$(COMPOSE_PROD) up -d --build
+
+# Stop production stack
+down-prod:
+	$(COMPOSE_PROD) down
+
+# Restart production stack
+restart-prod:
+	$(COMPOSE_PROD) restart
+
+# Show production logs
+logs-prod:
+	$(COMPOSE_PROD) logs -f
+
+# Run artisan in production
+art-prod:
+	$(exec-prod) php artisan $(filter-out $@,$(MAKECMDGOALS))
+
+# Check production health
+health-prod:
+	$(COMPOSE_PROD) ps
+
+# Build production image
+build-prod:
+	docker build -f Dockerfile.prod -t sima-app:latest .
+
+# Run horizon dashboard
+horizon-prod:
+	$(exec-prod) php artisan horizon
+
+# Clear production cache
+clear-prod:
+	$(exec-prod) php artisan view:clear
+	$(exec-prod) php artisan cache:clear
+	$(exec-prod) php artisan config:clear
+	$(exec-prod) php artisan route:clear

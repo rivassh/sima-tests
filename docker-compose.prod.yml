@@ -1,0 +1,139 @@
+services:
+    # ----------------------------------------------------------------------
+    # Production stack: app + database + redis + horizon + schedule
+    # Usage:
+    #   docker compose -f docker-compose.prod.yml up -d --build
+    # ----------------------------------------------------------------------
+    sima-app:
+        build:
+            context: ./
+            dockerfile: Dockerfile.prod
+        image: sima-app:latest
+        container_name: sima-app-prod
+        mem_limit: 1g
+        restart: unless-stopped
+        networks:
+            - sima-prod-net
+        environment:
+            - APP_NAME=${APP_NAME:-ســـیــمـا}
+            - APP_ENV=${APP_ENV:-production}
+            - APP_DEBUG=false
+            - APP_URL=${APP_URL:-https://sima.example.com}
+            - DB_CONNECTION=${DB_CONNECTION:-pgsql}
+            - DB_HOST=${DB_HOST:-sima-db-prod}
+            - DB_PORT=${DB_PORT:-5432}
+            - DB_DATABASE=${DB_DATABASE:-sima}
+            - DB_USERNAME=${DB_USERNAME:-sima}
+            - DB_PASSWORD=${DB_PASSWORD:-${DB_PASSWORD}}
+            - REDIS_HOST=${REDIS_HOST:-sima-redis-prod}
+            - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+            - REDIS_PORT=${REDIS_PORT:-6379}
+            - CACHE_STORE=${CACHE_STORE:-redis}
+            - QUEUE_CONNECTION=${QUEUE_CONNECTION:-redis}
+            - SESSION_DRIVER=${SESSION_DRIVER:-redis}
+            - HORIZON_PREFIX=${HORIZON_PREFIX:-horizon}
+        ports:
+            - "${SIMA_APP_PORT:-9000}:9000"
+        depends_on:
+            sima-db-prod:
+                condition: service_healthy
+            sima-redis-prod:
+                condition: service_healthy
+        healthcheck:
+            test: ["CMD", "php", "-r", "echo 'PHP is running';"]
+            interval: 30s
+            timeout: 10s
+            retries: 3
+            start_period: 40s
+
+    sima-nginx:
+        image: nginx:alpine
+        container_name: sima-nginx-prod
+        restart: unless-stopped
+        volumes:
+            - './nginx/production.conf:/etc/nginx/conf.d/default.conf:ro'
+            - './public:/var/www/websites/sima/public:ro'
+        ports:
+            - "${NGINX_PORT:-80}:80"
+            - "${NGINX_SSL_PORT:-443}:443"
+        depends_on:
+            sima-app:
+                condition: service_healthy
+        networks:
+            - sima-prod-net
+
+    sima-db-prod:
+        image: pgvector/pgvector:pg16
+        container_name: sima-db-prod
+        restart: unless-stopped
+        mem_limit: 2g
+        volumes:
+            - 'sima-db-prod-data:/var/lib/postgresql/data'
+            - './postgres-initdb:/docker-entrypoint-initdb.d'
+        environment:
+            - POSTGRES_DB=${DB_DATABASE:-sima}
+            - POSTGRES_USER=${DB_USERNAME:-sima}
+            - POSTGRES_PASSWORD=${DB_PASSWORD:-${DB_PASSWORD}}
+            - PG_WORKMEM=64MB
+        networks:
+            - sima-prod-net
+        ports:
+            - "5432:5432"
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U sima -d sima"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+
+    sima-redis-prod:
+        image: redis:7-alpine
+        container_name: sima-redis-prod
+        restart: unless-stopped
+        mem_limit: 512m
+        command: redis-server --save 60 1 --loglevel warning
+        networks:
+            - sima-prod-net
+        ports:
+            - "6379:6379"
+        healthcheck:
+            test: ["CMD", "redis-cli", "ping"]
+            interval: 10s
+            timeout: 3s
+            retries: 3
+
+    # Optional: horizon dashboard
+    sima-horizon-dashboard:
+        image: sima-app:latest
+        container_name: sima-horizon-dashboard-prod
+        restart: unless-stopped
+        mem_limit: 256m
+        command: ["php", "artisan", "horizon"]
+        networks:
+            - sima-prod-net
+        depends_on:
+            sima-db-prod:
+                condition: service_healthy
+            sima-redis-prod:
+                condition: service_healthy
+        environment:
+            - APP_ENV=${APP_ENV:-production}
+            - APP_DEBUG=false
+            - DB_CONNECTION=${DB_CONNECTION:-pgsql}
+            - DB_HOST=${DB_HOST:-sima-db-prod}
+            - DB_PORT=${DB_PORT:-5432}
+            - DB_DATABASE=${DB_DATABASE:-sima}
+            - DB_USERNAME=${DB_USERNAME:-sima}
+            - DB_PASSWORD=${DB_PASSWORD:-${DB_PASSWORD}}
+            - REDIS_HOST=${REDIS_HOST:-sima-redis-prod}
+            - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+            - REDIS_PORT=${REDIS_PORT:-6379}
+            - QUEUE_CONNECTION=${QUEUE_CONNECTION:-redis}
+        profiles: ["horizon"]
+
+networks:
+    sima-prod-net:
+        external: true
+        name: ${EXTERNAL_NETWORK_NAME:-sima-prod-net}
+
+volumes:
+    sima-db-prod-data:
