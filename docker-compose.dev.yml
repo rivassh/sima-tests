@@ -208,6 +208,22 @@ services:
             - sima-db-dev
 
     # ----------------------------------------------------------------------
+    # Optional: Node.js for building frontend assets
+    # Enable with: docker compose -f docker-compose.dev.yml --profile assets up -d
+    # Then run: docker compose -f docker-compose.dev.yml --profile assets run --rm sima-node npm run build
+    # ----------------------------------------------------------------------
+    sima-node:
+        image: node:20-alpine
+        container_name: sima-node-dev
+        profiles: ["assets"]
+        working_dir: /var/www/websites/sima
+        volumes:
+            - './:/var/www/websites/sima:cached'
+        command: ["sleep", "infinity"]
+        networks:
+            - sima-dev
+
+    # ----------------------------------------------------------------------
     # Optional: phpMyAdmin for database management (MySQL - not used with PG)
     # Enable with: docker compose -f docker-compose.dev.yml --profile tools up -d
     # ----------------------------------------------------------------------
