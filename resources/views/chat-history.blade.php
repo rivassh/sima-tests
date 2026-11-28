@@ -159,7 +159,7 @@
         if (includeLoginLink) {
             const link = document.createElement('a');
             link.className = 'button';
-            link.href = '/chat?auth=1';
+            link.href = (window.SIMA_PREFIX || '') + '/chat?auth=1';
             link.textContent = 'ورود به دستیار';
             state.append(document.createElement('br'), link);
         }

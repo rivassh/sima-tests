@@ -244,10 +244,10 @@ class ProcessMakerV4Adapter implements WorkflowAdapterInterface
     /**
      * Execute an API call and normalize the outcome.
      *
-     * @param array<string, string> $query
-     * @param array<string, mixed>|null $body
-     * @param callable(Response): array<string, mixed> $onSuccess
-     * @param array<string, mixed> $context Extra context for failure logs
+     * @param  array<string, string>  $query
+     * @param  array<string, mixed>|null  $body
+     * @param  callable(Response): array<string, mixed>  $onSuccess
+     * @param  array<string, mixed>  $context  Extra context for failure logs
      * @return array<string, mixed>
      */
     protected function send(
@@ -255,7 +255,7 @@ class ProcessMakerV4Adapter implements WorkflowAdapterInterface
         string $path,
         array $query = [],
         ?array $body = null,
-        callable $onSuccess = null,
+        ?callable $onSuccess = null,
         string $action = 'request',
         array $context = [],
     ): array {
@@ -323,7 +323,7 @@ class ProcessMakerV4Adapter implements WorkflowAdapterInterface
     /**
      * Build a URL from a path and query parameters, skipping null values.
      *
-     * @param array<string, string> $query
+     * @param  array<string, string>  $query
      */
     protected function url(string $path, array $query = []): string
     {

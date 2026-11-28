@@ -171,6 +171,26 @@
     </div>
 
     <div class="section">
+        <div class="section-title">پرونده پرسنلی من</div>
+        <div id="myPersonnelFile" class="mt-3">
+            <div class="empty-state">بارگذاری می‌شود...</div>
+        </div>
+        <div style="margin-top: .75rem; text-align: left;">
+            <a href="/hr/users" id="myPersonnelFileLink" data-tour="dashboard-personnel-link" style="color: var(--brand); text-decoration: none; font-size: .875rem;">مشاهده پرونده پرسنلی</a>
+        </div>
+    </div>
+
+    <div class="section">
+        <div class="section-title">درخواست‌های فرآیندی من</div>
+        <div id="myPm4Requests" class="mt-3">
+            <div class="empty-state">بارگذاری می‌شود...</div>
+        </div>
+        <div style="margin-top: .75rem; text-align: left;">
+            <a href="/hr/my-requests" id="myPm4RequestsLink" style="color: var(--brand); text-decoration: none; font-size: .875rem;">مشاهده همه درخواست‌ها</a>
+        </div>
+    </div>
+
+    <div class="section">
         <div class="section-title">گفتگوها</div>
         <div id="conversationsList" class="mt-3">
             <div class="empty-state">بارگذاری می‌شود...</div>
@@ -231,10 +251,100 @@
         }
     };
 
+    const fetchMyPersonnelFile = async () => {
+        const container = document.getElementById('myPersonnelFile');
+        try {
+            const resp = await fetch('/api/v1/my-personnel-documents', {
+                headers: { 'Accept': 'application/json' },
+                credentials: 'same-origin'
+            });
+            if (!resp.ok) {
+                container.innerHTML = '<div class="empty-state">' + (resp.status === 401 ? 'برای مشاهده پرونده وارد حساب شوید.' : 'خطا در بارگذاری پرونده') + '</div>';
+                return;
+            }
+            const payload = await resp.json();
+            const summary = payload.summary || {};
+            const missing = Array.isArray(summary.required_missing) ? summary.required_missing : [];
+            const total = summary.categories_total || 0;
+            const done = summary.categories_with_files || 0;
+            const pct = total ? Math.round((done / total) * 100) : 0;
+
+            let html = '<div style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:.75rem;">'
+                + '<div><strong>' + (summary.documents_total || 0) + '</strong> فایل بارگذاری‌شده</div>'
+                + '<div><strong>' + done + ' / ' + total + '</strong> دسته تکمیل‌شده</div>'
+                + '<div><strong>' + missing.length + '</strong> مورد الزامی ناقص</div>'
+                + '</div>'
+                + '<div style="height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden;">'
+                + '<div style="height:100%;width:' + pct + '%;background:var(--brand);"></div>'
+                + '</div>';
+
+            if (missing.length) {
+                html += '<div style="margin-top:.5rem;font-size:.8rem;color:#b45309;">موارد الزامی ناقص: ' + missing.join('، ') + '</div>';
+            }
+
+            container.innerHTML = html;
+
+            const link = document.getElementById('myPersonnelFileLink');
+            if (payload.user && payload.user.id) {
+                link.href = (window.SIMA_PREFIX || '') + '/hr/personnel-file/' + payload.user.id;
+            }
+        } catch (e) {
+            console.error('Personnel file fetch error:', e);
+            container.innerHTML = '<div class="empty-state">خطا در بارگذاری پرونده</div>';
+        }
+    };
+
+    const fetchMyPm4Requests = async () => {
+        const container = document.getElementById('myPm4Requests');
+        try {
+            const resp = await fetch('/api/v1/my-requests', {
+                headers: { 'Accept': 'application/json' },
+                credentials: 'same-origin'
+            });
+            if (!resp.ok) {
+                container.innerHTML = '<div class="empty-state">' + (resp.status === 401 ? 'برای مشاهده درخواست‌ها وارد حساب شوید.' : 'خطا در بارگذاری درخواست‌ها') + '</div>';
+                return;
+            }
+            const payload = await resp.json();
+            const requests = Array.isArray(payload.data) ? payload.data : [];
+            const meta = payload.meta || {};
+
+            let html = '<div style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:.75rem;">'
+                + '<div><strong>' + requests.length + '</strong> درخواست فعال</div>'
+                + '<div><strong>' + (meta.pending_tasks || 0) + '</strong> وظیفت در انتظار</div>'
+                + '</div>';
+
+            if (!requests.length) {
+                html += '<div class="empty-state">درخواست فرآیندی ثبت نشده است.</div>';
+            } else {
+                html += '<ul style="list-style:none;margin:0;padding:0;">';
+                requests.slice(0, 5).forEach(r => {
+                    const title = (r.assignment_title || 'بدون عنوان').replace(/</g, '<');
+                    const status = (r.pm4_status || '—').replace(/</g, '<');
+                    html += '<li style="margin-bottom: 0.5rem; font-size: 0.875rem;">'
+                        + '<span style="font-weight: 500;">' + title + '</span>'
+                        + ' <span style="font-size: 0.75rem; color: var(--muted);">(#' + (r.pm4_request_id || '-') + ')</span>'
+                        + ' <span style="float: left; color: var(--brand); font-size: 0.75rem;">' + status + '</span>'
+                        + '</li>';
+                });
+                if (requests.length > 5) {
+                    html += '<li style="margin-top: 0.5rem; font-size: 0.8rem; color: var(--muted);">و ' + (requests.length - 5) + ' درخواست دیگر…</li>';
+                }
+                html += '</ul>';
+            }
+
+            container.innerHTML = html;
+        } catch (e) {
+            console.error('PM4 requests fetch error:', e);
+            container.innerHTML = '<div class="empty-state">خطا در بارگذاری درخواست‌ها</div>';
+        }
+    };
+
     const fetchEmployees = async () => {
         try {
             const resp = await fetch('/api/v1/hr/users');
-            const data = await resp.json();
+            const payload = await resp.json();
+            const data = Array.isArray(payload) ? payload : (payload.data || []);
             const list = document.getElementById('employeesList');
             if (!data || data.length === 0) {
                 list.innerHTML = '<div class="empty-state">کارمند ثبت نشده</div>';
@@ -297,6 +407,8 @@
     document.addEventListener('DOMContentLoaded', () => {
         fetchStats();
         fetchDepartments();
+        fetchMyPersonnelFile();
+        fetchMyPm4Requests();
         fetchEmployees();
         fetchConversations();
     });

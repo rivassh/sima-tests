@@ -2,12 +2,12 @@
 
 namespace App\Modules\HR\Models;
 
+use App\Models\User;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Models\User;
 
 class FormAssignment extends Model
 {
@@ -33,6 +33,7 @@ class FormAssignment extends Model
         'status',
         'due_date',
         'settings',
+        'email_sent_at',
     ];
 
     protected $casts = [
@@ -47,14 +48,19 @@ class FormAssignment extends Model
     ];
 
     public const STATUS_ACTIVE = 'active';
+
     public const STATUS_ARCHIVED = 'archived';
 
     public const TYPE_STRUCTURED = 'structured';
+
     public const TYPE_CHECKLIST = 'checklist';
+
     public const TYPE_PROCESSMAKER = 'processmaker';
 
     public const ASSIGNEE_USER = 'user';
+
     public const ASSIGNEE_DEPARTMENT = 'department';
+
     public const ASSIGNEE_ROLE = 'role';
 
     public function creator(): BelongsTo

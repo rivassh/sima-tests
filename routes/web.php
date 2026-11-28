@@ -46,8 +46,29 @@ Route::middleware('ensureOtp')->group(function () {
         })->name('hr.departments');
 
         Route::get('users', function () {
-            return view('dashboard');
+            return view('hr.users');
         })->name('hr.users');
+
+        Route::get('users/{user}/edit', function ($user) {
+            $u = \App\Modules\HR\Models\User::findOrFail($user);
+            return view('hr.user-edit', ['user' => $u]);
+        })->name('hr.users.edit');
+
+        Route::get('personnel-file/{userId}', function (string $userId) {
+            return view('hr.personnel-file', ['userId' => (int) $userId]);
+        })->whereNumber('userId')->name('hr.personnel-file');
+
+        Route::get('my-requests', function () {
+            return view('hr.my-requests');
+        })->name('hr.my-requests');
+
+        Route::get('inbox', function () {
+            return view('hr.inbox');
+        })->name('hr.inbox');
+
+        Route::get('process-list', function () {
+            return view('hr.process-list');
+        })->name('hr.process-list');
 
         Route::get('candidates', function () {
             return view('hr.candidates');
@@ -84,3 +105,7 @@ Route::middleware('ensureOtp')->group(function () {
         Route::post('chat/topics/sync', [TopicAdminController::class, 'sync'])->name('admin.chat.topics.sync');
     });
 });
+
+Route::get('hr/my-forms/{assignmentId}', function (string $assignmentId) {
+    return view('hr.my-form', ['assignmentId' => $assignmentId]);
+})->name('hr.my-forms');

@@ -50,3 +50,6 @@ seed_candidates.php
 seed_candidates2.php
 sima
 docker-compose.yml
+
+# Build-generated design tokens (substituted at npm run build time)
+resources/css/design-tokens.css

@@ -10,6 +10,8 @@
             <a href="/chat/history" data-auth-required>سوابق گفتگو</a>
             @can('hr.view')
                 <a href="/hr/kanban" data-auth-required data-permission="hr.view">کانبان کاندیدها</a>
+                <a href="/hr/inbox" data-auth-required data-permission="hr.view">صندوق ورودی</a>
+                <a href="/hr/process-list" data-auth-required data-permission="hr.view">لیست فرآیندها</a>
             @endcan
             @can('admin.access')
                 <a href="/admin/guardrails" data-auth-required data-permission="admin.access">مدیریت قوانین امنیتی</a>

@@ -1,0 +1,61 @@
+/*
+ * SIMA Design System — design tokens (single source of truth).
+ *
+ * This file is a TEMPLATE. The `__SIMA_THEME_*__` placeholders are
+ * substituted at `npm run build` time by `scripts/sima-design-tokens.php`,
+ * which reads `config/theme.php` (i.e. the `SIMA_THEME_*` env vars) and
+ * writes the resolved values into the generated `design-tokens.css`.
+ *
+ * After a successful build the generated file is the canonical runtime token
+ * source for every Blade view, Tailwind class (`bg-sima-primary`,
+ * `text-sima-brand`, ...) and Vue component. `tailwind.config.js` resolves
+ * its `sima.*` colors from the same `config/theme.php`, so Tailwind classes
+ * and CSS variables always agree.
+ *
+ * The placeholders are valid CSS tokens, so this template is syntactically
+ * valid CSS even before substitution — it just produces unresolved values.
+ *
+ * All properties use logical (RTL-first) names so the same stylesheet serves
+ * both LTR and RTL layouts without a second file.
+ *
+ * DO NOT hand-edit the resolved values — change the env var or
+ * `config/theme.php` and rebuild.
+ */
+:root {
+    /* Brand & surfaces */
+    --sima-brand: __SIMA_THEME_BRAND__;
+    --sima-brand-soft: __SIMA_THEME_BRAND_SOFT__;
+    --sima-bg: __SIMA_THEME_BG__;
+    --sima-surface: __SIMA_THEME_SURFACE__;
+    --sima-border: __SIMA_THEME_BORDER__;
+
+    /* Text */
+    --sima-text: __SIMA_THEME_TEXT__;
+    --sima-muted: __SIMA_THEME_MUTED__;
+    --sima-user: __SIMA_THEME_USER__;
+
+    /* Status */
+    --sima-success: __SIMA_THEME_SUCCESS__;
+    --sima-warning: __SIMA_THEME_WARNING__;
+    --sima-error: __SIMA_THEME_ERROR__;
+
+    /* Layout */
+    --sima-radius: __SIMA_THEME_RADIUS__;
+    --sima-shadow: __SIMA_THEME_SHADOW__;
+
+    /* Derived / convenience tokens (kept in sync by the build script) */
+    --sima-primary: var(--sima-brand);
+    --sima-primary-soft: var(--sima-brand-soft);
+    --sima-ring: color-mix(in srgb, var(--sima-brand) 30%, transparent);
+    --sima-ring-focus: color-mix(in srgb, var(--sima-brand) 40%, transparent);
+}
+
+/* Dark variant — toggled by setting `data-sima-theme="dark"` on <html>. */
+[data-sima-theme="dark"] {
+    --sima-bg: #0f172a;
+    --sima-surface: #1e293b;
+    --sima-border: #334155;
+    --sima-text: #f1f5f9;
+    --sima-muted: #94a3b8;
+    --sima-brand-soft: #1e1b4b;
+}

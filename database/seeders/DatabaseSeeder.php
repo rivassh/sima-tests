@@ -15,6 +15,10 @@ class DatabaseSeeder extends Seeder
         $this->call(RBACSeeder::class);
         $this->call(JobPostsSeeder::class);
         $this->seedDefaultAdmin();
+
+        if (env('MP_HR_FRM_0037_SEED', false)) {
+            $this->call(\Database\Seeders\HR\MpHrFrm0037Seeder::class);
+        }
     }
 
     protected function seedDefaultAdmin(): void

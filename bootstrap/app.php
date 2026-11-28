@@ -35,6 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'api.version' => ApiVersion::class,
             'securityHeaders' => SecurityHeadersMiddleware::class,
             'ensureOtp' => EnsureOtpAuthenticated::class,
+            'form.session' => \App\Http\Middleware\FormSessionMiddleware::class,
         ]);
 
         // The SPA (kanban board, chat) calls /api/v1/* with `credentials:
