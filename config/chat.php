@@ -120,12 +120,28 @@ return [
             'job_analysis' => [
                 'extract_evidence_terms' => true,
             ],
+            'search_net' => [
+                // No defaults needed
+            ],
+            'city_lookup' => [
+                // No defaults needed
+            ],
+            'sort_by' => [
+                // No defaults needed
+            ],
+            'missing_tool' => [
+                // No defaults needed
+            ],
         ],
         // Public/general tools always allowed for every topic, regardless of the
         // topic allowlist. `final_answer` is the terminal answer tool every model
         // must call to produce the final structured response.
         'public' => [
             'final_answer',
+            'search_net',
+            'city_lookup',
+            'sort_by',
+            'missing_tool',
         ],
     ],
 
@@ -298,7 +314,7 @@ return [
     |
     */
 
-'debug' => [
+    'debug' => [
         'trace_enabled' => env('CHAT_DEBUG_TRACE', false),
         // When true, surfaces request prompts, raw model responses and thinking
         // chunks in the client debug panels. Sensitive by default — never leak

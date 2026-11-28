@@ -6,6 +6,7 @@ use App\Jobs\LearningEvent;
 use App\Modules\Chat\Contracts\ChatProviderInterface;
 use App\Modules\Chat\Contracts\RagRetrieverInterface;
 use App\Modules\Chat\Models\ChatConversation;
+use App\Modules\Chat\Services\ToolChainService;
 use App\Modules\Chat\Tools\ToolAuthorizationException;
 use App\Modules\Chat\Tools\ToolRegistry;
 use App\Modules\Chat\Tools\ToolValidationException;
@@ -56,6 +57,8 @@ class ChatQueryService
 
     protected ReasoningGuard $reasoningGuard;
 
+    protected ?ToolChainService $toolChainService;
+
     /**
      * Which knowledge collection grounded the last answer, and how many
      * chunks it contributed. Surfaced in the response as `sources` so the
@@ -104,7 +107,8 @@ class ChatQueryService
         DomainRegistry $domainRegistry,
         ?ChatObservability $observability = null,
         ?ToolSanitizer $sanitizer = null,
-        ?ReasoningGuard $reasoningGuard = null
+        ?ReasoningGuard $reasoningGuard = null,
+        ?ToolChainService $toolChainService = null
     ) {
         $this->llmProvider = $llmProvider;
         $this->intentParser = $intentParser;
@@ -118,6 +122,7 @@ class ChatQueryService
         $this->observability = $observability ?? app(ChatObservability::class);
         $this->sanitizer = $sanitizer ?? app(ToolSanitizer::class);
         $this->reasoningGuard = $reasoningGuard ?? app(ReasoningGuard::class);
+        $this->toolChainService = $toolChainService;
     }
 
     /**
@@ -472,6 +477,26 @@ class ChatQueryService
                             ]);
                         }
 
+                        if ($name === 'missing_tool') {
+                            // Intercept missing_tool: do NOT execute via registry.
+                            // Log to tool_suggestions and break the loop with a
+                            // user-facing message.
+                            try {
+                                \App\Models\ToolSuggestion::create([
+                                    'conversation_id' => $conversationId ?? null,
+                                    'user_query' => $args['user_query'] ?? '',
+                                    'suggested_tool' => $args['suggested_tool'] ?? '',
+                                    'reason' => $args['reason'] ?? '',
+                                    'status' => 'pending',
+                                ]);
+                            } catch (\Throwable $e) {
+                                Log::warning('tool_suggestion_log_failed', ['error' => $e->getMessage()]);
+                            }
+                            $result = ['message' => 'I don\'t have a tool for that yet, but I\'ve recorded the suggestion.'];
+                            $finalAnswerResult = $result;
+                            break 2;
+                        }
+
                         $result = $this->toolRegistry->call($name, $args, $authContext);
 
                         // Capture the terminal final_answer tool result so it can be
@@ -624,54 +649,82 @@ class ChatQueryService
         if (isset($response['choices'][0]['message']['tool_calls'])) {
             // The model kept requesting tools without ever producing a final
             // answer (round limit reached, or it looped on the same call).
-            // Force a synthesis pass with tools disabled so the user still
-            // gets a useful answer from the context gathered so far, instead
-            // of a hard tool_loop_limit error.
-            $synthesized = $this->forceFinalAnswer($enhancedMessages, $model, $temperature, $maxTokens);
+            // First, try the ToolChainService pipeline as a structured fallback,
+            // then fall back to forceFinalAnswer.
+            $toolChainResult = null;
+            if ($this->toolChainService !== null && $topicSlug !== null) {
+                try {
+                    $toolChainResult = $this->toolChainService->run(
+                        $enhancedMessages,
+                        $model,
+                        $temperature,
+                        $maxTokens,
+                        $topicSlug,
+                        $tools
+                    );
+                    if (! empty($toolChainResult)) {
+                        $lastStage = end($toolChainResult);
+                        if (isset($lastStage['response']['choices'][0]['message']['content'])) {
+                            $response = $lastStage['response'];
+                        }
+                    }
+                } catch (\Throwable $e) {
+                    Log::warning('ToolChainService fallback failed', [
+                        'error' => $e->getMessage(),
+                        'trace' => $e->getTraceAsString(),
+                    ]);
+                }
+            }
 
-            // forceFinalAnswer returns raw, unsanitized content. Sanitize before
-            // the emptiness check so reasoning-only synthesis is treated as
-            // empty and falls back to the tool-result summary when tools ran.
-            $sanitizedSynthesized = $this->sanitizeAssistantContent($synthesized);
+            // If ToolChainService didn't produce a final answer, force a synthesis
+            // pass with tools disabled so the user still gets a useful answer from
+            // the context gathered so far, instead of a hard tool_loop_limit error.
+            if ($toolChainResult === null || ! isset($response['choices'][0]['message']['content'])) {
+                $synthesized = $this->forceFinalAnswer($enhancedMessages, $model, $temperature, $maxTokens);
 
-            if ($sanitizedSynthesized !== '') {
-                $forcedSynthesis = true;
-                $response = [
-                    'choices' => [[
-                        'message' => ['content' => $sanitizedSynthesized],
-                        'finish_reason' => 'stop',
-                    ]],
-                ];
-            } elseif (! empty($executedToolCalls)) {
-                // Forced synthesis returned no usable content (e.g. reasoning
-                // only) but tools did execute. Fall back to a server-defined
-                // summary of executed tool results instead of a hard error so
-                // the user still receives an answer.
-                $forcedSynthesis = true;
-                $response = [
-                    'choices' => [[
-                        'message' => ['content' => $this->buildForcedToolSummary($executedToolCalls)],
-                        'finish_reason' => 'stop',
-                    ]],
-                ];
-            } else {
-                $this->observability->emit('chat.turn.end', [
-                    'trace_id' => $traceId,
-                    'span_id' => $spanId,
-                    'status' => 'tool_loop_limit',
-                    'tool_rounds' => $round,
-                    'model' => $model,
-                    'validation_outcome' => $lastValidationOutcome,
-                ]);
+                // forceFinalAnswer returns raw, unsanitized content. Sanitize before
+                // the emptiness check so reasoning-only synthesis is treated as
+                // empty and falls back to the tool-result summary when tools ran.
+                $sanitizedSynthesized = $this->sanitizeAssistantContent($synthesized);
 
-                return response()->json([
-                    'status' => 'error',
-                    'error' => 'tool_loop_limit',
-                    'message' => 'Tool execution exceeded the configured maximum number of rounds.',
-                ], 502);
+                if ($sanitizedSynthesized !== '') {
+                    $forcedSynthesis = true;
+                    $response = [
+                        'choices' => [[
+                            'message' => ['content' => $sanitizedSynthesized],
+                            'finish_reason' => 'stop',
+                        ]],
+                    ];
+                } elseif (! empty($executedToolCalls)) {
+                    // Forced synthesis returned no usable content (e.g. reasoning
+                    // only) but tools did execute. Fall back to a server-defined
+                    // summary of executed tool results instead of a hard error so
+                    // the user still receives an answer.
+                    $forcedSynthesis = true;
+                    $response = [
+                        'choices' => [[
+                            'message' => ['content' => $this->buildForcedToolSummary($executedToolCalls)],
+                            'finish_reason' => 'stop',
+                        ]],
+                    ];
+} else {
+                    $this->observability->emit('chat.turn.end', [
+                        'trace_id' => $traceId,
+                        'span_id' => $spanId,
+                        'status' => 'tool_loop_limit',
+                        'tool_rounds' => $round,
+                        'model' => $model,
+                        'validation_outcome' => $lastValidationOutcome,
+                    ]);
+
+                    return response()->json([
+                        'status' => 'error',
+                        'error' => 'tool_loop_limit',
+                        'message' => 'Tool execution exceeded the configured maximum number of rounds.',
+                    ], 502);
+                }
             }
         }
-
         $userLang = $this->detectUserLanguage($messages);
         $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''), $intentName, $userLang);
         $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
@@ -2139,6 +2192,26 @@ class ChatQueryService
                             ]);
                         }
 
+                        // Intercept missing_tool: do NOT execute via registry.
+                        // Log to tool_suggestions and break the loop with a
+                        // user-facing message.
+                        if ($name === 'missing_tool') {
+                            try {
+                                \App\Models\ToolSuggestion::create([
+                                    'conversation_id' => $conversationId ?? null,
+                                    'user_query' => $args['user_query'] ?? '',
+                                    'suggested_tool' => $args['suggested_tool'] ?? '',
+                                    'reason' => $args['reason'] ?? '',
+                                    'status' => 'pending',
+                                ]);
+                            } catch (\Throwable $e) {
+                                Log::warning('tool_suggestion_log_failed', ['error' => $e->getMessage()]);
+                            }
+                            $result = ['message' => 'I don\'t have a tool for that yet, but I\'ve recorded the suggestion.'];
+                            $finalAnswerResult = $result;
+                            break 2;
+                        }
+
                         $result = $this->toolRegistry->call($name, $args, $authContext);
 
                         // Capture the terminal final_answer tool result so it can be
@@ -2311,51 +2384,80 @@ class ChatQueryService
 
         if (isset($response['choices'][0]['message']['tool_calls'])) {
             // The model kept requesting tools without producing a final answer
-            // (round limit or repeated-call loop). Force a synthesis pass with
-            // tools disabled so the user still gets a useful answer from the
-            // context gathered so far, instead of a hard tool_loop_limit error.
-            $synthesized = $this->forceFinalAnswer($enhancedMessages, $model, $temperature, $maxTokens);
+            // (round limit or repeated-call loop). First, try the ToolChainService
+            // pipeline as a structured fallback, then fall back to forceFinalAnswer.
+            $toolChainResult = null;
+            if ($this->toolChainService !== null && $topicSlug !== null) {
+                try {
+                    $toolChainResult = $this->toolChainService->run(
+                        $enhancedMessages,
+                        $model,
+                        $temperature,
+                        $maxTokens,
+                        $topicSlug,
+                        $tools
+                    );
+                    if (! empty($toolChainResult)) {
+                        $lastStage = end($toolChainResult);
+                        if (isset($lastStage['response']['choices'][0]['message']['content'])) {
+                            $response = $lastStage['response'];
+                        }
+                    }
+                } catch (\Throwable $e) {
+                    Log::warning('ToolChainService fallback failed', [
+                        'error' => $e->getMessage(),
+                        'trace' => $e->getTraceAsString(),
+                    ]);
+                }
+            }
 
-            // forceFinalAnswer returns raw, unsanitized content. Sanitize before
-            // the emptiness check so reasoning-only synthesis is treated as
-            // empty and falls back to the tool-result summary when tools ran.
-            $sanitizedSynthesized = $this->sanitizeAssistantContent($synthesized);
+            // If ToolChainService didn't produce a final answer, force a synthesis
+            // pass with tools disabled so the user still gets a useful answer from
+            // the context gathered so far, instead of a hard tool_loop_limit error.
+            if ($toolChainResult === null || ! isset($response['choices'][0]['message']['content'])) {
+                $synthesized = $this->forceFinalAnswer($enhancedMessages, $model, $temperature, $maxTokens);
 
-            if ($sanitizedSynthesized !== '') {
-                $response = [
-                    'choices' => [[
-                        'message' => ['content' => $sanitizedSynthesized],
-                        'finish_reason' => 'stop',
-                    ]],
-                ];
-            } elseif (! empty($executedToolCalls)) {
-                // Forced synthesis returned no usable content (e.g. reasoning
-                // only) but tools did execute. Fall back to a server-defined
-                // summary of executed tool results instead of a hard error so
-                // the user still receives an answer.
-                $response = [
-                    'choices' => [[
-                        'message' => ['content' => $this->buildForcedToolSummary($executedToolCalls)],
-                        'finish_reason' => 'stop',
-                    ]],
-                ];
-            } else {
-                $this->observability->emit('chat.turn.end', [
-                    'trace_id' => $traceId,
-                    'span_id' => $spanId,
-                    'status' => 'tool_loop_limit',
-                    'tool_rounds' => $round,
-                    'model' => $model,
-                    'validation_outcome' => $lastValidationOutcome,
-                ]);
+                // forceFinalAnswer returns raw, unsanitized content. Sanitize before
+                // the emptiness check so reasoning-only synthesis is treated as
+                // empty and falls back to the tool-result summary when tools ran.
+                $sanitizedSynthesized = $this->sanitizeAssistantContent($synthesized);
 
-                yield ['event' => 'error', 'data' => [
-                    'error' => 'tool_loop_limit',
-                    'message' => 'Tool execution exceeded the configured maximum number of rounds.',
-                    'trace_id' => $traceId,
-                ]];
+                if ($sanitizedSynthesized !== '') {
+                    $response = [
+                        'choices' => [[
+                            'message' => ['content' => $sanitizedSynthesized],
+                            'finish_reason' => 'stop',
+                        ]],
+                    ];
+                } elseif (! empty($executedToolCalls)) {
+                    // Forced synthesis returned no usable content (e.g. reasoning
+                    // only) but tools did execute. Fall back to a server-defined
+                    // summary of executed tool results instead of a hard error so
+                    // the user still receives an answer.
+                    $response = [
+                        'choices' => [[
+                            'message' => ['content' => $this->buildForcedToolSummary($executedToolCalls)],
+                            'finish_reason' => 'stop',
+                        ]],
+                    ];
+                } else {
+                    $this->observability->emit('chat.turn.end', [
+                        'trace_id' => $traceId,
+                        'span_id' => $spanId,
+                        'status' => 'tool_loop_limit',
+                        'tool_rounds' => $round,
+                        'model' => $model,
+                        'validation_outcome' => $lastValidationOutcome,
+                    ]);
 
-                return;
+                    yield ['event' => 'error', 'data' => [
+                        'error' => 'tool_loop_limit',
+                        'message' => 'Tool execution exceeded the configured maximum number of rounds.',
+                        'trace_id' => $traceId,
+                    ]];
+
+                    return;
+                }
             }
         }
 

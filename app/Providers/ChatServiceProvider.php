@@ -26,20 +26,21 @@ use App\Modules\Chat\Services\ConversationHistoryService;
 use App\Modules\Chat\Services\DomainRegistry;
 use App\Modules\Chat\Services\Embedding\HashingEmbeddingProvider;
 use App\Modules\Chat\Services\GuardrailSettingsManager;
-use App\Modules\Chat\Services\TopicAwareGuardrailManager;
 use App\Modules\Chat\Services\IntentParser;
 use App\Modules\Chat\Services\JobProfileRegistry;
 use App\Modules\Chat\Services\LLMClassifier;
 use App\Modules\Chat\Services\PromptBuilder;
 use App\Modules\Chat\Services\ToolSanitizer;
+use App\Modules\Chat\Services\TopicAwareGuardrailManager;
 use App\Modules\Chat\Services\TopicRegistry;
-use App\Modules\Chat\Tools\CandidatesTool;
+use App\Modules\Chat\Tools\CityLookupTool;
 use App\Modules\Chat\Tools\FinalAnswerTool;
 use App\Modules\Chat\Tools\HybridSearchTool;
-use App\Modules\Chat\Tools\JobAnalysisTool;
+use App\Modules\Chat\Tools\MissingTool;
 use App\Modules\Chat\Tools\RenderDynamicUiTool;
 use App\Modules\Chat\Tools\RetrieveContextTool;
-use App\Modules\Chat\Tools\ScreenCandidateTool;
+use App\Modules\Chat\Tools\SearchNetTool;
+use App\Modules\Chat\Tools\SortByTool;
 use App\Modules\Chat\Tools\ToolRegistry;
 use App\Modules\Chat\Tools\ToolSchemaValidator;
 use App\Modules\Chat\Tools\VectorSearchTool;
@@ -179,6 +180,12 @@ class ChatServiceProvider extends ServiceProvider
             // `final_answer` is the terminal answer tool; model must call it
             // to produce the final structured response.
             $registry->registerTool(new FinalAnswerTool);
+
+            // General/search tools (TASK-202, TASK-203, TASK-204, TASK-205)
+            $registry->registerTool(new SearchNetTool($app->make(ChatProviderInterface::class)));
+            $registry->registerTool(new CityLookupTool);
+            $registry->registerTool(new SortByTool);
+            $registry->registerTool(new MissingTool);
 
             // Search tools — semantic (pgvector) and hybrid (keyword + vector with RRF fusion)
             $registry->registerTool(new VectorSearchTool(
