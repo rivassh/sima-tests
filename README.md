@@ -49,6 +49,42 @@ Feature maturity varies by module. The supplementary documents below include an 
 
 From the ســـیــمـا project root:
 
+## Documentation Structure
+
+The project documentation is organized in the `docs/` directory:
+
+```
+docs/
+├── README.md                      # This file (redirect)
+├── architecture/                  # Architecture documentation
+│   ├── overview.md               # System architecture overview
+│   ├── roadmap.md                # Performance and roadmap
+│   ├── outcome.md                # Project outcomes
+│   └── audits/                   # Architecture audit reports
+├── deployment/                    # Deployment guides
+│   └── guide.md                  # Deployment guide
+├── development/                   # Development guides
+│   ├── agents.md                 # Agent development guide
+│   ├── claude.md                 # Claude-specific setup
+│   └── ai-agent-configuration.md # AI/agent config overview
+├── testing/                       # Testing documentation
+│   ├── bdd/                      # BDD testing
+│   │   ├── scenarios.md          # BDD test scenarios
+│   │   ├── chat-scenarios.md     # Chat test scenarios
+│   │   └── issues-tracker.md     # BDD issues tracker
+│   ├── unit/                     # Unit testing
+│   └── quick-start.md            # Quick start QA tests
+├── planning/                      # Planning documents
+│   ├── todo.md                   # TODO list
+│   └── notes.md                  # Project notes
+├── guides/                        # How-to guides
+├── reports/                       # Project reports
+├── changelog.md                   # Project changelog
+└── legacy/                        # Historical documents
+```
+
+For detailed documentation, navigate to the appropriate directory above or visit the specific documentation files.
+
 ```bash
 cp .env.example .env
 ```
