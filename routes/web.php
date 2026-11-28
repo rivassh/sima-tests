@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\AdminLoginController;
 use App\Http\Controllers\Admin\GuardrailSettingsController;
+use App\Http\Controllers\Admin\ToolSuggestionController;
 use App\Modules\Chat\Http\Controllers\Admin\TopicAdminController;
 use App\Modules\HR\Http\Controllers\CandidateProfileController;
 use App\Modules\Chat\Services\TopicRegistry;
@@ -12,11 +13,11 @@ if (config('auth.admin_login.enabled')) {
     Route::post('/admin/login', [AdminLoginController::class, 'login'])->name('admin.login.submit');
 }
 
-Route::middleware('ensureOtp')->group(function () {
-    Route::get('/', function () {
-        return view('dashboard');
-    });
+Route::get('/', function () {
+    return view('landing');
+});
 
+Route::middleware('ensureOtp')->group(function () {
     Route::get('/chat/history', function () {
         return view('chat-history');
     })->name('chat.history');
@@ -82,5 +83,8 @@ Route::middleware('ensureOtp')->group(function () {
         Route::put('chat/topics/{topic}', [TopicAdminController::class, 'update'])->name('admin.chat.topics.update');
         Route::delete('chat/topics/{topic}', [TopicAdminController::class, 'destroy'])->name('admin.chat.topics.destroy');
         Route::post('chat/topics/sync', [TopicAdminController::class, 'sync'])->name('admin.chat.topics.sync');
+        Route::get('tool-suggestions', [ToolSuggestionController::class, 'index'])->name('admin.tool-suggestions.index');
+        Route::post('tool-suggestions/{id}/approve', [ToolSuggestionController::class, 'approve'])->name('admin.tool-suggestions.approve');
+        Route::post('tool-suggestions/{id}/reject', [ToolSuggestionController::class, 'reject'])->name('admin.tool-suggestions.reject');
     });
 });
