@@ -739,6 +739,10 @@ class ChatQueryService
             $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($finalAnswerText, $intentName, $topicSlug);
         }
 
+        // Guarantee candidate-profile deep-links are present even when the model
+        // wrote the final answer itself (tool-calling path).
+        $sanitizedAnswer = $this->appendCandidateResults($sanitizedAnswer, $executedToolCalls, $intentName, $topicSlug);
+
         // Recovery: the model produced reasoning-only content (no usable answer)
         // but tools already ran. Try one clean synthesis, then fall back to a
         // deterministic tool-result summary instead of a hard 502.
@@ -1695,7 +1699,24 @@ class ChatQueryService
         $lines[] = '';
         $lines[] = 'این آمار فقط پوشش داده‌های ذخیره‌شده را نشان می‌دهد و صحت یا کامل‌بودن محتوای رزومه‌ها را مستقلاً تأیید نمی‌کند.';
         $lines[] = '';
-        $lines[] = '## نتایج بازیابی اولیه (نه تأیید صلاحیت)';
+        $lines[] = $this->formatCandidateMatches($result);
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * Build the "نتایج بازیابی اولیه" block: one entry per matched candidate,
+     * each with a dashboard deep-link `/hr/candidates?candidate_id=…`.
+     *
+     * Single source of truth for the candidate-profile link format so both the
+     * deterministic domain path and the tool-calling fallback emit identical,
+     * clickable links.
+     *
+     * @param  array<string,mixed>  $result
+     */
+    protected function formatCandidateMatches(array $result): string
+    {
+        $lines = ['## نتایج بازیابی اولیه (نه تأیید صلاحیت)'];
 
         $matches = $result['matches'] ?? [];
         if ($matches === []) {
@@ -1761,6 +1782,46 @@ class ChatQueryService
         }
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * Guarantee the candidate-profile deep-links are present in a tool-calling
+     * answer. In the tool-calling path the model writes `final_answer` itself
+     * and does not know the `/hr/candidates?candidate_id=…` URL pattern, so the
+     * deterministic matches block is appended server-side when missing.
+     *
+     * Idempotent: returns $answer unchanged when the intent is not
+     * candidate_search, when no candidates tool result exists, or when the
+     * answer already contains a candidate deep-link.
+     *
+     * @param  array<int,array<string,mixed>>  $executedToolCalls
+     */
+    protected function appendCandidateResults(string $answer, array $executedToolCalls, string $intent, ?string $topicSlug): string
+    {
+        if ($intent !== 'candidate_search' || str_contains($answer, '/hr/candidates')) {
+            return $answer;
+        }
+
+        $result = null;
+        foreach ($executedToolCalls as $call) {
+            if ((string) ($call['function']['name'] ?? '') === 'candidates' && is_array($call['result'] ?? null)) {
+                $result = $call['result'];
+                break;
+            }
+        }
+
+        if ($result === null) {
+            return $answer;
+        }
+
+        $block = $this->formatCandidateMatches($result);
+        $block = $this->sanitizer->sanitizeForDisplay($block, $intent, $topicSlug);
+
+        if ($block === '') {
+            return $answer;
+        }
+
+        return $answer."\n\n".$block;
     }
 
     protected function getLastUserMessage(array $messages): ?array
@@ -2490,6 +2551,11 @@ class ChatQueryService
                 }
             }
         }
+
+        // Guarantee candidate-profile deep-links are present even when the model
+        // wrote the final answer itself (tool-calling path).
+        $sanitizedAnswer = $this->appendCandidateResults($sanitizedAnswer, $executedToolCalls, $intentName, $topicSlug);
+
         if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
