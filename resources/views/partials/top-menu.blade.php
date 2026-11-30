@@ -79,6 +79,9 @@
 .sima-history .date { color:#64748b; font-size:.8rem; }
 .sima-version-badge { position:fixed; left:.75rem; bottom:.75rem; z-index:250; border:1px solid #e2e8f0; background:rgba(255,255,255,.92); color:#64748b; font:12px/1.4 ui-monospace,monospace; padding:.3rem .55rem; border-radius:999px; cursor:pointer; box-shadow:0 2px 8px rgba(15,23,42,.08); backdrop-filter:blur(4px); direction:ltr; }
 .sima-version-badge:hover { color:#4f46e5; border-color:#c7d2fe; background:#fff; }
+.sima-version-badge-slot:empty { display: none; }
+.sima-version-badge-slot { display: block; margin-bottom: .5rem; }
+.sima-version-badge-slot .sima-version-badge { position: static; inset: auto; align-self: flex-start; box-shadow: none; backdrop-filter: none; }
 </style>
 <script>
 (function(){
@@ -192,5 +195,21 @@
     }
   });
   (async function(){ try{ const d=await fetchVersionData(); const v=d&&d.version; const label=document.getElementById('simaVerLabel'); if(v&&label) label.textContent='نسخه: '+v; const badge=document.getElementById('simaVersionBadge'); if(v&&badge) badge.textContent=v; }catch(e){} })();
+  // On mobile, relocate the fixed badge into an inline slot above the composer
+  // (if the host page provides one) so it does not overlap the send button.
+  const badgeEl = document.getElementById('simaVersionBadge');
+  const slot = document.getElementById('simaVersionBadgeSlot');
+  const mq = window.matchMedia('(max-width: 640px)');
+  function placeBadge(){
+    if (!badgeEl || !slot) return;
+    if (mq.matches) {
+      if (badgeEl.parentNode !== slot) slot.appendChild(badgeEl);
+    } else {
+      if (badgeEl.parentNode === slot) document.body.appendChild(badgeEl);
+    }
+  }
+  placeBadge();
+  if (mq.addEventListener) mq.addEventListener('change', placeBadge);
+  else if (mq.addListener) mq.addListener(placeBadge);
 })();
 </script>

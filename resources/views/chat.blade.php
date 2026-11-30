@@ -985,6 +985,7 @@
                 <button type="button" id="jobvision-token-chip" style="display:none;">تنظیم توکن JobVision</button>
             </div>
         </div>
+        <span class="sima-version-badge-slot" id="simaVersionBadgeSlot"></span>
         <form class="composer" id="composer">
             <textarea id="input" rows="1" placeholder="پیام خود را بنویسید..." autocomplete="off"></textarea>
             <button class="send" id="send" type="submit">ارسال</button>
