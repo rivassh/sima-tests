@@ -338,8 +338,27 @@ return [
 
     'response_structure' => [
         'required_fields' => ['final_answer'],
-        'optional_fields' => ['sources', 'links'],
+        'optional_fields' => ['sources', 'links', 'summary', 'sections'],
         'tool_name' => 'final_answer',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Response Split (summary + sections)
+    |--------------------------------------------------------------------------
+    |
+    | When enabled, assistant answers are split into a short `summary` and an
+    | optional array of `sections` for collapsible readability. The model may
+    | return them via `final_answer`; the server derives them from `content`
+    | when absent. Persisted in `chat_messages.metadata` for reload fidelity.
+    |
+    */
+
+    'response_split' => [
+        'enabled' => env('CHAT_RESPONSE_SPLIT_ENABLED', true),
+        'summary_max_chars' => (int) env('CHAT_RESPONSE_SPLIT_MAX_CHARS', 240),
+        'details_title' => env('CHAT_RESPONSE_SPLIT_DETAILS_TITLE', 'جزئیات بیشتر'),
+        'sources_title' => env('CHAT_RESPONSE_SPLIT_SOURCES_TITLE', 'منابع'),
     ],
 
     /*

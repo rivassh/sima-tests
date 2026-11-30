@@ -54,32 +54,33 @@ const title = computed(() => widgetProps.value.title)
 
 <style scoped>
 .ui-card {
-    background: #fff;
+    font-family: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
+    background: var(--sima-surface);
     border-radius: 12px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 1px 3px color-mix(in srgb, var(--sima-text), transparent 96%);
     overflow: hidden;
     transition: box-shadow 0.2s ease;
 }
 .ui-card:hover:not(.ui-card--flat) {
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 4px 6px color-mix(in srgb, var(--sima-text), transparent 92%);
 }
 .ui-card--bordered {
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--sima-border);
 }
 .ui-card--flat {
     border: none;
 }
 .ui-card--elevated {
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    box-shadow: 0 4px 6px -1px color-mix(in srgb, var(--sima-text), transparent 92%), 0 2px 4px -1px color-mix(in srgb, var(--sima-text), transparent 96%);
 }
 .ui-card--padded-sm { padding: 8px; }
 .ui-card--padded { padding: 16px; }
 .ui-card--padded-lg { padding: 24px; }
 .card-header {
     padding: 1rem 1.25rem;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid var(--sima-border);
     font-weight: 600;
-    color: #1f2937;
+    color: var(--sima-text);
 }
 .card-body {
     padding: 1.25rem;

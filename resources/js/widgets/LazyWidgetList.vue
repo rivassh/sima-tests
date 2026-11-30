@@ -89,6 +89,7 @@ watch(visibleWidgets, () => {
 
 <style scoped>
 .lazy-widget-container {
+    font-family: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
     display: flex;
     flex-direction: column;
     gap: 1rem;
@@ -101,14 +102,14 @@ watch(visibleWidgets, () => {
 .lazy-widget-loader {
     text-align: center;
     padding: 1rem;
-    color: #6b7280;
+    color: var(--sima-muted);
 }
 .loading-spinner {
     display: inline-block;
     width: 1.5rem;
     height: 1.5rem;
-    border: 2px solid #e5e7eb;
-    border-top-color: #ef4444;
+    border: 2px solid var(--sima-border);
+    border-top-color: var(--sima-brand);
     border-radius: 50%;
     animation: spin 1s linear infinite;
 }

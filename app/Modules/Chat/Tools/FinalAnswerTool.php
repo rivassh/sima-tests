@@ -43,13 +43,29 @@ class FinalAnswerTool implements ToolInterface
     public function definition(): array
     {
         return [
-            'description' => 'Produce the final structured answer to the user. Required fields: final_answer (the answer text in markdown). Optional fields: sources (array of source references used), links (array of {url, internal, label} link entries). Must be the last tool called in a turn. All prior topic-tool results are already appended into final_answer by the orchestrator.',
+            'description' => 'Produce the final structured answer to the user. Required fields: final_answer (the answer text in markdown). Optional fields: sources (array of source references used), links (array of {url, internal, label} link entries), summary (short answer summary), sections (array of {title, body} detail sections). Must be the last tool called in a turn. All prior topic-tool results are already appended into final_answer by the orchestrator.',
             'parameters' => [
                 'type' => 'object',
                 'properties' => [
                     'final_answer' => [
                         'type' => 'string',
                         'description' => 'The final answer text in markdown format.',
+                    ],
+                    'summary' => [
+                        'type' => 'string',
+                        'description' => 'Short user-facing summary of the answer (under summary_max_chars). Optional; server derives from final_answer when absent.',
+                    ],
+                    'sections' => [
+                        'type' => 'array',
+                        'description' => 'Optional detail sections for collapsible readability. Each entry has title (optional) and body (markdown).',
+                        'items' => [
+                            'type' => 'object',
+                            'properties' => [
+                                'title' => ['type' => 'string'],
+                                'body' => ['type' => 'string'],
+                            ],
+                            'required' => ['body'],
+                        ],
                     ],
                     'sources' => [
                         'type' => 'array',
@@ -94,9 +110,14 @@ class FinalAnswerTool implements ToolInterface
     public function __invoke(array $arguments): array
     {
         $finalAnswer = (string) ($arguments['final_answer'] ?? '');
+        $summary = (string) ($arguments['summary'] ?? '');
+        $sections = $arguments['sections'] ?? [];
         $sources = $arguments['sources'] ?? [];
         $links = $arguments['links'] ?? [];
 
+        if (! is_array($sections)) {
+            $sections = [];
+        }
         if (! is_array($sources)) {
             $sources = [];
         }
@@ -107,6 +128,8 @@ class FinalAnswerTool implements ToolInterface
         return [
             'success' => true,
             'final_answer' => $finalAnswer,
+            'summary' => $summary,
+            'sections' => $sections,
             'sources' => $sources,
             'links' => $links,
         ];

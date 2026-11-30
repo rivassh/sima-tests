@@ -96,8 +96,9 @@ defineExpose({ load })
 
 <style scoped>
 .personnel-documents-widget {
-    background: #fff;
-    border: 1px solid #e2e8f0;
+    font-family: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
+    background: var(--sima-surface);
+    border: 1px solid var(--sima-border);
     border-radius: 12px;
     padding: 16px;
     direction: rtl;
@@ -113,20 +114,24 @@ defineExpose({ load })
     margin: 0;
     font-size: 1rem;
     font-weight: 600;
+    color: var(--sima-text);
 }
 .widget-link {
     font-size: 0.8rem;
-    color: #4f46e5;
+    color: var(--sima-brand);
     text-decoration: none;
+}
+.widget-link:hover {
+    text-decoration: underline;
 }
 .widget-state {
     padding: 12px;
-    color: #64748b;
+    color: var(--sima-muted);
     text-align: center;
     font-size: 0.875rem;
 }
 .widget-state.error {
-    color: #dc2626;
+    color: var(--sima-error);
 }
 .widget-stats {
     display: grid;
@@ -138,30 +143,30 @@ defineExpose({ load })
     display: flex;
     flex-direction: column;
     align-items: center;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: color-mix(in srgb, var(--sima-surface), transparent 80%);
+    border: 1px solid var(--sima-border);
     border-radius: 8px;
     padding: 8px;
 }
 .stat .value {
     font-size: 1.15rem;
     font-weight: 700;
-    color: #0f172a;
+    color: var(--sima-text);
 }
 .stat .label {
     font-size: 0.7rem;
-    color: #64748b;
+    color: var(--sima-muted);
 }
 .progress {
     height: 8px;
-    background: #e2e8f0;
+    background: color-mix(in srgb, var(--sima-border), transparent 60%);
     border-radius: 999px;
     overflow: hidden;
     margin-bottom: 12px;
 }
 .progress-bar {
     height: 100%;
-    background: #4f46e5;
+    background: var(--sima-brand);
     transition: width 0.3s ease;
 }
 .category-list {
@@ -176,16 +181,16 @@ defineExpose({ load })
     align-items: center;
     gap: 8px;
     font-size: 0.8rem;
-    color: #475569;
+    color: var(--sima-muted);
 }
 .category-list li .dot {
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: #fca5a5;
+    background: color-mix(in srgb, var(--sima-error), transparent 50%);
 }
 .category-list li.done .dot {
-    background: #34d399;
+    background: var(--sima-success);
 }
 .category-list li .label {
     flex: 1;
@@ -194,12 +199,12 @@ defineExpose({ load })
     white-space: nowrap;
 }
 .category-list li .state {
-    color: #94a3b8;
+    color: var(--sima-muted);
     font-size: 0.7rem;
 }
 .missing {
     margin: 0;
     font-size: 0.75rem;
-    color: #b45309;
+    color: color-mix(in srgb, var(--sima-warning), transparent 40%);
 }
 </style>

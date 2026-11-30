@@ -11,7 +11,7 @@ const columnProps = computed(() => props.schema.props || {})
 
 const title = computed(() => columnProps.value.title || columnProps.value.status || '')
 const status = computed(() => columnProps.value.status || '')
-const color = computed(() => columnProps.value.color || '#94a3b8')
+    const color = computed(() => columnProps.value.color || 'var(--sima-brand)')
 
 const candidates = computed(() => {
     const list = props.data.candidates
@@ -44,9 +44,10 @@ const columnClass = computed(() => ['kanban-column', status ? `column-${status}`
 
 <style scoped>
 .kanban-column {
-    background: #f1f5f9;
-    border: 1px solid var(--border, #e2e8f0);
-    border-top: 3px solid var(--column-color, #94a3b8);
+    font-family: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
+    background: var(--sima-surface);
+    border: 1px solid var(--sima-border);
+    border-top: 3px solid var(--sima-brand);
     border-radius: 12px;
     padding: 12px;
     min-height: 140px;
@@ -66,7 +67,7 @@ const columnClass = computed(() => ['kanban-column', status ? `column-${status}`
     gap: 8px;
     font-weight: 600;
     font-size: 14px;
-    color: var(--text, #0f172a);
+    color: var(--sima-text);
 }
 .dot {
     width: 9px;
@@ -75,12 +76,12 @@ const columnClass = computed(() => ['kanban-column', status ? `column-${status}`
     display: inline-block;
 }
 .column-count {
-    background: var(--surface, #ffffff);
-    border: 1px solid var(--border, #e2e8f0);
+    background: var(--sima-surface);
+    border: 1px solid var(--sima-border);
     border-radius: 999px;
     padding: 1px 9px;
     font-size: 12px;
-    color: var(--muted, #64748b);
+    color: var(--sima-muted);
     font-weight: 600;
 }
 .column-body {
@@ -90,7 +91,7 @@ const columnClass = computed(() => ['kanban-column', status ? `column-${status}`
     flex: 1 1 auto;
 }
 .column-empty {
-    color: var(--muted, #64748b);
+    color: var(--sima-muted);
     font-size: 12px;
     text-align: center;
     padding: 18px 8px;

@@ -39,7 +39,7 @@
             <button class="sima-close" type="button" id="simaCloseVersion" aria-label="بستن">×</button>
         </div>
         <div class="sima-modal-b">
-            <div id="simaVersionInfo" style="margin-bottom:.75rem;color:#64748b;font-size:.9rem">در حال بارگذاری...</div>
+            <div id="simaVersionInfo" style="margin-bottom:.75rem;color:var(--sima-muted);font-size:.9rem">در حال بارگذاری...</div>
             <p class="sima-version-hint">تاریخ‌ها شمسی هستند. با اسکرول تا انتهای فهرست می‌توانید اولین نسخه (روز اول توسعه) را ببینید.</p>
             <ul class="sima-history" id="simaVersionHistory" dir="rtl"></ul>
         </div>
@@ -52,33 +52,35 @@
 
 <style>
 .sima-menu-wrap { position: relative; }
-.sima-hamburger { display:inline-flex; flex-direction:column; justify-content:center; gap:4px; width:38px; height:34px; padding:6px 8px; border:1px solid #e2e8f0; border-radius:10px; background:#fff; cursor:pointer; }
-.sima-hamburger span { display:block; height:2px; background:#0f172a; border-radius:2px; }
-.sima-hamburger:hover { border-color:#4f46e5; background:#eef2ff; }
-.sima-menu { display:none; position:absolute; left:0; top:calc(100% + 6px); min-width:220px; background:#fff; border:1px solid #e2e8f0; border-radius:12px; box-shadow:0 8px 24px rgba(15,23,42,.12); padding:.4rem; z-index:200; font-size:.9rem; }
+.sima-hamburger { display:inline-flex; flex-direction:column; justify-content:center; gap:4px; width:38px; height:34px; padding:6px 8px; border:1px solid var(--sima-border); border-radius:10px; background:var(--sima-surface); cursor:pointer; font-family: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif; }
+.sima-hamburger span { display:block; height:2px; background:var(--sima-text); border-radius:2px; }
+.sima-hamburger:hover { border-color:var(--sima-brand); background:var(--sima-brand-soft); }
+.sima-menu { display:none; position:absolute; left:0; top:calc(100% + 6px); min-width:220px; background:var(--sima-surface); border:1px solid var(--sima-border); border-radius:12px; box-shadow:0 8px 24px color-mix(in srgb, var(--sima-text), transparent 88%); padding:.4rem; z-index:200; font-size:.9rem; direction: rtl; }
 .sima-menu.open { display:block; }
-.sima-menu a, .sima-menu button.item { display:flex; width:100%; align-items:center; gap:.5rem; padding:.55rem .7rem; border:0; border-radius:8px; background:transparent; color:#0f172a; font:inherit; font-size:.9rem; text-decoration:none; cursor:pointer; text-align:start; }
-.sima-menu a:hover, .sima-menu button.item:hover { background:#eef2ff; color:#4f46e5; }
-.sima-menu hr { border:0; border-top:1px solid #e2e8f0; margin:.35rem 0; }
-.sima-menu .ver { padding:.4rem .7rem; font-size:.75rem; color:#64748b; }
-.sima-overlay { display:none; position:fixed; inset:0; background:rgba(15,23,42,.45); z-index:300; align-items:center; justify-content:center; padding:1rem; }
+.sima-menu a, .sima-menu button.item { display:flex; width:100%; align-items:center; gap:.5rem; padding:.55rem .7rem; border:0; border-radius:8px; background:transparent; color:var(--sima-text); font:inherit; font-size:.9rem; text-decoration:none; cursor:pointer; text-align:start; }
+.sima-menu a:hover, .sima-menu button.item:hover { background:var(--sima-brand-soft); color:var(--sima-brand); }
+.sima-menu a:focus-visible, .sima-menu button.item:focus-visible { outline: 3px solid color-mix(in srgb, var(--sima-brand), transparent 50%); outline-offset: 2px; }
+.sima-menu hr { border:0; border-top:1px solid var(--sima-border); margin:.35rem 0; }
+.sima-menu .ver { padding:.4rem .7rem; font-size:.75rem; color:var(--sima-muted); }
+.sima-overlay { display:none; position:fixed; inset:0; background:color-mix(in srgb, var(--sima-text), transparent 65%); z-index:300; align-items:center; justify-content:center; padding:1rem; }
 .sima-overlay.open { display:flex; }
-.sima-modal { background:#fff; border:1px solid #e2e8f0; border-radius:14px; max-width:640px; width:100%; max-height:80vh; display:flex; flex-direction:column; color:#0f172a; }
-.sima-modal-h { display:flex; justify-content:space-between; align-items:center; padding:1rem 1.25rem; border-bottom:1px solid #e2e8f0; }
+.sima-modal { background:var(--sima-surface); border:1px solid var(--sima-border); border-radius:14px; max-width:640px; width:100%; max-height:80vh; display:flex; flex-direction:column; color:var(--sima-text); }
+.sima-modal-h { display:flex; justify-content:space-between; align-items:center; padding:1rem 1.25rem; border-bottom:1px solid var(--sima-border); }
 .sima-modal-h h2 { margin:0; font-size:1rem; }
 .sima-modal-b { padding:1rem 1.25rem; overflow-y:auto; flex:1 1 auto; min-height:0; -webkit-overflow-scrolling:touch; }
-.sima-modal-f { display:flex; gap:.5rem; justify-content:flex-end; padding:.75rem 1.25rem; border-top:1px solid #e2e8f0; }
-.sima-jump { border:1px solid #e2e8f0; background:#fff; color:#4f46e5; font:inherit; font-size:.8rem; padding:.35rem .7rem; border-radius:8px; cursor:pointer; }
-.sima-jump:hover { background:#eef2ff; border-color:#c7d2fe; }
-.sima-version-hint { margin:0 0 .75rem; color:#94a3b8; font-size:.78rem; }
-.sima-close { border:0; background:transparent; font-size:1.25rem; cursor:pointer; color:#64748b; }
+.sima-modal-f { display:flex; gap:.5rem; justify-content:flex-end; padding:.75rem 1.25rem; border-top:1px solid var(--sima-border); }
+.sima-jump { border:1px solid var(--sima-border); background:var(--sima-surface); color:var(--sima-brand); font:inherit; font-size:.8rem; padding:.35rem .7rem; border-radius:8px; cursor:pointer; font-family: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif; }
+.sima-jump:hover { background:var(--sima-brand-soft); border-color:color-mix(in srgb, var(--sima-brand), transparent 20%); }
+.sima-version-hint { margin:0 0 .75rem; color:var(--sima-muted); font-size:.78rem; }
+.sima-close { border:0; background:transparent; font-size:1.25rem; cursor:pointer; color:var(--sima-muted); }
 .sima-history { list-style:none; padding:0; margin:0; }
-.sima-history li { padding:.45rem 0; border-bottom:1px solid #e2e8f0; font-size:.85rem; }
+.sima-history li { padding:.45rem 0; border-bottom:1px solid var(--sima-border); font-size:.85rem; }
 .sima-history li:last-child { border-bottom:0; }
-.sima-history .hash { font-family:ui-monospace,monospace; color:#4f46e5; }
-.sima-history .date { color:#64748b; font-size:.8rem; }
-.sima-version-badge { position:fixed; left:.75rem; bottom:.75rem; z-index:250; border:1px solid #e2e8f0; background:rgba(255,255,255,.92); color:#64748b; font:12px/1.4 ui-monospace,monospace; padding:.3rem .55rem; border-radius:999px; cursor:pointer; box-shadow:0 2px 8px rgba(15,23,42,.08); backdrop-filter:blur(4px); direction:ltr; }
-.sima-version-badge:hover { color:#4f46e5; border-color:#c7d2fe; background:#fff; }
+.sima-history .hash { font-family:ui-monospace,monospace; color:var(--sima-brand); }
+.sima-history .date { color:var(--sima-muted); font-size:.8rem; }
+.sima-version-badge { position:fixed; inset-inline-start:.75rem; inset-block-end:.75rem; z-index:250; border:1px solid var(--sima-border); background:color-mix(in srgb, var(--sima-surface), transparent 8%); color:var(--sima-muted); font:12px/1.4 ui-monospace,monospace; padding:.3rem .55rem; border-radius:999px; cursor:pointer; box-shadow:0 2px 8px color-mix(in srgb, var(--sima-text), transparent 92%); backdrop-filter:blur(4px); direction:ltr; }
+.sima-version-badge:hover { color:var(--sima-brand); border-color:color-mix(in srgb, var(--sima-brand), transparent 20%); background:var(--sima-surface); }
+.sima-version-badge:focus-visible { outline: 3px solid color-mix(in srgb, var(--sima-brand), transparent 50%); outline-offset: 2px; }
 .sima-version-badge-slot:empty { display: none; }
 .sima-version-badge-slot { display: block; margin-bottom: .5rem; }
 .sima-version-badge-slot .sima-version-badge { position: static; inset: auto; align-self: flex-start; box-shadow: none; backdrop-filter: none; }
@@ -90,12 +92,10 @@
   const menu = document.getElementById('simaTopMenu');
   const overlay = document.getElementById('simaVersionOverlay');
   if (!menuBtn || !menu || !overlay) return;
-  // always refresh on open so new commits appear
   menuBtn.addEventListener('click', function(){ const o = menu.classList.toggle('open'); menuBtn.setAttribute('aria-expanded', o); });
   document.addEventListener('click', function(e){ if (!e.target.closest('.sima-menu-wrap')) { menu.classList.remove('open'); menuBtn.setAttribute('aria-expanded','false'); } });
   async function fetchVersionData(){
     const token = localStorage.getItem(TOKEN_KEY);
-    // Try authenticated API first (live git when available), then static generated file.
     const sources = ['/api/v1/app/version', '/version.json?_=' + Date.now()];
     for (const url of sources) {
       try {
@@ -110,7 +110,6 @@
     }
     return null;
   }
-
   function faDate(value){
     if (!value) return '';
     const iso = String(value).slice(0, 10);
@@ -121,7 +120,6 @@
       return new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year:'numeric', month:'long', day:'numeric', timeZone:'UTC' }).format(d);
     } catch (e) { return String(value); }
   }
-
   function renderHistory(history){
     const ul = document.getElementById('simaVersionHistory');
     if (!ul) return;
@@ -147,7 +145,6 @@
       ul.appendChild(li);
     }
   }
-
   async function openVersion(){
     menu.classList.remove('open');
     overlay.classList.add('open');
@@ -182,8 +179,6 @@
   const firstBtn = document.getElementById('simaJumpFirst'); if (firstBtn && modalBody) firstBtn.addEventListener('click', function(){ modalBody.scrollTo({ top: modalBody.scrollHeight, behavior: 'smooth' }); });
   const lastBtn = document.getElementById('simaJumpLast'); if (lastBtn && modalBody) lastBtn.addEventListener('click', function(){ modalBody.scrollTo({ top: 0, behavior: 'smooth' }); });
   overlay.addEventListener('click', function(e){ if (e.target === overlay) overlay.classList.remove('open'); });
-  // Redirect guest clicks on protected links to the OTP login screen (/chat).
-  // Server-side rendering already omits unauthorized items; this is UX only.
   document.addEventListener('click', function(e){
     const target = e.target.closest('a[data-auth-required]');
     if (!target) return;

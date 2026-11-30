@@ -6,8 +6,8 @@ declare(strict_types=1);
  * SIMA Design System — theme tokens (single source of truth).
  *
  * Every token may be overridden through the matching `SIMA_THEME_*`
- * environment variable. Defaults follow the Indigo-600 (`#4f46e5`) brand
- * that the majority of existing Blade views already use.
+ * environment variable. Defaults follow the logo-derived sage brand
+ * (`#315F44`).
  *
  * Consumed at two points:
  *   - Runtime: Laravel config cache (`php artisan config:clear` / `cache:clear`
@@ -25,20 +25,20 @@ return [
     | Brand & surfaces
     ---------------------------------------------------------------------------
     */
-    'brand'       => env('SIMA_THEME_BRAND', '#4f46e5'),
-    'brand_soft'  => env('SIMA_THEME_BRAND_SOFT', '#eef2ff'),
-    'bg'          => env('SIMA_THEME_BG', '#f8fafc'),
-    'surface'     => env('SIMA_THEME_SURFACE', '#ffffff'),
-    'border'      => env('SIMA_THEME_BORDER', '#e2e8f0'),
+    'brand'       => env('SIMA_THEME_BRAND', '#315F44'),
+    'brand_soft'  => env('SIMA_THEME_BRAND_SOFT', '#EAF1E3'),
+    'bg'          => env('SIMA_THEME_BG', '#F7F9F6'),
+    'surface'     => env('SIMA_THEME_SURFACE', '#FFFFFF'),
+    'border'      => env('SIMA_THEME_BORDER', '#DFE5D9'),
 
     /*
     ---------------------------------------------------------------------------
     | Text
     ---------------------------------------------------------------------------
     */
-    'text'   => env('SIMA_THEME_TEXT', '#0f172a'),
-    'muted'  => env('SIMA_THEME_MUTED', '#64748b'),
-    'user'   => env('SIMA_THEME_USER', '#4f46e5'),
+    'text'   => env('SIMA_THEME_TEXT', '#293E34'),
+    'muted'  => env('SIMA_THEME_MUTED', '#62705C'),
+    'user'   => env('SIMA_THEME_USER', '#315F44'),
 
     /*
     ---------------------------------------------------------------------------

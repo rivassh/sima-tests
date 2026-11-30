@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="light">
-    <meta name="theme-color" content="#312e81">
+    <meta name="theme-color" content="#315F44">
     <meta name="description" content="ســـیــمـا؛ دستیار هوشمند منابع انسانی، تحلیل داده و اتوماسیون سازمانی.">
     <title>ســـیــمـا — دستیار هوشمند منابع انسانی و تحلیل داده</title>
     <link rel="icon" type="image/svg+xml" href="{{ url('/images/brand/mark.svg') }}">
@@ -18,20 +18,20 @@
     <link rel="manifest" href="{{ url('/manifest.webmanifest') }}">
     <style>
         :root {
-            --brand: #4f46e5;
-            --brand-strong: #4338ca;
-            --brand-soft: #eef2ff;
-            --bg: #f8fafc;
-            --surface: #ffffff;
-            --text: #0f172a;
-            --muted: #64748b;
-            --border: #e2e8f0;
-            --ring: #c7d2fe;
-            --grad-1: #6366f1;
-            --grad-2: #22d3ee;
-            --grad-3: #a78bfa;
-            --shadow-sm: 0 1px 3px rgba(15, 23, 42, .06);
-            --shadow-md: 0 18px 50px rgba(15, 23, 42, .12);
+            --brand: var(--sima-brand, #315F44);
+            --brand-strong: color-mix(in srgb, var(--sima-brand), #2E7D5C 50%);
+            --brand-soft: var(--sima-brand-soft, #EAF1E3);
+            --bg: var(--sima-bg, #F7F9F6);
+            --surface: var(--sima-surface, #FFFFFF);
+            --text: var(--sima-text, #293E34);
+            --muted: var(--sima-muted, #62705C);
+            --border: var(--sima-border, #DFE5D9);
+            --ring: color-mix(in srgb, var(--sima-brand), transparent 40%);
+            --grad-1: var(--sima-brand);
+            --grad-2: #4A9E7D;
+            --grad-3: #8A9E7D;
+            --shadow-sm: 0 1px 3px color-mix(in srgb, var(--sima-text), transparent 94%);
+            --shadow-md: 0 18px 50px color-mix(in srgb, var(--sima-text), transparent 88%);
             --radius: 18px;
         }
 
@@ -50,8 +50,8 @@
             min-height: 100vh;
             min-height: 100svh;
             overflow-x: hidden;
-            background: var(--bg);
-            color: var(--text);
+            background: var(--sima-bg);
+            color: var(--sima-text);
             font-family: Vazirmatn, "Segoe UI", Tahoma, "Iranian Sans", system-ui, sans-serif;
             font-size: 16px;
             line-height: 1.75;
@@ -79,10 +79,10 @@
             overflow: hidden;
             pointer-events: none;
             background:
-                radial-gradient(circle at 15% 10%, rgba(99, 102, 241, .18), transparent 35%),
-                radial-gradient(circle at 85% 20%, rgba(34, 211, 238, .16), transparent 32%),
-                radial-gradient(circle at 50% 90%, rgba(167, 139, 250, .18), transparent 38%),
-                linear-gradient(180deg, #f8fafc 0%, #eef2ff 55%, #f8fafc 100%);
+                radial-gradient(circle at 15% 10%, color-mix(in srgb, var(--sima-brand), transparent 82%), transparent 35%),
+                radial-gradient(circle at 85% 20%, color-mix(in srgb, var(--grad-2), transparent 84%), transparent 32%),
+                radial-gradient(circle at 50% 90%, color-mix(in srgb, var(--grad-3), transparent 82%), transparent 38%),
+                linear-gradient(180deg, var(--sima-bg) 0%, var(--sima-brand-soft) 55%, var(--sima-bg) 100%);
         }
 
         .landing-video {
@@ -110,32 +110,32 @@
             will-change: transform;
         }
 
-        .blob-1 {
-            width: 420px;
-            height: 420px;
-            inset-inline-start: -120px;
-            top: -80px;
-            background: #818cf8;
-            animation: drift-1 18s ease-in-out infinite alternate;
-        }
+            .blob-1 {
+                width: 420px;
+                height: 420px;
+                inset-inline-start: -120px;
+                top: -80px;
+                background: var(--sima-brand);
+                animation: drift-1 18s ease-in-out infinite alternate;
+            }
 
-        .blob-2 {
-            width: 360px;
-            height: 360px;
-            inset-inline-end: -80px;
-            top: 18%;
-            background: #67e8f9;
-            animation: drift-2 22s ease-in-out infinite alternate;
-        }
+            .blob-2 {
+                width: 360px;
+                height: 360px;
+                inset-inline-end: -80px;
+                top: 18%;
+                background: var(--grad-2);
+                animation: drift-2 22s ease-in-out infinite alternate;
+            }
 
-        .blob-3 {
-            width: 460px;
-            height: 460px;
-            inset-inline-start: 35%;
-            bottom: -180px;
-            background: #c4b5fd;
-            animation: drift-3 26s ease-in-out infinite alternate;
-        }
+            .blob-3 {
+                width: 460px;
+                height: 460px;
+                inset-inline-start: 35%;
+                bottom: -180px;
+                background: var(--grad-3);
+                animation: drift-3 26s ease-in-out infinite alternate;
+            }
 
         .site-header {
             position: sticky;
@@ -161,7 +161,7 @@
             align-items: center;
             gap: .65rem;
             text-decoration: none;
-            color: var(--text);
+            color: var(--sima-text);
         }
 
         .brand img {
@@ -172,7 +172,7 @@
         }
 
         .brand-word {
-            color: var(--brand);
+            color: var(--sima-brand);
             font-size: 1.2rem;
             font-weight: 800;
             letter-spacing: .5px;
@@ -188,20 +188,20 @@
         .nav a {
             padding: .5rem .75rem;
             border-radius: 10px;
-            color: var(--muted);
+            color: var(--sima-muted);
             font-size: .9rem;
             text-decoration: none;
             transition: background-color .2s ease, color .2s ease;
         }
 
         .nav a:hover {
-            background: var(--brand-soft);
-            color: var(--brand);
+            background: var(--sima-brand-soft);
+            color: var(--sima-brand);
         }
 
         .nav .nav-login {
             padding: .55rem .95rem;
-            background: var(--brand);
+            background: var(--sima-brand);
             color: #ffffff;
             font-weight: 700;
         }
@@ -227,9 +227,9 @@
             gap: .5rem;
             margin: 0;
             padding: .4rem .8rem;
-            border: 1px solid var(--ring);
+            border: 1px solid color-mix(in srgb, var(--sima-brand), transparent 40%);
             border-radius: 999px;
-            background: rgba(238, 242, 255, .9);
+            background: color-mix(in srgb, var(--sima-surface), transparent 10%);
             color: var(--brand-strong);
             font-size: .85rem;
             font-weight: 700;
@@ -237,7 +237,7 @@
 
         .hero-title {
             margin: 1rem 0 .75rem;
-            color: var(--brand);
+            color: var(--sima-brand);
             font-size: clamp(3rem, 10vw, 6.5rem);
             line-height: 1.05;
             letter-spacing: -1px;
@@ -247,7 +247,7 @@
         .hero-lede {
             max-width: 680px;
             margin-inline: auto;
-            color: var(--muted);
+            color: var(--sima-muted);
             font-size: clamp(1rem, 2vw, 1.2rem);
         }
 
@@ -275,15 +275,15 @@
         }
 
         .btn-primary {
-            background: linear-gradient(135deg, var(--brand), var(--brand-strong));
+            background: linear-gradient(135deg, var(--sima-brand), var(--brand-strong));
             color: #ffffff;
-            box-shadow: 0 12px 30px rgba(79, 70, 229, .28);
+            box-shadow: 0 12px 30px color-mix(in srgb, var(--sima-text), transparent 72%);
         }
 
         .btn-secondary {
             background: rgba(255, 255, 255, .82);
-            border-color: var(--border);
-            color: var(--text);
+            border-color: var(--sima-border);
+            color: var(--sima-text);
             box-shadow: var(--shadow-sm);
         }
 
@@ -305,7 +305,7 @@
 
         .section-sub {
             margin: 0;
-            color: var(--muted);
+            color: var(--sima-muted);
         }
 
         .persona-grid {
@@ -320,9 +320,9 @@
             flex-direction: column;
             overflow: hidden;
             padding: 1.25rem;
-            border: 1px solid rgba(226, 232, 240, .9);
+            border: 1px solid color-mix(in srgb, var(--sima-border), transparent 10%);
             border-radius: var(--radius);
-            background: rgba(255, 255, 255, .78);
+            background: color-mix(in srgb, var(--sima-surface), transparent 22%);
             box-shadow: var(--shadow-sm);
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
@@ -369,8 +369,8 @@
             width: 44px;
             height: 44px;
             border-radius: 14px;
-            background: var(--brand-soft);
-            color: var(--brand);
+            background: var(--sima-brand-soft);
+            color: var(--sima-brand);
         }
 
         .persona-icon svg {
@@ -409,7 +409,7 @@
         .persona-desc {
             flex: 1;
             margin: 0 0 1rem;
-            color: var(--muted);
+            color: var(--sima-muted);
             font-size: .9rem;
         }
 
@@ -418,13 +418,13 @@
             align-items: center;
             gap: .35rem;
             margin-top: auto;
-            color: var(--brand);
+            color: var(--sima-brand);
             font-weight: 700;
             font-size: .9rem;
         }
 
         .persona-cta.is-muted {
-            color: var(--muted);
+            color: var(--sima-muted);
         }
 
         .feature-list {
@@ -465,9 +465,9 @@
             align-items: flex-start;
             gap: .75rem;
             padding: 1rem;
-            border: 1px solid var(--border);
+            border: 1px solid color-mix(in srgb, var(--sima-border), transparent 12%);
             border-radius: 14px;
-            background: rgba(255, 255, 255, .7);
+            background: color-mix(in srgb, var(--sima-surface), transparent 30%);
         }
 
         .feature-icon {
@@ -477,8 +477,8 @@
             width: 38px;
             height: 38px;
             border-radius: 12px;
-            background: var(--brand-soft);
-            color: var(--brand);
+            background: var(--sima-brand-soft);
+            color: var(--sima-brand);
         }
 
         .feature-icon svg {
@@ -493,7 +493,7 @@
 
         .feature-copy span {
             display: block;
-            color: var(--muted);
+            color: var(--sima-muted);
             font-size: .82rem;
         }
 
@@ -535,7 +535,7 @@
         }
 
         .footer-brand .brand-word {
-            color: #a5b4fc;
+            color: color-mix(in srgb, var(--sima-text), transparent 30%);
         }
 
         .footer-links {
@@ -545,18 +545,18 @@
         }
 
         .footer-links a {
-            color: #cbd5e1;
+            color: color-mix(in srgb, var(--sima-text), transparent 25%);
             font-size: .9rem;
             text-decoration: none;
         }
 
         .footer-links a:hover {
-            color: #ffffff;
+            color: color-mix(in srgb, var(--sima-text), transparent 10%);
         }
 
         .copyright {
             margin: 0;
-            color: #94a3b8;
+            color: var(--sima-muted);
             font-size: .85rem;
         }
 
@@ -567,7 +567,7 @@
             z-index: 100;
             padding: .7rem 1rem;
             border-radius: 10px;
-            background: var(--brand);
+            background: var(--sima-brand);
             color: #ffffff;
             text-decoration: none;
             transition: inset-block-start .2s ease;
@@ -579,13 +579,13 @@
 
         a:focus-visible,
         button:focus-visible {
-            outline: 3px solid var(--brand);
+            outline: 3px solid var(--sima-brand);
             outline-offset: 3px;
         }
 
         @supports (background-clip: text) or (-webkit-background-clip: text) {
             .hero-title {
-                background: linear-gradient(120deg, var(--brand) 0%, var(--grad-2) 55%, var(--grad-3) 100%);
+                background: linear-gradient(120deg, var(--sima-brand) 0%, var(--grad-2) 55%, var(--grad-3) 100%);
                 -webkit-background-clip: text;
                 background-clip: text;
                 color: transparent;
@@ -608,7 +608,7 @@
 
         @media (hover: hover) {
             .persona-card:hover {
-                border-color: var(--ring);
+                border-color: color-mix(in srgb, var(--sima-brand), transparent 40%);
                 box-shadow: var(--shadow-md);
                 transform: perspective(900px) translateY(-6px) rotateX(2deg);
             }
@@ -625,7 +625,7 @@
             }
 
             .btn-secondary:hover {
-                border-color: var(--ring);
+                border-color: color-mix(in srgb, var(--sima-brand), transparent 40%);
                 background: #ffffff;
             }
         }

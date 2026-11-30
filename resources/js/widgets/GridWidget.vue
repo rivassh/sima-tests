@@ -46,6 +46,7 @@ const gridClass = computed(() => {
 
 <style scoped>
 .ui-grid {
+    font-family: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
     display: grid;
 }
 </style>

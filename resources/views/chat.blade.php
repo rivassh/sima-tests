@@ -2299,55 +2299,70 @@
         switch (component) {
             case 'table': {
                 const cols = fields.length ? fields : (data.length && typeof data[0] === 'object' ? Object.keys(data[0]) : []);
-                const header = cols.map(c => `<th>${esc(String(c))}</th>`).join('');
+                const header = cols.map(c => `<th style="padding:8px 10px;border-bottom:1px solid var(--sima-border);color:var(--sima-muted);font-size:11.5px;font-weight:700;background:var(--sima-brand-soft);text-transform:uppercase;letter-spacing:.03em;text-align:right;">${esc(String(c))}</th>`).join('');
                 const rows = data.map(row => {
                     const cells = cols.map(c => {
                         const v = row && typeof row === 'object' && row[c] !== undefined ? row[c] : '';
-                        return `<td>${esc(String(v))}</td>`;
+                        return `<td style="padding:8px 10px;border-bottom:1px solid color-mix(in srgb, var(--sima-border), transparent 40%);color:var(--sima-text);vertical-align:top;">${esc(String(v))}</td>`;
                     }).join('');
                     return `<tr>${cells}</tr>`;
                 }).join('');
-                body = `<table style="width:100%;border-collapse:collapse;"><thead><tr>${header}</tr></thead><tbody>${rows}</tbody></table>`;
+                body = `<table style="width:100%;border-collapse:collapse;font-size:13px;direction:rtl;"><thead><tr>${header}</tr></thead><tbody>${rows}</tbody></table>`;
                 break;
             }
             case 'card': {
                 const rowsHtml = fields.map(f => {
                     const label = typeof f === 'string' ? f : (f.label || '');
                     const value = typeof f === 'string' ? '' : (f.value ?? '');
-                    return `<div class="detail-row"><strong>${esc(String(label))}</strong>: <span>${esc(String(value))}</span></div>`;
+                    return `<div style="padding:6px 0;border-bottom:1px solid color-mix(in srgb, var(--sima-border), transparent 60%);"><strong style="color:var(--sima-text);font-size:13px;">${esc(String(label))}</strong>: <span style="color:var(--sima-muted);font-size:13px;">${esc(String(value))}</span></div>`;
                 }).join('');
-                body = `<div class="detail-content">${rowsHtml}</div>`;
+                body = `<div style="padding:12px 14px;">${rowsHtml}</div>`;
                 break;
             }
             case 'form': {
                 const inputsHtml = fields.map(f => {
                     const label = typeof f === 'string' ? f : (f.label || '');
                     const value = typeof f === 'string' ? '' : (f.value ?? '');
-                    return `<div class="detail-section"><div class="detail-section-title">${esc(String(label))}</div><div class="detail-text">${esc(String(value))}</div></div>`;
+                    return `<div style="margin-bottom:10px;"><div style="font-size:13px;color:var(--sima-text);font-weight:600;margin-bottom:3px;">${esc(String(label))}</div><div style="font-size:13px;color:var(--sima-muted);background:var(--sima-surface);border:1px solid var(--sima-border);border-radius:6px;padding:6px 10px;">${esc(String(value))}</div></div>`;
                 }).join('');
-                body = `<div class="screening-reasoning-wrapper">${inputsHtml}</div>`;
+                body = `<div style="padding:12px 14px;">${inputsHtml}</div>`;
                 break;
             }
             case 'chart': {
-                body = `<div class="detail-text">نمودار: ${esc(String(title))}</div>`;
+                body = `<div style="padding:12px 14px;font-size:13px;color:var(--sima-muted);">نمودار: ${esc(String(title))}</div>`;
+                break;
+            }
+            case 'summary': {
+                const summaryText = typeof payload.summary === 'string' ? payload.summary : esc(String(payload.data || ''));
+                body = `<div style="padding:12px 14px;"><div style="font-size:13px;color:var(--sima-text);line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;">${esc(String(summaryText))}</div></div>`;
+                break;
+            }
+            case 'sections': {
+                const sections = Array.isArray(payload.sections) ? payload.sections : [];
+                const sectionsHtml = sections.map(sec => {
+                    const sTitle = typeof sec === 'string' ? sec : (sec.title || '');
+                    const sBody = typeof sec === 'string' ? '' : (sec.body ?? '');
+                    return `<div style="margin-bottom:12px;padding:10px 12px;background:var(--sima-brand-soft);border-radius:8px;border:1px solid color-mix(in srgb, var(--sima-brand), transparent 60%);"><div style="font-size:13px;font-weight:600;color:var(--sima-brand);margin-bottom:4px;">${esc(String(sTitle))}</div><div style="font-size:13px;color:var(--sima-text);line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;">${esc(String(sBody))}</div></div>`;
+                }).join('');
+                body = `<div style="padding:12px 14px;">${sectionsHtml}</div>`;
                 break;
             }
             default: {
-                body = `<div class="detail-text">${esc(String(payload.data || ''))}</div>`;
+                body = `<div style="padding:12px 14px;font-size:13px;color:var(--sima-muted);">${esc(String(payload.data || ''))}</div>`;
             }
         }
-        const actionHtml = action ? `<div class="detail-row"><strong>عمل:</strong> <code>${esc(String(action))}</code></div>` : '';
+        const actionHtml = action ? `<div style="margin-top:8px;padding-top:8px;border-top:1px solid color-mix(in srgb, var(--sima-border), transparent 60%);font-size:12px;color:var(--sima-muted);"><strong>عمل:</strong> <code style="color:var(--sima-brand);background:var(--sima-brand-soft);padding:1px 6px;border-radius:4px;">${esc(String(action))}</code></div>` : '';
         return `
-            <div class="widget-collapsible" data-collapsed="true">
-                <div class="widget-header" tabindex="0" role="button" aria-expanded="false">
+            <div class="widget-collapsible" data-collapsed="true" style="border:1px solid var(--sima-border);border-radius:8px;overflow:hidden;background:var(--sima-surface);font-family:'Vazirmatn',ui-sans-serif,system-ui,sans-serif;">
+                <div class="widget-header" tabindex="0" role="button" aria-expanded="false" style="display:flex;align-items:center;justify-content:space-between;padding:0.75rem 1rem;background:var(--sima-brand-soft);border-bottom:1px solid var(--sima-border);cursor:pointer;user-select:none;transition:background-color 0.15s ease;">
                     <div>
-                        <div class="widget-title">${esc(String(title))}</div>
+                        <div class="widget-title" style="font-weight:600;color:var(--sima-text);display:flex;align-items:center;gap:0.5rem;">${esc(String(title))}</div>
                     </div>
-                    <button class="widget-toggle" aria-label="باز و بسته کردن">
+                    <button class="widget-toggle" aria-label="باز و بسته کردن" style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border:1px solid var(--sima-border);border-radius:6px;background:var(--sima-surface);color:var(--sima-text);transition:transform 0.2s ease,background-color 0.15s ease;">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
                     </button>
                 </div>
-                <div class="widget-content">${body}${actionHtml}</div>
+                <div class="widget-content" style="padding:0.75rem;max-height:22rem;overflow-y:auto;overflow-x:hidden;transition:max-height 0.3s ease-out,opacity 0.2s ease,padding 0.3s ease;">${body}${actionHtml}</div>
             </div>
         `;
     }
@@ -2752,6 +2767,31 @@
             const entry = { role: 'assistant', content: answer.content, format: answer.format || 'markdown' };
             if (currentChatId === chatId) {
                 const assistantWrapper = addMessage('assistant', answer.content, answer.format);
+                // Render summary/sections as widget collapsibles below the main answer.
+                if (answer.rawResponse?.summary || answer.rawResponse?.sections) {
+                    const summaryHtml = [];
+                    if (answer.rawResponse.summary) {
+                        summaryHtml.push(
+                            `<div style="margin-top:12px;padding:12px 14px;background:var(--sima-brand-soft);border-radius:8px;border:1px solid color-mix(in srgb, var(--sima-brand), transparent 60%);font-family:'Vazirmatn',ui-sans-serif,system-ui,sans-serif;">` +
+                            `<div style="font-size:13px;font-weight:600;color:var(--sima-brand);margin-bottom:6px;">خلاصه پاسخ</div>` +
+                            `<div style="font-size:13px;color:var(--sima-text);line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;">${escapeHtml(String(answer.rawResponse.summary))}</div>` +
+                            `</div>`
+                        );
+                    }
+                    if (answer.rawResponse.sections && Array.isArray(answer.rawResponse.sections)) {
+                        answer.rawResponse.sections.forEach(sec => {
+                            summaryHtml.push(
+                                `<div style="margin-top:8px;padding:10px 12px;background:var(--sima-surface);border-radius:8px;border:1px solid var(--sima-border);font-family:'Vazirmatn',ui-sans-serif,system-ui,sans-serif;">` +
+                                `<div style="font-size:13px;font-weight:600;color:var(--sima-brand);margin-bottom:4px;">${escapeHtml(String(sec.title || ''))}</div>` +
+                                `<div style="font-size:13px;color:var(--sima-text);line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;">${escapeHtml(String(sec.body || ''))}</div>` +
+                                `</div>`
+                            );
+                        });
+                    }
+                    if (summaryHtml.length) {
+                        assistantWrapper.insertAdjacentHTML('beforeend', summaryHtml.join(''));
+                    }
+                }
                 history.push(entry);
                 persistCurrentChat();
                 appendReloadBtn(assistantWrapper, userText, requestPayload, chatId);
@@ -2866,6 +2906,31 @@
             const entry = { role: 'assistant', content: answer.content, format: answer.format || 'markdown' };
             if (currentChatId === chatIdAtSend) {
                 const assistantWrapper = addMessage('assistant', answer.content, answer.format);
+                // Render summary/sections as widget collapsibles below the main answer.
+                if (answer.rawResponse?.summary || answer.rawResponse?.sections) {
+                    const summaryHtml = [];
+                    if (answer.rawResponse.summary) {
+                        summaryHtml.push(
+                            `<div style="margin-top:12px;padding:12px 14px;background:var(--sima-brand-soft);border-radius:8px;border:1px solid color-mix(in srgb, var(--sima-brand), transparent 60%);font-family:'Vazirmatn',ui-sans-serif,system-ui,sans-serif;">` +
+                            `<div style="font-size:13px;font-weight:600;color:var(--sima-brand);margin-bottom:6px;">خلاصه پاسخ</div>` +
+                            `<div style="font-size:13px;color:var(--sima-text);line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;">${escapeHtml(String(answer.rawResponse.summary))}</div>` +
+                            `</div>`
+                        );
+                    }
+                    if (answer.rawResponse.sections && Array.isArray(answer.rawResponse.sections)) {
+                        answer.rawResponse.sections.forEach(sec => {
+                            summaryHtml.push(
+                                `<div style="margin-top:8px;padding:10px 12px;background:var(--sima-surface);border-radius:8px;border:1px solid var(--sima-border);font-family:'Vazirmatn',ui-sans-serif,system-ui,sans-serif;">` +
+                                `<div style="font-size:13px;font-weight:600;color:var(--sima-brand);margin-bottom:4px;">${escapeHtml(String(sec.title || ''))}</div>` +
+                                `<div style="font-size:13px;color:var(--sima-text);line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;">${escapeHtml(String(sec.body || ''))}</div>` +
+                                `</div>`
+                            );
+                        });
+                    }
+                    if (summaryHtml.length) {
+                        assistantWrapper.insertAdjacentHTML('beforeend', summaryHtml.join(''));
+                    }
+                }
                 history.push(entry);
                 persistCurrentChat();
                 appendReloadBtn(assistantWrapper, text, requestPayload, chatIdAtSend);

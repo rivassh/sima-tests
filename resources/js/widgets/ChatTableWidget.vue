@@ -72,10 +72,11 @@ function cell(row, col) {
 
 <style scoped>
 .gui-widget {
-    border: 1px solid var(--border, #e2e8f0);
+    font-family: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
+    border: 1px solid var(--sima-border);
     border-radius: 12px;
     overflow: hidden;
-    background: var(--surface, #ffffff);
+    background: var(--sima-surface);
 }
 .gui-widget-header {
     display: flex;
@@ -83,28 +84,28 @@ function cell(row, col) {
     justify-content: space-between;
     gap: 8px;
     padding: 10px 14px;
-    border-bottom: 1px solid var(--border, #e2e8f0);
-    background: #f8fafc;
+    border-bottom: 1px solid var(--sima-border);
+    background: var(--sima-brand-soft);
 }
 .gui-widget-title {
     font-weight: 700;
     font-size: 13px;
-    color: var(--text, #0f172a);
+    color: var(--sima-text);
     letter-spacing: .3px;
 }
 .gui-badge {
     font-size: 10px;
     padding: 1px 7px;
     border-radius: 999px;
-    background: var(--brand-soft, #eef2ff);
-    color: var(--brand, #4f46e5);
+    background: var(--sima-brand-soft);
+    color: var(--sima-brand);
     font-weight: 700;
-    border: 1px solid var(--brand, #4f46e5);
+    border: 1px solid var(--sima-brand);
 }
 .gui-widget-body { padding: 12px 14px; }
 .gui-empty {
     text-align: center;
-    color: var(--muted, #64748b);
+    color: var(--sima-muted);
     font-size: 13px;
     padding: 24px 8px;
 }
@@ -116,21 +117,21 @@ function cell(row, col) {
 .gui-table th {
     text-align: right;
     padding: 8px 10px;
-    border-bottom: 1px solid var(--border, #e2e8f0);
-    color: var(--muted, #64748b);
+    border-bottom: 1px solid var(--sima-border);
+    color: var(--sima-muted);
     font-size: 11.5px;
     font-weight: 700;
-    background: #f8fafc;
+    background: var(--sima-brand-soft);
     text-transform: uppercase;
     letter-spacing: .03em;
 }
 .gui-table td {
     padding: 8px 10px;
-    border-bottom: 1px solid #f1f5f9;
-    color: var(--text, #0f172a);
+    border-bottom: 1px solid color-mix(in srgb, var(--sima-border), transparent 40%);
+    color: var(--sima-text);
     vertical-align: top;
 }
 .gui-table tr:last-child td { border-bottom: none; }
-.gui-table tr:hover { background: #f8fafc; }
-.gui-cell-name { font-weight: 600; color: var(--text, #0f172a); }
+.gui-table tr:hover { background: color-mix(in srgb, var(--sima-brand), transparent 96%); }
+.gui-cell-name { font-weight: 600; color: var(--sima-text); }
 </style>

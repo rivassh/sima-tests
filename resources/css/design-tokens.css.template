@@ -52,10 +52,36 @@
 
 /* Dark variant — toggled by setting `data-sima-theme="dark"` on <html>. */
 [data-sima-theme="dark"] {
-    --sima-bg: #0f172a;
-    --sima-surface: #1e293b;
-    --sima-border: #334155;
-    --sima-text: #f1f5f9;
-    --sima-muted: #94a3b8;
-    --sima-brand-soft: #1e1b4b;
+    --sima-bg: #1a1e1a;
+    --sima-surface: #212821;
+    --sima-border: #3a423a;
+    --sima-text: #d4e4d4;
+    --sima-muted: #8a9a8a;
+    --sima-brand-soft: #2d3a2d;
+}
+
+/* Accent variants — toggled by setting `data-sima-accent` on <html>. */
+[data-sima-accent="sage"] {
+    --sima-brand: #315F44;
+    --sima-brand-soft: #EAF1E3;
+}
+[data-sima-accent="sand"] {
+    --sima-brand: #8A6240;
+    --sima-brand-soft: #F2E9DF;
+}
+[data-sima-accent="blue"] {
+    --sima-brand: #526590;
+    --sima-brand-soft: #E5EAF5;
+}
+[data-sima-accent="lavender"] {
+    --sima-brand: #7B5A91;
+    --sima-brand-soft: #EDE6F4;
+}
+[data-sima-accent="teal"] {
+    --sima-brand: #426E64;
+    --sima-brand-soft: #E4EFEC;
+}
+[data-sima-accent="rose"] {
+    --sima-brand: #945766;
+    --sima-brand-soft: #F3E7E9;
 }

@@ -23,6 +23,11 @@ services:
         volumes:
             - './:/var/www/websites/sima:cached'
             - './.env:/var/www/websites/sima/.env:ro'
+            - '/tmp/kilo/www.conf:/usr/local/etc/php-fpm.d/www.conf:ro'
+            - '/tmp/kilo/docker.conf:/usr/local/etc/php-fpm.d/docker.conf:ro'
+        environment:
+            - APP_ENV=${APP_ENV:-local}
+            - APP_DEBUG=${APP_DEBUG:-true}
         restart: unless-stopped
         networks:
             - sima-dev

@@ -5,16 +5,16 @@
 @push('styles')
 <style>
     :root {
-        --bg: #f8fafc;
-        --surface: #ffffff;
-        --border: #e2e8f0;
-        --text: #0f172a;
-        --muted: #64748b;
-        --brand: #4f46e5;
-        --brand-soft: #eef2ff;
-        --success: #059669;
-        --warning: #d97706;
-        --danger: #dc2626;
+        --bg: var(--sima-bg, #F7F9F6);
+        --surface: var(--sima-surface, #FFFFFF);
+        --border: var(--sima-border, #DFE5D9);
+        --text: var(--sima-text, #293E34);
+        --muted: var(--sima-muted, #62705C);
+        --brand: var(--sima-brand, #315F44);
+        --brand-soft: var(--sima-brand-soft, #EAF1E3);
+        --success: var(--sima-success, #2E7D5C);
+        --warning: var(--sima-warning, #C08A3C);
+        --danger: var(--sima-error, #B91C1C);
     }
 
     * { box-sizing: border-box; }
@@ -22,15 +22,15 @@
     body {
         margin: 0;
         background: var(--bg);
-        color: var(--text);
-        font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+        color: var(--sima-text);
+        font-family: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
         font-size: 15px;
         line-height: 1.7;
     }
 
     .header {
-        background: var(--surface);
-        border-bottom: 1px solid var(--border);
+        background: var(--sima-surface);
+        border-bottom: 1px solid var(--sima-border);
         padding: 16px 24px;
         position: sticky;
         top: 0;
@@ -41,49 +41,58 @@
     .header h1 { margin: 0; font-size: 20px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
     .header h1 img { width: 36px; height: 36px; }
     .header-nav { display: flex; gap: 8px; }
-    .header-nav a { padding: 8px 12px; border-radius: 6px; color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 500; transition: all 0.2s; }
-    .header-nav a:hover, .header-nav a.active { background: var(--brand-soft); color: var(--brand); }
+    .header-nav a { padding: 8px 12px; border-radius: 6px; color: var(--sima-muted); text-decoration: none; font-size: 14px; font-weight: 500; transition: all 0.2s; }
+    .header-nav a:hover, .header-nav a.active { background: var(--sima-brand-soft); color: var(--sima-brand); }
 
     .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
 
-    .back-link { display: inline-block; margin-bottom: 16px; color: var(--muted); text-decoration: none; font-size: 14px; }
-    .back-link:hover { color: var(--brand); }
+    .back-link { display: inline-block; margin-bottom: 16px; color: var(--sima-muted); text-decoration: none; font-size: 14px; }
+    .back-link:hover { color: var(--sima-brand); }
 
-    .profile-head { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .profile-head { background: var(--sima-surface); border: 1px solid var(--sima-border); border-radius: 12px; padding: 20px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
     .profile-head h2 { margin: 0 0 4px; font-size: 22px; }
-    .profile-sub { color: var(--muted); font-size: 14px; display: flex; gap: 12px; flex-wrap: wrap; }
+    .profile-sub { color: var(--sima-muted); font-size: 14px; display: flex; gap: 12px; flex-wrap: wrap; }
 
     .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin-bottom: 20px; }
-    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
-    .stat-label { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+    .stat-card { background: var(--sima-surface); border: 1px solid var(--sima-border); border-radius: 12px; padding: 18px; }
+    .stat-label { font-size: 13px; color: var(--sima-muted); margin-bottom: 4px; }
     .stat-value { font-size: 26px; font-weight: 700; }
 
-    .status-badge { display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #e0e7ff; color: #3730a3; }
-    .status-approved, .status-submitted { background: #d1fae5; color: #065f46; }
-    .status-rejected { background: #fee2e2; color: #991b1b; }
-    .status-draft { background: #fef3c7; color: #92400e; }
+    .status-badge { display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--sima-brand-soft); color: var(--sima-brand); }
+    .status-approved, .status-submitted { background: color-mix(in srgb, var(--sima-success), transparent 88%); color: var(--sima-success); }
+    .status-rejected { background: color-mix(in srgb, var(--sima-error), transparent 88%); color: var(--sima-error); }
+    .status-draft { background: color-mix(in srgb, var(--sima-warning), transparent 88%); color: var(--sima-warning); }
 
-    .category { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 12px; overflow: hidden; }
-    .category-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; background: #f8fafc; border-bottom: 1px solid var(--border); }
+    .category { background: var(--sima-surface); border: 1px solid var(--sima-border); border-radius: 12px; margin-bottom: 12px; overflow: hidden; }
+    .category-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; background: color-mix(in srgb, var(--sima-surface), transparent 80%); border-bottom: 1px solid var(--sima-border); }
     .category-title { font-weight: 600; display: flex; align-items: center; gap: 8px; }
     .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
-    .badge-ok { background: #d1fae5; color: #065f46; }
-    .badge-missing { background: #fee2e2; color: #991b1b; }
-    .badge-optional { background: #e2e8f0; color: #475569; }
+    .badge-ok { background: color-mix(in srgb, var(--sima-success), transparent 88%); color: var(--sima-success); }
+    .badge-missing { background: color-mix(in srgb, var(--sima-error), transparent 88%); color: var(--sima-error); }
+    .badge-optional { background: color-mix(in srgb, var(--sima-muted), transparent 88%); color: var(--sima-muted); }
 
     .doc-list { list-style: none; margin: 0; padding: 0; }
-    .doc-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--border); font-size: 14px; }
+    .doc-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--sima-border); font-size: 14px; }
     .doc-item:last-child { border-bottom: none; }
-    .doc-meta { color: var(--muted); font-size: 12px; }
-    .category-empty { padding: 14px 18px; color: var(--muted); font-size: 13px; }
+    .doc-meta { color: var(--sima-muted); font-size: 12px; }
+    .category-empty { padding: 14px 18px; color: var(--sima-muted); font-size: 13px; }
 
-    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 13px; text-decoration: none; }
-    .btn:hover { border-color: var(--brand); color: var(--brand); }
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--sima-border); background: var(--sima-surface); color: var(--sima-text); font-size: 13px; text-decoration: none; }
+    .btn:hover { border-color: var(--sima-brand); color: var(--sima-brand); }
 
-    .empty, .error { padding: 24px; text-align: center; color: var(--muted); }
-    .error { color: var(--danger); }
+    .empty, .error { padding: 24px; text-align: center; color: var(--sima-muted); }
+    .error { color: var(--sima-error); }
 
     @media (max-width: 768px) { .container { padding: 16px; } }
+
+    @media (prefers-reduced-motion: reduce) {
+        * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+
+    a:focus-visible, button:focus-visible {
+        outline: 3px solid color-mix(in srgb, var(--sima-brand), transparent 50%);
+        outline-offset: 2px;
+    }
 </style>
 @endpush
 
@@ -118,17 +127,17 @@
             <div class="category-title">ارسال لینک تکمیل فرم</div>
         </div>
         <div style="padding: 18px;">
-            <div style="margin-bottom: 12px; font-size: 13px; color: var(--muted);">
+            <div style="margin-bottom: 12px; font-size: 13px; color: var(--sima-muted);">
                 فرم را انتخاب کنید و لینک تکمیل را برای این کارمند ارسال کنید. لینک ایمیل در لاگ ثبت می‌رسد.
             </div>
             <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                <select id="assignmentSelect" data-tour="assignment-select" style="flex: 1; min-width: 250px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px;">
+                <select id="assignmentSelect" data-tour="assignment-select" style="flex: 1; min-width: 250px; padding: 8px 12px; border: 1px solid var(--sima-border); border-radius: 8px; font-size: 13px;">
                     <option value="">انتخاب فرم...</option>
                 </select>
                 <button id="sendLinkBtn" data-tour="send-link-btn" class="btn btn-primary" disabled>ارسال لینک تکمیل</button>
-                <div id="sendLinkResult" style="font-size: 13px; color: var(--muted); margin-left: 12px;"></div>
+                <div id="sendLinkResult" style="font-size: 13px; color: var(--sima-muted); margin-left: 12px;"></div>
             </div>
-            <div id="sendLinkOutput" style="margin-top: 12px; padding: 12px; background: var(--brand-soft); border-radius: 8px; font-size: 13px; word-break: break-all; display: none;"></div>
+            <div id="sendLinkOutput" style="margin-top: 12px; padding: 12px; background: var(--sima-brand-soft); border-radius: 8px; font-size: 13px; word-break: break-all; display: none;"></div>
         </div>
     </div>
 
@@ -321,7 +330,7 @@
             result.style.color = 'var(--success)';
 
             output.style.display = 'block';
-            output.innerHTML = `<strong>لینک تکمیل:</strong> <a href="${esc(data.link)}" target="_blank" style="color: var(--brand); text-decoration: underline;">${esc(data.link)}</a><br><small style="color: var(--muted);">لینک همچنین در لاگ ثبت شده است.</small>`;
+            output.innerHTML = `<strong>لینک تکمیل:</strong> <a href="${esc(data.link)}" target="_blank" style="color: var(--sima-brand); text-decoration: underline;">${esc(data.link)}</a><br><small style="color: var(--sima-muted);">لینک همچنین در لاگ ثبت شده است.</small>`;
         } catch (error) {
             result.textContent = error.message;
             result.style.color = 'var(--danger)';

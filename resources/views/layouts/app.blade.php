@@ -71,6 +71,28 @@
     @endif
 
     @stack('styles')
+
+    <style>
+        /* Global: reduce motion for users who prefer it */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+                scroll-behavior: auto !important;
+            }
+        }
+
+        /* Global: focus-visible ring using brand ring token */
+        a:focus-visible,
+        button:focus-visible,
+        input:focus-visible,
+        select:focus-visible,
+        textarea:focus-visible {
+            outline: 3px solid var(--sima-ring-focus);
+            outline-offset: 2px;
+        }
+    </style>
 </head>
 <body class="{{ $bodyClass ?? '' }}">
     @if (config('app.debug_widget_enabled'))

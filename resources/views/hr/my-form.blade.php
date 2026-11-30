@@ -5,16 +5,16 @@
 @push('styles')
 <style>
     :root {
-        --bg: #f8fafc;
-        --surface: #ffffff;
-        --border: #e2e8f0;
-        --text: #0f172a;
-        --muted: #64748b;
-        --brand: #4f46e5;
-        --brand-soft: #eef2ff;
-        --success: #059669;
-        --warning: #d97706;
-        --danger: #dc2626;
+        --bg: var(--sima-bg, #F7F9F6);
+        --surface: var(--sima-surface, #FFFFFF);
+        --border: var(--sima-border, #DFE5D9);
+        --text: var(--sima-text, #293E34);
+        --muted: var(--sima-muted, #62705C);
+        --brand: var(--sima-brand, #315F44);
+        --brand-soft: var(--sima-brand-soft, #EAF1E3);
+        --success: var(--sima-success, #2E7D5C);
+        --warning: var(--sima-warning, #C08A3C);
+        --danger: var(--sima-error, #B91C1C);
     }
 
     * { box-sizing: border-box; }
@@ -22,15 +22,15 @@
     body {
         margin: 0;
         background: var(--bg);
-        color: var(--text);
-        font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+        color: var(--sima-text);
+        font-family: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
         font-size: 15px;
         line-height: 1.7;
     }
 
     .header {
-        background: var(--surface);
-        border-bottom: 1px solid var(--border);
+        background: var(--sima-surface);
+        border-bottom: 1px solid var(--sima-border);
         padding: 16px 24px;
         position: sticky;
         top: 0;
@@ -40,53 +40,62 @@
     .header-inner { max-width: 1200px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
     .header h1 { margin: 0; font-size: 20px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
     .header-nav { display: flex; gap: 8px; }
-    .header-nav a { padding: 8px 12px; border-radius: 6px; color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 500; transition: all 0.2s; }
-    .header-nav a:hover, .header-nav a.active { background: var(--brand-soft); color: var(--brand); }
+    .header-nav a { padding: 8px 12px; border-radius: 6px; color: var(--sima-muted); text-decoration: none; font-size: 14px; font-weight: 500; transition: all 0.2s; }
+    .header-nav a:hover, .header-nav a.active { background: var(--sima-brand-soft); color: var(--sima-brand); }
 
     .container { max-width: 800px; margin: 0 auto; padding: 24px; }
 
-    .back-link { display: inline-block; margin-bottom: 16px; color: var(--muted); text-decoration: none; font-size: 14px; }
-    .back-link:hover { color: var(--brand); }
+    .back-link { display: inline-block; margin-bottom: 16px; color: var(--sima-muted); text-decoration: none; font-size: 14px; }
+    .back-link:hover { color: var(--sima-brand); }
 
-    .form-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; }
+    .form-card { background: var(--sima-surface); border: 1px solid var(--sima-border); border-radius: 12px; padding: 24px; }
     .form-title { font-size: 20px; font-weight: 600; margin-bottom: 8px; }
-    .form-desc { color: var(--muted); margin-bottom: 20px; line-height: 1.6; }
+    .form-desc { color: var(--sima-muted); margin-bottom: 20px; line-height: 1.6; }
 
     .form-group { margin-bottom: 16px; }
-    .form-label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; color: var(--text); }
-    .form-label.required::after { content: ' *'; color: var(--danger); }
+    .form-label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; color: var(--sima-text); }
+    .form-label.required::after { content: ' *'; color: var(--sima-danger); }
 
-    .form-control { width: 100%; padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; background: var(--surface); }
-    .form-control:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+    .form-control { width: 100%; padding: 10px 14px; border: 1px solid var(--sima-border); border-radius: 8px; font-size: 14px; background: var(--sima-surface); }
+    .form-control:focus { outline: none; border-color: var(--sima-brand); box-shadow: 0 0 0 3px var(--sima-brand-soft); }
     .form-control.textarea { min-height: 120px; resize: vertical; }
 
-    .checklist-item { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px; background: var(--surface); }
+    .checklist-item { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--sima-border); border-radius: 8px; margin-bottom: 10px; background: var(--sima-surface); }
     .checklist-item input[type="checkbox"] { margin-top: 3px; width: 18px; height: 18px; flex-shrink: 0; }
     .checklist-item label { cursor: pointer; font-size: 14px; }
-    .checklist-item label.required { color: var(--text); font-weight: 600; }
-    .checklist-item .required-mark { color: var(--danger); margin-left: 4px; }
+    .checklist-item label.required { color: var(--sima-text); font-weight: 600; }
+    .checklist-item .required-mark { color: var(--sima-danger); margin-left: 4px; }
 
-    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 20px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 14px; cursor: pointer; text-decoration: none; font-weight: 500; }
-    .btn:hover { border-color: var(--brand); color: var(--brand); }
-    .btn-primary { background: var(--brand); color: #fff; border-color: var(--brand); }
-    .btn-primary:hover { background: #4338ca; }
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 20px; border-radius: 8px; border: 1px solid var(--sima-border); background: var(--sima-surface); color: var(--sima-text); font-size: 14px; cursor: pointer; text-decoration: none; font-weight: 500; }
+    .btn:hover { border-color: var(--sima-brand); color: var(--sima-brand); }
+    .btn-primary { background: var(--sima-brand); color: #ffffff; border-color: var(--sima-brand); }
+    .btn-primary:hover { background: color-mix(in srgb, var(--sima-brand), transparent 20%); }
     .btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
-    .empty, .error { padding: 24px; text-align: center; color: var(--muted); }
-    .error { color: var(--danger); }
+    .empty, .error { padding: 24px; text-align: center; color: var(--sima-muted); }
+    .error { color: var(--sima-error); }
 
     .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
-    .badge-draft { background: #e2e8f0; color: #475569; }
-    .badge-submitted { background: #dbeafe; color: #1e40af; }
-    .badge-reviewed { background: #d1fae5; color: #065f46; }
-    .badge-approved { background: #ccfbf1; color: #0f766e; }
-    .badge-rejected { background: #fee2e2; color: #991b1b; }
+    .badge-draft { background: color-mix(in srgb, var(--sima-muted), transparent 88%); color: var(--sima-muted); }
+    .badge-submitted { background: color-mix(in srgb, var(--sima-brand), transparent 88%); color: var(--sima-brand); }
+    .badge-reviewed { background: color-mix(in srgb, var(--sima-success), transparent 88%); color: var(--sima-success); }
+    .badge-approved { background: color-mix(in srgb, var(--sima-success), transparent 74%); color: var(--sima-success); }
+    .badge-rejected { background: color-mix(in srgb, var(--sima-error), transparent 88%); color: var(--sima-error); }
 
-    .file-upload { border: 2px dashed var(--border); border-radius: 8px; padding: 20px; text-align: center; margin-top: 8px; cursor: pointer; }
-    .file-upload:hover { border-color: var(--brand); background: var(--brand-soft); }
+    .file-upload { border: 2px dashed var(--sima-border); border-radius: 8px; padding: 20px; text-align: center; margin-top: 8px; cursor: pointer; }
+    .file-upload:hover { border-color: var(--sima-brand); background: var(--sima-brand-soft); }
     .file-upload input { display: none; }
 
     @media (max-width: 768px) { .container { padding: 16px; } }
+
+    @media (prefers-reduced-motion: reduce) {
+        * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+        outline: 3px solid color-mix(in srgb, var(--sima-brand), transparent 50%);
+        outline-offset: 2px;
+    }
 </style>
 @endpush
 
@@ -104,18 +113,18 @@
     <a class="back-link" href="/hr/dashboard">→ بازگشت به داشبورد</a>
 
     <div class="form-card">
-        <div id="form-loading" style="text-align:center; color:var(--muted);">در حال بارگذاری فرم…</div>
+        <div id="form-loading" style="text-align:center; color:var(--sima-muted);">در حال بارگذاری فرم…</div>
 
-        <div id="form-error" style="display:none; color:var(--danger); padding:12px; background:#fee2e2; border-radius:8px; margin-bottom:16px;"></div>
+        <div id="form-error" style="display:none; color:var(--sima-error); padding:12px; background:color-mix(in srgb, var(--sima-error), transparent 88%); border-radius:8px; margin-bottom:16px;"></div>
 
         <div id="phoneVerify" style="display:none; padding:24px; text-align:center;">
             <div class="form-title">تایید شماره تلفن</div>
             <div class="form-desc">برای دسترسی به این فرم، شماره تلفن خود را وارد کنید.</div>
-            <div id="phoneError" style="display:none; color:var(--danger); padding:12px; background:#fee2e2; border-radius:8px; margin-bottom:16px;"></div>
+            <div id="phoneError" style="display:none; color:var(--sima-danger); padding:12px; background:color-mix(in srgb, var(--sima-error), transparent 88%); border-radius:8px; margin-bottom:16px;"></div>
             <div class="form-group" style="display:inline-block; text-align:left; max-width:320px; width:100%;">
                 <label class="form-label required">شماره تلفن</label>
                 <input type="tel" id="phoneInput" class="form-control" placeholder="۰۹۱۲۳۴۵۶۷۸۹" maxlength="16">
-                <div style="font-size:12px; color:var(--muted); margin-top:4px;">مثلاً ۰۹۱۲۳۴۵۶۷۸۹</div>
+                <div style="font-size:12px; color:var(--sima-muted); margin-top:4px;">مثلاً ۰۹۱۲۳۴۵۶۷۸۹</div>
             </div>
             <button id="verifyPhoneBtn" class="btn btn-primary" style="margin-top:12px;">تایید و ورود به فرم</button>
         </div>
@@ -354,7 +363,7 @@
                             ${esc(item.label || item.key)}
                             ${isRequired ? '<span class="required-mark">*</span>' : ''}
                         </label>
-                        ${item.description ? `<div style="font-size:12px; color:var(--muted); margin-top:4px;">${esc(item.description)}</div>` : ''}
+                        ${item.description ? `<div style="font-size:12px; color:var(--sima-muted); margin-top:4px;">${esc(item.description)}</div>` : ''}
                     </div>
                 `;
             }).join('');
@@ -376,7 +385,7 @@
                     <div class="form-group">
                         <label class="form-label ${isRequired ? 'required' : ''}">${esc(label)}</label>
                         ${inputHtml}
-                        ${field.description ? `<div style="font-size:12px; color:var(--muted); margin-top:4px;">${esc(field.description)}</div>` : ''}
+                        ${field.description ? `<div style="font-size:12px; color:var(--sima-muted); margin-top:4px;">${esc(field.description)}</div>` : ''}
                     </div>
                 `;
             }).join('');

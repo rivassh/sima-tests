@@ -296,7 +296,7 @@ class ChatQueryService
                 $answer = $this->formatDomainToolResult($provider->domain(), $intentName, $profile, $result);
                 $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
 
-                $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, [
+                $this->persistAssistant($messages, $stored, $conversation, $sanitizedAnswer, $finalAnswerResult, [
                     'intent' => $intentName,
                     'channel' => 'completions',
                     'matched_profile' => $profile['profile']['title'] ?? null,
@@ -333,7 +333,7 @@ class ChatQueryService
         if ($jobPostResponse !== null) {
             $answer = $jobPostResponse['answer'];
             $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
-            $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, array_merge([
+            $this->persistAssistant($messages, $stored, $conversation, $sanitizedAnswer, $finalAnswerResult, array_merge([
                 'intent' => $intentName,
                 'channel' => 'completions',
                 'content_format' => 'markdown',
@@ -775,7 +775,7 @@ class ChatQueryService
             $executedToolCalls
         )));
 
-        $this->history->persist($messages, $stored, $conversation, (string) $sanitizedAnswer, [
+        $this->persistAssistant($messages, $stored, $conversation, (string) $sanitizedAnswer, $finalAnswerResult, [
             'intent' => $intentName,
             'channel' => 'completions',
             'content_format' => 'markdown',
@@ -914,7 +914,7 @@ class ChatQueryService
         if ($jobPostResponse !== null) {
             $answer = $jobPostResponse['answer'];
             $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
-            $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, array_merge([
+            $this->persistAssistant($messages, $stored, $conversation, $sanitizedAnswer, $finalAnswerResult, array_merge([
                 'intent' => $intentName,
                 'channel' => 'completions',
                 'content_format' => 'markdown',
@@ -988,7 +988,7 @@ class ChatQueryService
                 'span_id' => $spanId,
             ], 502);
         }
-        $this->history->persist($messages, $stored, $conversation, (string) $sanitizedAnswer, [
+        $this->persistAssistant($messages, $stored, $conversation, (string) $sanitizedAnswer, $finalAnswerResult, [
             'intent' => $intentName,
             'channel' => 'completions',
         ]);
@@ -1044,7 +1044,7 @@ class ChatQueryService
         if ($jobPostResponse !== null) {
             $answer = $jobPostResponse['answer'];
             $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
-            $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, array_merge([
+            $this->persistAssistant($messages, $stored, $conversation, $sanitizedAnswer, null, array_merge([
                 'intent' => $intentName,
                 'channel' => 'query',
                 'collection_id' => $collectionName,
@@ -1099,7 +1099,7 @@ class ChatQueryService
                     'span_id' => $spanId,
                 ], 502);
             }
-            $this->history->persist($messages, $stored, $conversation, (string) $sanitizedAnswer, [
+            $this->persistAssistant($messages, $stored, $conversation, (string) $sanitizedAnswer, null, [
                 'intent' => $intentName,
                 'channel' => 'query',
             ]);
@@ -1166,7 +1166,7 @@ class ChatQueryService
                 'span_id' => $spanId,
             ], 502);
         }
-        $this->history->persist($messages, $stored, $conversation, (string) $sanitizedAnswer, [
+        $this->persistAssistant($messages, $stored, $conversation, (string) $sanitizedAnswer, null, [
             'intent' => $intentName,
             'channel' => 'query',
             'collection_id' => $collectionName,
@@ -1208,8 +1208,8 @@ class ChatQueryService
             'required' => config('chat.response_structure.required_fields', ['final_answer']),
             'optional' => config('chat.response_structure.optional_fields', ['sources', 'links']),
             'instruction' => config('chat.generative_ui.enabled', false)
-                ? 'You MUST call the final_answer tool at the end of every tool-calling turn. Provide final_answer in markdown. Optionally include sources and links. Links: {url, internal?, label?}. Internal links are rendered by the generative UI; external links show a warning and open in a new tab.'
-                : 'You MUST call the final_answer tool at the end of every tool-calling turn. Provide final_answer in markdown. Optionally include sources and links. Links: {url, internal?, label?}. Internal links are plain text references; external links open in a new tab.',
+                ? 'You MUST call the final_answer tool at the end of every tool-calling turn. Provide final_answer in markdown. Optionally include summary (short answer), sections ({title, body} detail sections), sources and links. Links: {url, internal?, label?}. Internal links are rendered by the generative UI; external links show a warning and open in a new tab.'
+                : 'You MUST call the final_answer tool at the end of every tool-calling turn. Provide final_answer in markdown. Optionally include summary (short answer), sections ({title, body} detail sections), sources and links. Links: {url, internal?, label?}. Internal links are plain text references; external links open in a new tab.',
         ];
 
         // Resolve the effective topic: explicit topic_slug wins, then the
@@ -1533,7 +1533,7 @@ class ChatQueryService
             ], 502);
         }
 
-        $this->history->persist($messages, $stored, $conversation, (string) $sanitizedAnswer, [
+        $this->persistAssistant($messages, $stored, $conversation, (string) $sanitizedAnswer, null, [
             'intent' => $intent['intent'] ?? null,
             'channel' => 'completions',
             'content_format' => 'markdown',
@@ -1885,13 +1885,13 @@ class ChatQueryService
                     return;
                 }
 
-                $this->history->persist($messages, $stored, $conversation, (string) $sanitizedAnswer, [
-                    'intent' => $intentName,
-                    'channel' => 'completions',
-                    'content_format' => 'markdown',
-                    'tool_rounds' => 0,
-                    'no_tool' => true,
-                ]);
+        $this->persistAssistant($messages, $stored, $conversation, (string) $sanitizedAnswer, $finalAnswerResult, [
+            'intent' => $intentName,
+            'channel' => 'completions',
+            'content_format' => 'markdown',
+            'tool_rounds' => $round,
+            'validation_outcome' => $lastValidationOutcome,
+        ]);
                 $this->history->saveContext((int) $conversation->id, [
                     'last_intent' => $intentName,
                     'last_tool' => null,
@@ -1928,12 +1928,12 @@ class ChatQueryService
                 );
 
                 yield $this->statusEvent('finalizing', 'در حال نوشتن پاسخ...');
-                yield ['event' => 'assistant_message', 'data' => [
-                    'content' => $sanitizedAnswer,
-                    'content_format' => 'markdown',
-                    'sources' => $this->grounding,
-                    'tool_calls' => [],
-                ]];
+                yield ['event' => 'assistant_message', 'data' => $this->assistantMessageData(
+                    $sanitizedAnswer,
+                    $finalAnswerResult,
+                    $this->grounding,
+                    []
+                )];
                 yield ['event' => 'done', 'data' => ['message' => '[DONE]']];
 
                 return;
@@ -1982,7 +1982,7 @@ class ChatQueryService
 
                     $answer = $this->formatDomainToolResult($provider->domain(), $intentName, $profile, $result);
                     $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
-                    $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, [
+                    $this->persistAssistant($messages, $stored, $conversation, $sanitizedAnswer, $finalAnswerResult, [
                         'intent' => $intentName,
                         'channel' => 'completions',
                         'matched_profile' => $profile['profile']['title'] ?? null,
@@ -1995,17 +1995,17 @@ class ChatQueryService
                     ]);
                     yield $this->statusEvent('synthesizing', 'در حال آماده‌سازی پاسخ...');
                     yield $this->statusEvent('finalizing', 'پاسخ آماده شد.');
-                    yield ['event' => 'assistant_message', 'data' => [
-                        'content' => $sanitizedAnswer,
-                        'content_format' => 'markdown',
-                        'sources' => $this->grounding,
-                        'tool_calls' => [[
+                    yield ['event' => 'assistant_message', 'data' => $this->assistantMessageData(
+                        $sanitizedAnswer,
+                        $finalAnswerResult,
+                        $this->grounding,
+                        [[
                             'id' => $toolCall['name'].'-'.$conversation->id,
                             'type' => 'function',
                             'function' => ['name' => $toolCall['name'], 'arguments' => json_encode($toolCall['arguments'], JSON_UNESCAPED_UNICODE)],
                             'result' => $result,
                         ]],
-                    ]];
+                    )];
                     yield ['event' => 'done', 'data' => ['message' => '[DONE]']];
 
                     return;
@@ -2024,19 +2024,19 @@ class ChatQueryService
             if ($jobPostResponse !== null) {
                 $answer = $jobPostResponse['answer'];
                 $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
-                $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, array_merge([
+                $this->persistAssistant($messages, $stored, $conversation, $sanitizedAnswer, $finalAnswerResult, array_merge([
                     'intent' => $intentName,
                     'channel' => 'completions',
                     'content_format' => 'markdown',
                 ], $jobPostResponse['meta'] ?? []));
                 $this->grounding = ['collection' => $classification['collection'] ?? 'jobvision-chat', 'chunks' => 0];
                 yield $this->statusEvent('finalizing', 'پاسخ بر اساس داده‌های ذخیره‌شده آماده شد.');
-                yield ['event' => 'assistant_message', 'data' => [
-                    'content' => $sanitizedAnswer,
-                    'content_format' => 'markdown',
-                    'sources' => $this->grounding,
-                    'tool_calls' => [],
-                ]];
+                yield ['event' => 'assistant_message', 'data' => $this->assistantMessageData(
+                    $sanitizedAnswer,
+                    $finalAnswerResult,
+                    $this->grounding,
+                    []
+                )];
                 yield ['event' => 'done', 'data' => ['message' => '[DONE]']];
 
                 return;
@@ -2510,7 +2510,7 @@ class ChatQueryService
             $executedToolCalls
         )));
 
-        $this->history->persist($messages, $stored, $conversation, (string) $sanitizedAnswer, [
+        $this->persistAssistant($messages, $stored, $conversation, (string) $sanitizedAnswer, $finalAnswerResult, [
             'intent' => $intentName,
             'channel' => 'completions',
             'content_format' => 'markdown',
@@ -2570,14 +2570,15 @@ class ChatQueryService
             }
         }
 
-        yield ['event' => 'assistant_message', 'data' => [
-            'content' => $sanitizedAnswer,
-            'content_format' => 'markdown',
-            'sources' => $answerSources,
+        yield ['event' => 'assistant_message', 'data' => array_merge($this->assistantMessageData(
+            $sanitizedAnswer,
+            $finalAnswerResult,
+            $answerSources,
+            $executedToolCalls,
+        ), [
             'links' => $answerLinks,
-            'tool_calls' => $executedToolCalls,
             'trace' => $this->getTrace(),
-        ]];
+        ])];
     }
 
     /**
@@ -2646,18 +2647,18 @@ class ChatQueryService
         if ($jobPostResponse !== null) {
             $answer = $jobPostResponse['answer'];
             $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
-            $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, array_merge([
+            $this->persistAssistant($messages, $stored, $conversation, $sanitizedAnswer, null, array_merge([
                 'intent' => $intentName,
                 'channel' => 'completions',
                 'content_format' => 'markdown',
             ], $jobPostResponse['meta'] ?? []));
             $this->grounding = ['collection' => $classification['collection'] ?? 'jobvision-chat', 'chunks' => 0];
             yield $this->statusEvent('finalizing', 'پاسخ بر اساس داده‌های ذخیره‌شده آماده شد.');
-            yield ['event' => 'assistant_message', 'data' => [
-                'content' => $sanitizedAnswer,
-                'content_format' => 'markdown',
-                'sources' => $this->grounding,
-            ]];
+            yield ['event' => 'assistant_message', 'data' => $this->assistantMessageData(
+                $sanitizedAnswer,
+                null,
+                $this->grounding,
+            )];
             yield ['event' => 'done', 'data' => ['message' => '[DONE]']];
 
             return;
@@ -2712,11 +2713,11 @@ class ChatQueryService
         $messages = $this->history->merge($messages, $stored);
 
         yield $this->statusEvent('finalizing', 'در حال نگارش پاسخ...');
-        yield ['event' => 'assistant_message', 'data' => [
-            'content' => $sanitizedAnswer,
-            'content_format' => 'markdown',
-            'sources' => $this->grounding,
-        ]];
+        yield ['event' => 'assistant_message', 'data' => $this->assistantMessageData(
+            $sanitizedAnswer,
+            $finalAnswerResult,
+            $this->grounding,
+        )];
         yield ['event' => 'done', 'data' => ['message' => '[DONE]']];
     }
 
@@ -2890,7 +2891,7 @@ class ChatQueryService
             ], 502);
         }
 
-        $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, array_merge([
+        $this->persistAssistant($messages, $stored, $conversation, $sanitizedAnswer, null, array_merge([
             'intent' => $intent['intent'],
             'channel' => 'completions',
             'content_format' => 'markdown',
@@ -2988,7 +2989,7 @@ class ChatQueryService
             return;
         }
 
-        $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, [
+        $this->persistAssistant($messages, $stored, $conversation, $sanitizedAnswer, null, [
             'intent' => $intent['intent'] ?? null,
             'channel' => 'completions',
             'content_format' => 'markdown',
@@ -3014,12 +3015,12 @@ class ChatQueryService
         ]);
 
         yield $this->statusEvent('finalizing', 'در حال نوشتن پاسخ...');
-        yield ['event' => 'assistant_message', 'data' => [
-            'content' => $sanitizedAnswer,
-            'content_format' => 'markdown',
-            'sources' => $this->grounding,
-            'tool_calls' => [],
-        ]];
+        yield ['event' => 'assistant_message', 'data' => $this->assistantMessageData(
+            $sanitizedAnswer,
+            $finalAnswerResult,
+            $this->grounding,
+            []
+        )];
         yield ['event' => 'done', 'data' => ['message' => '[DONE]']];
     }
 
@@ -3136,7 +3137,7 @@ class ChatQueryService
         }
     }
 
-    protected function formatResponse(array $response, string $model, ?int $conversationId = null, array $executedToolCalls = [], ?string $traceId = null, ?array $sources = null, ?array $links = null): JsonResponse
+    protected function formatResponse(array $response, string $model, ?int $conversationId = null, array $executedToolCalls = [], ?string $traceId = null, ?array $sources = null, ?array $links = null, ?array $modelSplit = null): JsonResponse
     {
         $content = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
         if ($content === '') {
@@ -3147,11 +3148,19 @@ class ChatQueryService
             ], 502);
         }
 
+        [$summary, $sections] = $this->applyResponseSplit($modelSplit ?? [], $content);
+
         $message = [
             'role' => 'assistant',
             'content' => $content,
             'content_format' => 'markdown',
         ];
+        if ($summary !== '') {
+            $message['summary'] = $summary;
+        }
+        if ($sections !== []) {
+            $message['sections'] = $sections;
+        }
 
         // Surface the tool calls so the client can render what was produced.
         // Prefer the calls actually executed during the round-trip; fall back
@@ -3212,5 +3221,155 @@ class ChatQueryService
         }
 
         return 'پاسخ نهایی بر اساس '.implode(' و ', $labels).' تهیه شد.';
+    }
+
+    /**
+     * Derive a short summary and optional sections from assistant content when
+     * the model did not provide them. The summary is the first sentence(s)
+     * up to summary_max_chars; sections are split on ## headings. All
+     * deterministic — no model reasoning is ever summarised.
+     *
+     * @param  string  $content
+     * @param  int  $maxChars
+     * @return array{summary: string, sections: list<array{title?: string, body: string}>}
+     */
+    protected function deriveSummarySections(string $content, int $maxChars): array
+    {
+        $summary = '';
+        $sections = [];
+
+        // Split on ## headings for sections
+        $parts = preg_split('/\n(?=##\s+)/', $content, -1, PREG_SPLIT_NO_EMPTY);
+        foreach ($parts as $part) {
+            $part = trim($part);
+            if ($part === '') {
+                continue;
+            }
+            if (preg_match('/^##\s+(.+)/', $part, $m)) {
+                $title = trim($m[1]);
+                $body = trim(preg_replace('/^##\s+.+\s*/', '', $part));
+                if ($body !== '') {
+                    $sections[] = ['title' => $title, 'body' => $body];
+                }
+            } elseif ($summary === '') {
+                $summary = $part;
+            }
+        }
+
+        // If no sections found, treat whole content as one section-less body
+        if ($sections === [] && $content !== '') {
+            $summary = $content;
+        }
+
+        // Truncate summary to maxChars
+        if (mb_strlen($summary) > $maxChars) {
+            $summary = mb_substr($summary, 0, $maxChars).'…';
+        }
+
+        return ['summary' => $summary, 'sections' => $sections];
+    }
+
+    /**
+     * Apply the response split: prefer model-provided summary/sections, fall
+     * back to server-derived values. Returns [summary, sections].
+     *
+     * @param  array<string,mixed>  $finalAnswerResult
+     * @param  string  $content
+     * @return array{0: string, 1: list<array{title?: string, body: string}>}
+     */
+    protected function applyResponseSplit(array $finalAnswerResult, string $content): array
+    {
+        $split = config('chat.response_split', []);
+        $enabled = $split['enabled'] ?? true;
+        $maxChars = (int) ($split['summary_max_chars'] ?? 240);
+
+        if (! $enabled) {
+            return ['', []];
+        }
+
+        $summary = (string) ($finalAnswerResult['summary'] ?? '');
+        $sections = $finalAnswerResult['sections'] ?? [];
+        if (! is_array($sections)) {
+            $sections = [];
+        }
+
+        if ($summary === '' || $sections === []) {
+            $derived = $this->deriveSummarySections($content, $maxChars);
+            if ($summary === '') {
+                $summary = $derived['summary'];
+            }
+            if ($sections === []) {
+                $sections = $derived['sections'];
+            }
+        }
+
+        return [$summary, $sections];
+    }
+
+    /**
+     * Build the assistant_message event data array including optional
+     * summary/sections when response_split is enabled.
+     *
+     * @param  string  $content
+     * @param  array<string,mixed>  $finalAnswerResult
+     * @param  array|null  $sources
+     * @param  array|null  $toolCalls
+     * @return array<string,mixed>
+     */
+    protected function assistantMessageData(
+        string $content,
+        ?array $finalAnswerResult = null,
+        ?array $sources = null,
+        ?array $toolCalls = null
+    ): array {
+        [$summary, $sections] = $this->applyResponseSplit($finalAnswerResult ?? [], $content);
+
+        $data = [
+            'content' => $content,
+            'content_format' => 'markdown',
+        ];
+        if ($summary !== '') {
+            $data['summary'] = $summary;
+        }
+        if ($sections !== []) {
+            $data['sections'] = $sections;
+        }
+        if ($sources !== null) {
+            $data['sources'] = $sources;
+        }
+        if ($toolCalls !== null) {
+            $data['tool_calls'] = $toolCalls;
+        }
+
+        return $data;
+    }
+
+    /**
+     * Persist an assistant turn with optional summary/sections metadata.
+     *
+     * @param  array  $messages
+     * @param  array  $stored
+     * @param  ChatConversation  $conversation
+     * @param  string  $sanitizedAnswer
+     * @param  array<string,mixed>  $finalAnswerResult
+     * @param  array<string,mixed>  $extra
+     */
+    protected function persistAssistant(
+        array $messages,
+        array $stored,
+        ChatConversation $conversation,
+        string $sanitizedAnswer,
+        ?array $finalAnswerResult = null,
+        array $extra = []
+    ): void {
+        [$summary, $sections] = $this->applyResponseSplit($finalAnswerResult ?? [], $sanitizedAnswer);
+
+        $metadata = array_merge([
+            'content_format' => 'markdown',
+            'summary' => $summary,
+            'sections' => $sections,
+        ], $extra);
+
+        $this->history->persist($messages, $stored, $conversation, $sanitizedAnswer, $metadata);
     }
 }
