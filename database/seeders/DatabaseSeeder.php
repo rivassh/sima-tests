@@ -16,6 +16,11 @@ class DatabaseSeeder extends Seeder
         $this->call(JobPostsSeeder::class);
         $this->seedDefaultAdmin();
 
+        // Local/dev only: a normal non-admin user for dashboard testing (OTP login).
+        if (app()->environment('local', 'development')) {
+            $this->call(DemoUserSeeder::class);
+        }
+
         if (env('MP_HR_FRM_0037_SEED', false)) {
             $this->call(\Database\Seeders\HR\MpHrFrm0037Seeder::class);
         }
