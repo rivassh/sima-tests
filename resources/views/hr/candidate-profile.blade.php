@@ -33,7 +33,7 @@
         --border: var(--sima-border, #DFE5D9);
         --text: var(--sima-text, #293E34);
         --muted: var(--sima-muted, #62705C);
-        --brand: var(--sima-brand, #315F44);
+        --brand: var(--sima-brand, {{ config('theme.brand') }});
         --brand-soft: var(--sima-brand-soft, #EAF1E3);
         --success: var(--sima-success, #2E7D5C);
         --warning: var(--sima-warning, #C08A3C);

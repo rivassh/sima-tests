@@ -10,9 +10,9 @@
         --border: var(--sima-border, #DFE5D9);
         --text: var(--sima-text, #293E34);
         --muted: var(--sima-muted, #62705C);
-        --brand: var(--sima-brand, #315F44);
+        --brand: var(--sima-brand, {{ config('theme.brand') }});
         --brand-soft: var(--sima-brand-soft, #EAF1E3);
-        --user: var(--sima-user, #315F44);
+        --user: var(--sima-user, {{ config('theme.user') }});
         --assistant: var(--sima-assistant-bubble, #f4f2ff);
         --error-bg: var(--sima-error-soft, #fef2f2);
         --error-border: var(--sima-error-border, #fecaca);

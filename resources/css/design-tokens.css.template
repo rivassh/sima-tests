@@ -62,8 +62,8 @@
 
 /* Accent variants — toggled by setting `data-sima-accent` on <html>. */
 [data-sima-accent="sage"] {
-    --sima-brand: #315F44;
-    --sima-brand-soft: #EAF1E3;
+    --sima-brand: __SIMA_THEME_BRAND__;
+    --sima-brand-soft: __SIMA_THEME_BRAND_SOFT__;
 }
 [data-sima-accent="sand"] {
     --sima-brand: #8A6240;

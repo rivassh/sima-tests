@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="light">
-    <meta name="theme-color" content="#315F44">
+    <meta name="theme-color" content="{{ config('theme.brand') }}">
     <meta name="description" content="ســـیــمـا؛ دستیار هوشمند منابع انسانی، تحلیل داده و اتوماسیون سازمانی.">
     <title>ســـیــمـا — دستیار هوشمند منابع انسانی و تحلیل داده</title>
     <link rel="icon" type="image/svg+xml" href="{{ url('/images/brand/mark.svg') }}">
@@ -18,7 +18,7 @@
     <link rel="manifest" href="{{ url('/manifest.webmanifest') }}">
     <style>
         :root {
-            --brand: var(--sima-brand, #315F44);
+            --brand: var(--sima-brand, {{ config('theme.brand') }});
             --brand-strong: color-mix(in srgb, var(--sima-brand), #2E7D5C 50%);
             --brand-soft: var(--sima-brand-soft, #EAF1E3);
             --bg: var(--sima-bg, #F7F9F6);

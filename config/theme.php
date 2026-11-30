@@ -6,8 +6,8 @@ declare(strict_types=1);
  * SIMA Design System — theme tokens (single source of truth).
  *
  * Every token may be overridden through the matching `SIMA_THEME_*`
- * environment variable. Defaults follow the logo-derived sage brand
- * (`#315F44`).
+ * environment variable. Defaults follow the logo-derived brand
+ * (`#1c5c86`).
  *
  * Consumed at two points:
  *   - Runtime: Laravel config cache (`php artisan config:clear` / `cache:clear`
@@ -25,7 +25,7 @@ return [
     | Brand & surfaces
     ---------------------------------------------------------------------------
     */
-    'brand'       => env('SIMA_THEME_BRAND', '#315F44'),
+    'brand'       => env('SIMA_THEME_BRAND', '#1c5c86'),
     'brand_soft'  => env('SIMA_THEME_BRAND_SOFT', '#EAF1E3'),
     'bg'          => env('SIMA_THEME_BG', '#F7F9F6'),
     'surface'     => env('SIMA_THEME_SURFACE', '#FFFFFF'),

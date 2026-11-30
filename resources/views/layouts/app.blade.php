@@ -14,7 +14,7 @@
     <link rel="icon" href="/favicon.ico" sizes="any">
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
     <link rel="manifest" href="/manifest.webmanifest">
-    <meta name="theme-color" content="#315F44">
+    <meta name="theme-color" content="{{ config('theme.brand') }}">
 
     @php
         $simaPrefix = rtrim((string) parse_url((string) config('app.url'), PHP_URL_PATH), '/');

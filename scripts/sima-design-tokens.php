@@ -31,23 +31,24 @@ $root = dirname(__DIR__, 1);
 $templateFile = $root . '/resources/css/design-tokens.css.template';
 $tokensFile = $root . '/resources/css/design-tokens.css';
 
-// Defaults MUST mirror `config/theme.php` exactly. If you change one,
-// change the other in the same commit.
-$defaults = [
-    'SIMA_THEME_BRAND'        => '#4f46e5',
-    'SIMA_THEME_BRAND_SOFT'   => '#eef2ff',
-    'SIMA_THEME_BG'           => '#f8fafc',
-    'SIMA_THEME_SURFACE'      => '#ffffff',
-    'SIMA_THEME_BORDER'       => '#e2e8f0',
-    'SIMA_THEME_TEXT'         => '#0f172a',
-    'SIMA_THEME_MUTED'        => '#64748b',
-    'SIMA_THEME_USER'         => '#4f46e5',
-    'SIMA_THEME_SUCCESS'      => '#16a34a',
-    'SIMA_THEME_WARNING'      => '#d97706',
-    'SIMA_THEME_ERROR'        => '#dc2626',
-    'SIMA_THEME_RADIUS'       => '0.5rem',
-    'SIMA_THEME_SHADOW'       => '0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.06)',
-];
+// Single source of truth: read the resolved tokens straight from
+// `config/theme.php` so the build can never drift from the runtime config.
+// The script runs standalone (no Laravel), so provide a minimal env() shim
+// that mirrors Laravel's env() default behavior for getenv().
+if (!function_exists('env')) {
+    function env($key, $default = null) {
+        $val = getenv($key);
+        return ($val === false || $val === '') ? $default : $val;
+    }
+}
+
+$config = require $root . '/config/theme.php';
+
+// Map theme.php keys (brand, brand_soft, ...) to SIMA_THEME_* placeholder names.
+$defaults = [];
+foreach ($config as $key => $value) {
+    $defaults['SIMA_THEME_' . strtoupper($key)] = $value;
+}
 
 $tokens = [];
 foreach ($defaults as $var => $default) {

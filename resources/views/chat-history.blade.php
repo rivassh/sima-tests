@@ -10,7 +10,7 @@
         --border: var(--sima-border, #DFE5D9);
         --text: var(--sima-text, #293E34);
         --muted: var(--sima-muted, #62705C);
-        --brand: var(--sima-brand, #315F44);
+        --brand: var(--sima-brand, {{ config('theme.brand') }});
         --brand-soft: var(--sima-brand-soft, #EAF1E3);
         --error: var(--sima-error, #B91C1C);
     }
