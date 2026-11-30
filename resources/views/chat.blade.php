@@ -313,7 +313,7 @@
         padding: 0.75rem;
         max-height: 22rem;
         overflow-y: auto;
-        overflow-x: hidden;
+        overflow-x: auto;
         transition: max-height 0.3s ease-out, opacity 0.2s ease, padding 0.3s ease;
     }
     .msg .bubble.widget .widget-collapsible.collapsed .widget-content {
@@ -831,6 +831,11 @@
 
     .hidden { display: none !important; }
 
+    /* Markdown tables inside answers: readable, scrollable on narrow screens */
+    .msg .bubble table { width: 100%; border-collapse: collapse; font-size: 13px; margin: .4rem 0; }
+    .msg .bubble th, .msg .bubble td { border: 1px solid var(--sima-border); padding: 6px 8px; text-align: right; vertical-align: top; }
+    .msg .bubble th { background: var(--sima-brand-soft); color: var(--sima-muted); font-weight: 700; }
+
     /* Mobile: keep the chat area readable and the composer compact */
     @media (max-width: 640px) {
         header {
@@ -859,6 +864,10 @@
         }
         .msg .bubble.widget .widget-content { max-height: 16rem; padding: .5rem; }
         .progress-step { font-size: .8rem; padding: .35rem .4rem; }
+
+        /* Tables: horizontal scroll instead of squishing columns */
+        .msg .bubble table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; white-space: nowrap; }
+        .msg .bubble th, .msg .bubble td { white-space: nowrap; padding: 5px 7px; font-size: 12px; }
 
         footer { padding: .6rem .85rem; }
         .chat-actions { margin-bottom: .5rem; }
