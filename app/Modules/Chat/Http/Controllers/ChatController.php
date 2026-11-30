@@ -1043,7 +1043,7 @@ class ChatController extends Controller
     {
         $limit = 4000;
 
-        return array_map(function ($message) use ($limit) {
+        $messages = array_map(function ($message) use ($limit) {
             if (! is_array($message)) {
                 return $message;
             }
@@ -1061,6 +1061,16 @@ class ChatController extends Controller
 
             return $message;
         }, array_slice($messages, 0, 50));
+
+        // Drop empty-content messages (e.g. the client's streaming assistant
+        // placeholder) so required-content validation does not reject the turn.
+        return array_values(array_filter($messages, static function ($message) {
+            if (! is_array($message) || ! array_key_exists('content', $message)) {
+                return true;
+            }
+
+            return trim((string) $message['content']) !== '';
+        }));
     }
 
     protected function resolveUserId(Request $request): ?string
