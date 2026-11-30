@@ -756,6 +756,13 @@ class ChatQueryService
             }
         }
 
+        // Last-resort recovery: append candidate deep-links if a candidates tool
+        // ran, else run the domain tool server-side so candidate_search still
+        // returns results + links instead of an empty_response.
+        if ($sanitizedAnswer === '') {
+            $sanitizedAnswer = $this->recoverEmptyAnswer($intentName, $messages, $topicSlug, $userId, $conversation, $executedToolCalls);
+        }
+
         if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
@@ -771,6 +778,7 @@ class ChatQueryService
                 'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
                 'trace_id' => $traceId,
                 'span_id' => $spanId,
+                'trace' => $this->getTrace(),
             ], 502);
         }
 
@@ -978,6 +986,9 @@ class ChatQueryService
             );
         }
         if ($sanitizedAnswer === '') {
+            $sanitizedAnswer = $this->recoverEmptyAnswer($intentName, $messages, $topicSlug, $userId, $conversation, []);
+        }
+        if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
                 'span_id' => $spanId,
@@ -990,6 +1001,7 @@ class ChatQueryService
                 'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
                 'trace_id' => $traceId,
                 'span_id' => $spanId,
+                'trace' => $this->getTrace(),
             ], 502);
         }
         $this->persistAssistant($messages, $stored, $conversation, (string) $sanitizedAnswer, $finalAnswerResult, [
@@ -1156,6 +1168,9 @@ class ChatQueryService
         $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
         $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
         if ($sanitizedAnswer === '') {
+            $sanitizedAnswer = $this->recoverEmptyAnswer($intentName, $messages, $topicSlug, $userId, $conversation, []);
+        }
+        if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
                 'span_id' => $spanId,
@@ -1168,6 +1183,7 @@ class ChatQueryService
                 'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
                 'trace_id' => $traceId,
                 'span_id' => $spanId,
+                'trace' => $this->getTrace(),
             ], 502);
         }
         $this->persistAssistant($messages, $stored, $conversation, (string) $sanitizedAnswer, null, [
@@ -1520,6 +1536,9 @@ class ChatQueryService
         $answer = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
         $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($answer, $intent['intent'] ?? 'chat', $topicSlug);
         if ($sanitizedAnswer === '') {
+            $sanitizedAnswer = $this->recoverEmptyAnswer($intent['intent'] ?? 'chat', $messages, $topicSlug, $userId, $conversation, []);
+        }
+        if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
                 'span_id' => $spanId,
@@ -1534,6 +1553,7 @@ class ChatQueryService
                 'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
                 'trace_id' => $traceId,
                 'span_id' => $spanId,
+                'trace' => $this->getTrace(),
             ], 502);
         }
 
@@ -1822,6 +1842,166 @@ class ChatQueryService
         }
 
         return $answer."\n\n".$block;
+    }
+
+    /**
+     * Last-resort deterministic answer for domain intents (e.g. candidate_search)
+     * when the tool-calling loop produced no usable content (reasoning-only
+     * response or the model skipped the retrieval tool). Runs the domain
+     * provider's suggested tool server-side and formats the result, so the user
+     * still gets results + deep-links instead of an empty_response error.
+     *
+     * Returns null when no domain provider/tool applies or execution fails.
+     */
+    protected function deterministicDomainAnswer(string $intentName, array $messages, ?string $topicSlug, ?string $userId, $conversation = null): ?string
+    {
+        $provider = $this->domainRegistry->providerForIntent($intentName);
+        if ($provider === null) {
+            Log::debug('deterministicDomainAnswer: no provider for intent', ['intent' => $intentName]);
+
+            return null;
+        }
+
+        $profile = $provider->resolveProfile($intentName, $messages);
+        $toolCall = $profile === null ? null : $provider->suggestToolCall($intentName, $messages, $profile);
+
+        // No predefined job profile matched (arbitrary candidate queries): build
+        // a best-effort candidates call from the user message so the user still
+        // gets retrieval results + deep-links instead of an empty_response.
+        if ($toolCall === null) {
+            $toolCall = $this->bestEffortToolCall($provider, $intentName, $messages);
+        }
+
+        if ($toolCall === null || ! $this->toolRegistry->isEnabled($toolCall['name'])) {
+            Log::warning('deterministicDomainAnswer: no usable tool call', [
+                'intent' => $intentName,
+                'domain' => $provider->domain(),
+                'profile_matched' => $profile !== null,
+            ]);
+
+            return null;
+        }
+
+        $allowedTools = $this->buildAllowedTools($topicSlug, $userId, null, $conversation);
+        if (! in_array($toolCall['name'], $allowedTools, true)) {
+            Log::warning('deterministicDomainAnswer: tool not in allowlist', [
+                'intent' => $intentName,
+                'tool' => $toolCall['name'],
+                'allowed' => $allowedTools,
+            ]);
+
+            return null;
+        }
+
+        try {
+            $result = $this->toolRegistry->call(
+                $toolCall['name'],
+                $toolCall['arguments'],
+                ['user_id' => $userId, 'allowed_tools' => $allowedTools]
+            );
+        } catch (\Throwable $e) {
+            Log::warning('deterministicDomainAnswer: tool execution failed', [
+                'intent' => $intentName,
+                'tool' => $toolCall['name'],
+                'error' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
+
+        $answer = $this->formatDomainToolResult($provider->domain(), $intentName, $profile ?? [], $result);
+
+        return $this->sanitizer->sanitizeForDisplay($answer, $intentName, $topicSlug);
+    }
+
+    /**
+     * Centralized last-resort recovery for an empty final answer. Appends
+     * candidate deep-links when a candidates tool already ran, otherwise runs
+     * the domain provider's tool server-side (with a best-effort call for
+     * candidate_search when no job profile matched). Returns '' only when every
+     * strategy fails, so callers can still emit empty_response.
+     *
+     * @param  array<int,array<string,mixed>>  $executedToolCalls
+     */
+    protected function recoverEmptyAnswer(string $intent, array $messages, ?string $topicSlug, ?string $userId, $conversation, array $executedToolCalls): string
+    {
+        $appended = trim($this->appendCandidateResults('', $executedToolCalls, $intent, $topicSlug));
+        if ($appended !== '') {
+            return $appended;
+        }
+
+        return (string) ($this->deterministicDomainAnswer($intent, $messages, $topicSlug, $userId, $conversation) ?? '');
+    }
+
+    /**
+     * Build a candidates tool call directly from the user message when no
+     * predefined job profile matched. Extracts distinctive search terms and
+     * feeds them as a single weighted requirement so CandidatesTool can still
+     * return evidence-ranked matches with deep-links.
+     *
+     * @param  array<int,array<string,mixed>>  $messages
+     * @return array{name:string,arguments:array<string,mixed>}|null
+     */
+    protected function bestEffortToolCall($provider, string $intentName, array $messages): ?array
+    {
+        if ($provider->domain() !== 'talent' || $intentName !== 'candidate_search') {
+            return null;
+        }
+
+        $lastUser = $this->getLastUserMessage($messages);
+        $text = trim((string) ($lastUser['content'] ?? ''));
+        if ($text === '') {
+            return null;
+        }
+
+        $terms = $this->extractSearchTerms($text);
+        if ($terms === []) {
+            return null;
+        }
+
+        return [
+            'name' => 'candidates',
+            'arguments' => [
+                'job_requirements' => [[
+                    'skill' => implode(' ', array_slice($terms, 0, 4)),
+                    'evidence_terms' => $terms,
+                    'weight' => 0.5,
+                ]],
+                'limit' => 5,
+            ],
+        ];
+    }
+
+    /**
+     * Tokenize a free-text query into normalized, de-duplicated search terms,
+     * dropping common Persian/English stopwords and very short tokens.
+     *
+     * @return array<int,string>
+     */
+    protected function extractSearchTerms(string $text): array
+    {
+        $stop = [
+            'و', 'در', 'به', 'از', 'که', 'این', 'را', 'با', 'برای', 'است', 'می', 'یک',
+            'تعدادی', 'لطفا', 'لطفاً', 'جستجو', 'جست‌وجو', 'پیدا', 'کنید', 'کن', 'میخواهم',
+            'می‌خواهم', 'نیاز', 'داریم', 'دارم', 'هستیم', 'هست', 'مورد', 'نظر', 'کارجوی',
+            'کارجویان', 'فرد', 'افراد', 'شخص', 'دارای', ' آشنا', 'مسلط',
+            'the', 'and', 'or', 'with', 'from', 'for', 'find', 'search', 'candidate',
+            'candidates', 'please', 'show', 'me', 'who', 'have', 'has', 'role', 'looking',
+        ];
+        $stop = array_map('trim', $stop);
+
+        $tokens = preg_split('/[^\p{L}\p{N}]+/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        $seen = [];
+        foreach ($tokens as $token) {
+            $term = mb_strtolower(trim($token));
+            if ($term === '' || mb_strlen($term) < 2 || in_array($term, $stop, true)) {
+                continue;
+            }
+            $seen[$term] = $term;
+        }
+
+        return array_values($seen);
     }
 
     protected function getLastUserMessage(array $messages): ?array
@@ -2556,6 +2736,13 @@ class ChatQueryService
         // wrote the final answer itself (tool-calling path).
         $sanitizedAnswer = $this->appendCandidateResults($sanitizedAnswer, $executedToolCalls, $intentName, $topicSlug);
 
+        // Last-resort recovery: append candidate deep-links if a candidates tool
+        // ran, else run the domain tool server-side so candidate_search still
+        // returns results + links instead of an empty_response.
+        if ($sanitizedAnswer === '') {
+            $sanitizedAnswer = $this->recoverEmptyAnswer($intentName, $messages, $topicSlug, $userId, $conversation, $executedToolCalls);
+        }
+
         if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
@@ -2566,7 +2753,7 @@ class ChatQueryService
                 'validation_outcome' => $lastValidationOutcome,
             ]);
 
-            yield ['event' => 'error', 'data' => ['message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.', 'trace_id' => $traceId]];
+            yield ['event' => 'error', 'data' => ['message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.', 'trace_id' => $traceId, 'trace' => $this->getTrace()]];
 
             return;
         }
@@ -2942,6 +3129,9 @@ class ChatQueryService
             );
         }
         if ($sanitizedAnswer === '') {
+            $sanitizedAnswer = $this->recoverEmptyAnswer($intent['intent'], $messages, null, $userId, $conversation, []);
+        }
+        if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
                 'span_id' => $spanId,
@@ -2954,6 +3144,7 @@ class ChatQueryService
                 'message' => 'پاسخ نهایی قابل‌ارائه تولید نشد؛ لطفاً دوباره تلاش کنید.',
                 'trace_id' => $traceId,
                 'span_id' => $spanId,
+                'trace' => $this->getTrace(),
             ], 502);
         }
 
