@@ -114,7 +114,7 @@
 @section('content')
 <header class="header" role="banner">
     <div class="header-inner">
-        <h1><img src="/images/brand/mark.svg" alt=""> <span>ســـیــمـا — مدیریت کاندیدها</span></h1>
+        <h1><img src="/images/brand/logo-icon.png" alt=""> <span>ســـیــمـا — مدیریت کاندیدها</span></h1>
         <nav class="header-nav" aria-label="HR Navigation">
             <a href="/hr/dashboard">داشبورد</a>
             <a href="/hr/departments">دپارتمان‌ها</a>

@@ -1,21 +1,22 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="rtl">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="rtl" data-sima-theme="light" data-sima-accent="sage">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', config('app.name', 'ســـیــمـا'))</title>
     <link rel="icon" type="image/svg+xml" href="/images/brand/mark.svg">
-    <link rel="icon" type="image/png" sizes="32x32" href="/images/brand/icon-32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="/favicon-512x512.png">
     <link rel="icon" href="/favicon.ico" sizes="any">
-    <link rel="apple-touch-icon" sizes="180x180" href="/images/brand/touch-icon-180.png">
-    <link rel="manifest" href="/site.webmanifest">
-    <meta name="theme-color" content="#312e81">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#315F44">
 
     @php
-        // Laravel may be served under a sub-path (e.g. /sima) by the nginx
-        // reverse proxy. Expose the prefix early so inline scripts can build
-        // correct root-relative URLs before config.js loads at the end of body.
         $simaPrefix = rtrim((string) parse_url((string) config('app.url'), PHP_URL_PATH), '/');
     @endphp
     <script>
@@ -25,8 +26,6 @@
             var nativeFetch = window.fetch ? window.fetch.bind(window) : null;
             var nativeEventSource = window.EventSource;
 
-            // The Vue app and inline scripts call root-absolute /api/... URLs.
-            // nginx mounts Sima under SIMA_PREFIX, so prefix them on Sima pages.
             function withPrefix(url) {
                 var prefix = (window.SIMA_PREFIX || '').replace(/\/+$/, '');
                 if (!prefix || typeof url !== 'string' || url.indexOf('/api/') !== 0) {
@@ -53,6 +52,17 @@
                 window.EventSource = PrefixedEventSource;
             }
         })();
+
+        // FOUC guard: apply persisted theme/accent before first paint.
+        (function () {
+            var root = document.documentElement;
+            try {
+                var theme = localStorage.getItem('sima-theme');
+                if (theme) root.setAttribute('data-sima-theme', theme);
+                var accent = localStorage.getItem('sima-accent');
+                if (accent) root.setAttribute('data-sima-accent', accent);
+            } catch (e) {}
+        })();
     </script>
 
     @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
@@ -68,6 +78,8 @@
     @endif
 
     @yield('content')
+
+    @include('partials.theme-switcher')
 
     @if (config('app.clarity_enabled'))
         <script src="https://www.clarity.ms/tag/{{ config('app.clarity_project_id', 'z11bd23vsf') }}" async defer></script>

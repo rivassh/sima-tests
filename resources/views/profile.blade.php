@@ -58,7 +58,7 @@
 
 @section('content')
 <div class="header">
-    <div class="logo"><img src="/images/brand/mark.svg" alt=""><span>ســـیــمـا</span></div>
+    <div class="logo"><img src="/images/brand/logo-icon.png" alt=""><span>ســـیــمـا</span></div>
     <div class="menu-wrap">
         <button class="hamburger" id="menuBtn" aria-label="منو" aria-expanded="false"><span></span><span></span><span></span></button>
         <div class="menu" id="topMenu">

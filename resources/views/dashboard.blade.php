@@ -5,13 +5,13 @@
 @push('styles')
 <style>
     :root {
-        --bg: #f8fafc;
-        --surface: #ffffff;
-        --border: #e2e8f0;
-        --text: #0f172a;
-        --muted: #64748b;
-        --brand: #4f46e5;
-        --brand-soft: #eef2ff;
+        --bg: var(--sima-bg, #F7F9F6);
+        --surface: var(--sima-surface, #FFFFFF);
+        --border: var(--sima-border, #DFE5D9);
+        --text: var(--sima-text, #293E34);
+        --muted: var(--sima-muted, #62705C);
+        --brand: var(--sima-brand, #315F44);
+        --brand-soft: var(--sima-brand-soft, #EAF1E3);
     }
 
     * { box-sizing: border-box; }
@@ -20,7 +20,7 @@
         margin: 0;
         background: var(--bg);
         color: var(--text);
-        font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+        font-family: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
         font-size: 15px;
         line-height: 1.7;
     }
@@ -129,14 +129,24 @@
         text-decoration: none;
         color: inherit;
     }
-    .conversation-item:hover { border-color: #c7d2fe; background: var(--brand-soft); }
-    .conversation-item .title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .conversation-item .meta { color: var(--muted); font-size: .8rem; white-space: nowrap; }
+    .conversation-item:hover { border-color: color-mix(in srgb, var(--sima-brand), transparent 60%); background: var(--sima-brand-soft); }
+    .conversation-item:focus-visible { outline: 3px solid color-mix(in srgb, var(--sima-brand), transparent 50%); outline-offset: 2px; }
+    .conversation-item .title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40ch; }
+    .conversation-item .meta { color: var(--sima-muted); font-size: .8rem; white-space: nowrap; }
 
     .empty-state {
         padding: 1rem;
-        color: var(--muted);
+        color: var(--sima-muted);
         text-align: center;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+
+    a:focus-visible, button:focus-visible {
+        outline: 3px solid color-mix(in srgb, var(--sima-brand), transparent 50%);
+        outline-offset: 2px;
     }
 </style>
 @endpush
@@ -144,7 +154,7 @@
 @section('content')
 <div class="header">
     <div class="logo">
-        <img src="/images/brand/mark.svg" alt="">
+        <img src="/images/brand/logo-icon.png" alt="">
         <span>ســـیــمـا</span>
     </div>
     @include('partials.top-menu')
@@ -175,7 +185,7 @@
         <div id="myPersonnelFile" class="mt-3">
             <div class="empty-state">بارگذاری می‌شود...</div>
         </div>
-        <div style="margin-top: .75rem; text-align: left;">
+        <div style="margin-top: .75rem; text-align: start;">
             <a href="/hr/users" id="myPersonnelFileLink" data-tour="dashboard-personnel-link" style="color: var(--brand); text-decoration: none; font-size: .875rem;">مشاهده پرونده پرسنلی</a>
         </div>
     </div>
@@ -185,7 +195,7 @@
         <div id="myPm4Requests" class="mt-3">
             <div class="empty-state">بارگذاری می‌شود...</div>
         </div>
-        <div style="margin-top: .75rem; text-align: left;">
+        <div style="margin-top: .75rem; text-align: start;">
             <a href="/hr/my-requests" id="myPm4RequestsLink" style="color: var(--brand); text-decoration: none; font-size: .875rem;">مشاهده همه درخواست‌ها</a>
         </div>
     </div>
@@ -195,7 +205,7 @@
         <div id="conversationsList" class="mt-3">
             <div class="empty-state">بارگذاری می‌شود...</div>
         </div>
-        <div style="margin-top: .75rem; text-align: left;">
+        <div style="margin-top: .75rem; text-align: start;">
             <a href="/chat/history" style="color: var(--brand); text-decoration: none; font-size: .875rem;">مشاهده همه سوابق گفتگو</a>
         </div>
     </div>
@@ -324,7 +334,7 @@
                     html += '<li style="margin-bottom: 0.5rem; font-size: 0.875rem;">'
                         + '<span style="font-weight: 500;">' + title + '</span>'
                         + ' <span style="font-size: 0.75rem; color: var(--muted);">(#' + (r.pm4_request_id || '-') + ')</span>'
-                        + ' <span style="float: left; color: var(--brand); font-size: 0.75rem;">' + status + '</span>'
+                        + ' <span style="float: start; color: var(--sima-brand); font-size: 0.75rem;">' + status + '</span>'
                         + '</li>';
                 });
                 if (requests.length > 5) {

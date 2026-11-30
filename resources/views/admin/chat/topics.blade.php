@@ -306,7 +306,7 @@
 
 <div class="header">
     <div class="logo">
-        <img src="/images/brand/mark.svg" alt="">
+        <img src="/images/brand/logo-icon.png" alt="">
         <span>مدیریت موضوعات چت</span>
     </div>
     <nav class="nav">

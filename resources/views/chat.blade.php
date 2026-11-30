@@ -5,21 +5,27 @@
 @push('styles')
 <style>
     :root {
-        --bg: #f8fafc;
-        --surface: #ffffff;
-        --border: #e2e8f0;
-        --text: #0f172a;
-        --muted: #64748b;
-        --brand: #4f46e5;
-        --brand-soft: #eef2ff;
-        --user: #4f46e5;
-        --assistant: #f1f5f9;
-        --error-bg: #fef2f2;
-        --error-border: #fecaca;
-        --error-text: #b91c1c;
-        --widget-bg: #fff;
-        --widget-border: #e2e8f0;
-        --widget-shadow: 0 1px 3px rgba(0,0,0,0.06);
+        --bg: var(--sima-bg, #F7F9F6);
+        --surface: var(--sima-surface, #FFFFFF);
+        --border: var(--sima-border, #DFE5D9);
+        --text: var(--sima-text, #293E34);
+        --muted: var(--sima-muted, #62705C);
+        --brand: var(--sima-brand, #315F44);
+        --brand-soft: var(--sima-brand-soft, #EAF1E3);
+        --user: var(--sima-user, #315F44);
+        --assistant: var(--sima-assistant-bubble, #f4f2ff);
+        --error-bg: var(--sima-error-soft, #fef2f2);
+        --error-border: var(--sima-error-border, #fecaca);
+        --error-text: var(--sima-error, #ef4444);
+        --widget-bg: var(--sima-surface, #FFFFFF);
+        --widget-border: var(--sima-border, #DFE5D9);
+        --widget-shadow: var(--sima-shadow, 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1));
+        --chat-shell: 960px;
+        --chat-gutter: 1rem;
+        --chat-avatar: 38px;
+        --chat-radius: 16px;
+        --chat-ease: 0.2s;
+        --chat-canvas: #F7F9F6;
     }
 
     * { box-sizing: border-box; }
@@ -28,7 +34,7 @@
         margin: 0;
         background: var(--bg);
         color: var(--text);
-        font-family: system-ui, -apple-system, "Segoe UI", Tahoma, "Iranian Sans", sans-serif;
+        font-family: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
         font-size: 15px;
         line-height: 1.7;
         height: 100vh;
@@ -131,10 +137,13 @@
 
     .examples button:hover { border-color: var(--brand); color: var(--brand); }
 
-    .msg { display: flex; flex-direction: column; gap: .3rem; max-width: 82%; }
-    .msg.user { align-self: flex-start; align-items: flex-start; }
-    .msg.assistant { align-self: flex-end; align-items: flex-end; }
-    .msg.progress { align-self: flex-end; align-items: flex-end; }
+    .msg { display: flex; gap: .5rem; max-width: 82%; }
+    .msg .avatar { flex-shrink: 0; width: var(--chat-avatar, 38px); height: var(--chat-avatar, 38px); border-radius: 50%; background: var(--sima-surface); border: 1px solid var(--sima-border); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: .85rem; color: var(--sima-text); }
+    .msg .msg-body { display: flex; flex-direction: column; gap: .15rem; }
+    .msg .msg-body .role { font-size: .72rem; color: var(--sima-muted); }
+    .msg.user { flex-direction: row-reverse; align-self: flex-start; }
+    .msg.assistant { align-self: flex-end; }
+    .msg.progress { align-self: flex-end; }
 
     .msg .role { font-size: .72rem; color: var(--muted); }
     .msg.progress .role { color: var(--brand); font-weight: 600; }
@@ -168,12 +177,12 @@
         animation: blink 1.2s infinite;
     }
 
-    .msg.assistant .bubble { position: relative; padding-right: 2.5rem; }
+    .msg.assistant .bubble { position: relative; padding-block-start: 2.35rem; padding-inline-end: 2.5rem; }
 
     .msg.assistant .copy-btn {
         position: absolute;
         top: .4rem;
-        left: .4rem;
+        inset-inline-start: .4rem;
         background: var(--widget-bg);
         border: 1px solid var(--widget-border);
         border-radius: 8px;
@@ -187,14 +196,15 @@
         transition: opacity .2s;
     }
 
-    .msg.assistant:hover .copy-btn { opacity: 1; }
+    .msg.assistant:hover .copy-btn,
+    .msg.assistant:focus-within .copy-btn { opacity: 1; }
     .msg.assistant .copy-btn:hover { background: var(--brand-soft); border-color: var(--brand); }
     .msg.assistant .copy-btn svg { width: 14px; height: 14px; }
 
     .msg.assistant .reload-btn {
         position: absolute;
         top: .4rem;
-        left: 2.3rem;
+        inset-inline-start: 2.3rem;
         background: var(--widget-bg);
         border: 1px solid var(--widget-border);
         border-radius: 8px;
@@ -207,7 +217,8 @@
         opacity: 0;
         transition: opacity .2s;
     }
-    .msg.assistant:hover .reload-btn { opacity: 1; }
+    .msg.assistant:hover .reload-btn,
+    .msg.assistant:focus-within .reload-btn { opacity: 1; }
     .msg.assistant .reload-btn:hover { background: var(--brand-soft); border-color: var(--brand); }
     .msg.assistant .reload-btn svg { width: 14px; height: 14px; }
     .msg.assistant .reload-btn:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -215,7 +226,7 @@
     .msg.error .reload-btn {
         position: absolute;
         top: .4rem;
-        left: .4rem;
+        inset-inline-start: .4rem;
         background: var(--error-bg);
         border: 1px solid var(--error-border);
         border-radius: 8px;
@@ -237,7 +248,10 @@
         background: var(--widget-bg);
         border: 1px solid var(--widget-border);
         border-radius: 12px;
-        padding: 0.75rem;
+        padding-block-start: 2.3rem;
+        padding-inline-start: .75rem;
+        padding-block-end: .75rem;
+        padding-inline-end: 1rem;
         box-shadow: var(--widget-shadow);
         white-space: normal;
         overflow-wrap: anywhere;
@@ -602,16 +616,16 @@
         font-size: 0.8rem;
         color: var(--text);
     }
-    .msg .bubble.widget .screening-scores .score.technical { border-color: #3b82f6; color: #3b82f6; }
-    .msg .bubble.widget .screening-scores .score.cultural { border-color: #8b5cf6; color: #8b5cf6; }
-    .msg .bubble.widget .screening-scores .score.overall { border-color: #10b981; color: #10b981; font-weight: 600; }
-    .msg .bubble.widget .screening-scores .score.shortlisted { border-color: #f59e0b; color: #f59e0b; }
+    .msg .bubble.widget .screening-scores .score.technical { border-color: var(--sima-screening-technical, #3b82f6); color: var(--sima-screening-technical, #3b82f6); }
+    .msg .bubble.widget .screening-scores .score.cultural { border-color: var(--sima-screening-cultural, #8b5cf6); color: var(--sima-screening-cultural, #8b5cf6); }
+    .msg .bubble.widget .screening-scores .score.overall { border-color: var(--sima-screening-overall, #10b981); color: var(--sima-screening-overall, #10b981); font-weight: 600; }
+    .msg .bubble.widget .screening-scores .score.shortlisted { border-color: var(--sima-screening-shortlisted, #f59e0b); color: var(--sima-screening-shortlisted, #f59e0b); }
     .msg .bubble.widget .screening-reasoning-wrapper {
         padding: 1rem;
     }
     .msg .bubble.widget .screening-reasoning {
         margin: 0;
-        padding-right: 1.5rem;
+        padding-inline-end: 1.5rem;
         font-size: 0.875rem;
         color: var(--text);
     }
@@ -673,15 +687,20 @@
         white-space: nowrap;
     }
     .topic-picker select {
-        padding: .35rem .6rem;
+        padding-block: .35rem;
+        padding-inline-start: .6rem;
+        padding-inline-end: 2rem;
         border: 1px solid var(--border);
         border-radius: 8px;
-        background: var(--bg);
+        background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") no-repeat right .6rem center;
+        background-size: 12px 12px;
         color: var(--text);
         font: inherit;
         font-size: .85rem;
         min-width: 180px;
         cursor: pointer;
+        appearance: none;
+        -webkit-appearance: none;
     }
     .topic-picker select:focus {
         outline: 2px solid var(--brand-soft);
@@ -702,8 +721,8 @@
     }
     .stat-chip .stat-value { font-weight: 700; color: var(--brand); }
     .stat-chip .stat-label { opacity: .8; }
-    .stat-chip.is-stale { border-color: #d97706; }
-    .stat-chip.is-stale .stat-label::after { content: ' •'; color: #d97706; }
+    .stat-chip.is-stale { border-color: var(--sima-warning, #d97706); }
+    .stat-chip.is-stale .stat-label::after { content: ' •'; color: var(--sima-warning, #d97706); }
     .sync-button { border-color: var(--brand) !important; font-weight: 600; }
 
     .composer { display: flex; gap: .75rem; align-items: flex-end; }
@@ -791,15 +810,15 @@
     .toast {
         position: fixed;
         top: 1rem;
-        left: 1rem;
+        inset-inline-start: 1rem;
         z-index: 1200;
         display: flex;
         align-items: center;
         gap: .5rem;
         padding: .75rem 1rem;
-        background: #ecfdf5;
-        color: #166534;
-        border: 1px solid #bbf7d0;
+        background: color-mix(in srgb, var(--sima-success, #22c55e) 8%, transparent);
+        color: var(--sima-success, #22c55e);
+        border: 1px solid color-mix(in srgb, var(--sima-success, #22c55e) 25%, transparent);
         border-radius: 12px;
         box-shadow: 0 8px 24px rgba(15,23,42,.12);
         font-size: .9rem;
@@ -846,7 +865,7 @@
         .chat-actions button { padding: .3rem .6rem; font-size: .78rem; }
         .stat-chip { padding: .3rem .6rem; font-size: .78rem; }
 
-        .composer { gap: .5rem; }
+        .composer { gap: .5rem; padding-block: .5rem; padding-inline: .75rem; }
         textarea { min-height: 42px; padding: .55rem .7rem; font-size: .9rem; }
         .send { height: 42px; padding: 0 1rem; font-size: .9rem; }
         .hint { display: none; }
@@ -860,7 +879,7 @@
     <div id="auth-screen" class="auth-shell hidden">
         <div class="auth-card">
             <div class="auth-header">
-                <img class="logo" src="/images/brand/mark.svg" alt="">
+                <img class="logo" src="/images/brand/logo-icon.png" alt="">
                 <h1>ورود به دستیار ســـیــمـا</h1>
                 <p>با شماره موبایل وارد شوید</p>
             </div>
@@ -896,7 +915,7 @@
     <div id="jobvision-token-screen" class="auth-shell hidden">
         <div class="auth-card">
             <div class="auth-header">
-                <img class="logo" src="/images/brand/mark.svg" alt="">
+                <img class="logo" src="/images/brand/logo-icon.png" alt="">
                 <h1>تنظیم توکن JobVision</h1>
                 <p>توکنBearer جدید کارفرما JobVision را وارد کنید.</p>
             </div>
@@ -915,7 +934,7 @@
 
     <header>
         <div class="brand" title="دستیار هوش مصنوعی ســـیــمـا — پاسخ‌گویی بر پایه داده‌های آگهی‌های شغلی JobVision">
-            <img class="logo" src="/images/brand/mark.svg" alt="ســـیــمـا">
+                <img class="logo" src="/images/brand/logo-icon.png" alt="ســـیــمـا">
             <span class="brand-word">ســـیــمـا</span>
         </div>
         <div class="header-actions">
@@ -1538,7 +1557,7 @@
         let secondsLeft = 60;
         const timerEl = document.getElementById('otp-timer');
         timerEl.textContent = 'کد بین ۶۰ ثانیه دیگر منقضی می‌شود...';
-        timerEl.style.color = '#4f46e5';
+        timerEl.style.color = 'var(--brand)';
 
         const interval = setInterval(() => {
             secondsLeft--;
@@ -1546,7 +1565,7 @@
             if (secondsLeft <= 0) {
                 clearInterval(interval);
                 timerEl.textContent = 'کد منقضی شد. لطفاً دوباره ارسال کنید.';
-                timerEl.style.color = '#b91c1c';
+                timerEl.style.color = 'var(--error-text)';
             }
         }, 1000);
     }
@@ -1662,6 +1681,13 @@
         const wrapper = document.createElement('div');
         wrapper.className = 'msg ' + role;
 
+        const avatar = document.createElement('div');
+        avatar.className = 'avatar';
+        avatar.textContent = role === 'user' ? 'U' : 'A';
+
+        const msgBody = document.createElement('div');
+        msgBody.className = 'msg-body';
+
         const label = document.createElement('div');
         label.className = 'role';
         label.textContent = role === 'user' ? 'شما' : 'دستیار';
@@ -1732,8 +1758,10 @@
             bubble.appendChild(copyBtn);
         }
 
-        wrapper.appendChild(label);
-        wrapper.appendChild(bubble);
+        msgBody.appendChild(label);
+        msgBody.appendChild(bubble);
+        wrapper.appendChild(avatar);
+        wrapper.appendChild(msgBody);
         messagesEl.appendChild(wrapper);
         scrollToEnd();
 
@@ -1908,6 +1936,13 @@
         wrapper.className = 'msg progress';
         wrapper.id = 'typing';
 
+        const avatar = document.createElement('div');
+        avatar.className = 'avatar';
+        avatar.textContent = 'A';
+
+        const msgBody = document.createElement('div');
+        msgBody.className = 'msg-body';
+
         const label = document.createElement('div');
         label.className = 'role';
         label.textContent = 'وضعیت بررسی';
@@ -1924,8 +1959,10 @@
         status.textContent = message;
         bubble.append(indicator, status);
 
-        wrapper.appendChild(label);
-        wrapper.appendChild(bubble);
+        msgBody.appendChild(label);
+        msgBody.appendChild(bubble);
+        wrapper.appendChild(avatar);
+        wrapper.appendChild(msgBody);
         messagesEl.appendChild(wrapper);
         scrollToEnd();
 
@@ -1949,6 +1986,13 @@
         const wrapper = document.createElement('div');
         wrapper.className = 'msg progress';
         wrapper.id = 'progress-widget-' + Date.now();
+
+        const avatar = document.createElement('div');
+        avatar.className = 'avatar';
+        avatar.textContent = 'A';
+
+        const msgBody = document.createElement('div');
+        msgBody.className = 'msg-body';
 
         const label = document.createElement('div');
         label.className = 'role';
@@ -2030,8 +2074,10 @@
             }
         });
 
-        wrapper.appendChild(label);
-        wrapper.appendChild(bubble);
+        msgBody.appendChild(label);
+        msgBody.appendChild(bubble);
+        wrapper.appendChild(avatar);
+        wrapper.appendChild(msgBody);
         messagesEl.appendChild(wrapper);
         scrollToEnd();
 

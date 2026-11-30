@@ -8,10 +8,14 @@
     <meta name="description" content="ســـیــمـا؛ دستیار هوشمند منابع انسانی، تحلیل داده و اتوماسیون سازمانی.">
     <title>ســـیــمـا — دستیار هوشمند منابع انسانی و تحلیل داده</title>
     <link rel="icon" type="image/svg+xml" href="{{ url('/images/brand/mark.svg') }}">
-    <link rel="icon" type="image/png" sizes="32x32" href="{{ url('/images/brand/icon-32.png') }}">
+    <link rel="icon" type="image/png" sizes="16x16" href="{{ url('/favicon-16x16.png') }}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ url('/favicon-32x32.png') }}">
+    <link rel="icon" type="image/png" sizes="48x48" href="{{ url('/favicon-48x48.png') }}">
+    <link rel="icon" type="image/png" sizes="192x192" href="{{ url('/favicon-192x192.png') }}">
+    <link rel="icon" type="image/png" sizes="512x512" href="{{ url('/favicon-512x512.png') }}">
     <link rel="icon" href="{{ url('/favicon.ico') }}" sizes="any">
-    <link rel="apple-touch-icon" sizes="180x180" href="{{ url('/images/brand/icon-180.png') }}">
-    <link rel="manifest" href="{{ url('/site.webmanifest') }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ url('/apple-touch-icon.png') }}">
+    <link rel="manifest" href="{{ url('/manifest.webmanifest') }}">
     <style>
         :root {
             --brand: #4f46e5;
@@ -725,7 +729,7 @@
     <header class="site-header">
         <div class="container header-inner">
             <a class="brand" href="{{ url('/') }}" aria-label="ســـیــمـا، صفحه اصلی">
-                <img src="{{ url('/images/brand/mark.svg') }}" alt="" width="38" height="38">
+                <img src="{{ url('/images/brand/logo-icon.png') }}" alt="" width="38" height="38">
                 <span class="brand-word">ســـیــمـا</span>
             </a>
 
@@ -963,7 +967,7 @@
     <footer class="site-footer" id="contact">
         <div class="container footer-inner">
             <a class="footer-brand" href="{{ url('/') }}" aria-label="ســـیــمـا، صفحه اصلی">
-                <img src="{{ url('/images/brand/mark.svg') }}" alt="" width="34" height="34">
+                <img src="{{ url('/images/brand/logo-icon.png') }}" alt="" width="34" height="34">
                 <span class="brand-word">ســـیــمـا</span>
             </a>
 
