@@ -228,16 +228,7 @@
 </head>
 <body>
 
-<div class="header">
-    <div class="logo">
-        <img src="/images/brand/logo-icon.png" alt="">
-        <span>مدیریت نگه‌بان‌های چت</span>
-    </div>
-    <nav class="nav">
-        <a href="/chat">گفتگو</a>
-        <a href="/">داشبورد</a>
-    </nav>
-</div>
+@include('admin.partials.nav', ['title' => __('menu.admin_guardrails', [], 'fa')])
 
 <div class="main">
     @if (session('status'))

@@ -1,30 +1,30 @@
 <div class="sima-menu-wrap">
-    <button class="sima-hamburger" id="simaMenuBtn" aria-label="منو" aria-expanded="false" type="button">
+    <button class="sima-hamburger" id="simaMenuBtn" aria-label="{{ __('menu.chat', [], 'fa') }}" aria-expanded="false" type="button">
         <span></span><span></span><span></span>
     </button>
     <div class="sima-menu" id="simaTopMenu">
         @auth
-            <a href="/" data-auth-required>داشبورد</a>
-            <a href="/profile" data-auth-required>پروفایل</a>
-            <a href="/chat" data-auth-required>گفتگو با دستیار</a>
-            <a href="/chat/history" data-auth-required>سوابق گفتگو</a>
+            <a href="{{ route('hr.dashboard') }}">{{ __('menu.dashboard', [], 'fa') }}</a>
+            <a href="/profile">{{ __('menu.profile', [], 'fa') }}</a>
+            <a href="/chat">{{ __('menu.chat', [], 'fa') }}</a>
+            <a href="/chat/history">{{ __('menu.chat_history', [], 'fa') }}</a>
             @can('hr.view')
-                <a href="/hr/kanban" data-auth-required data-permission="hr.view">کانبان کاندیدها</a>
-                <a href="/hr/inbox" data-auth-required data-permission="hr.view">صندوق ورودی</a>
-                <a href="/hr/process-list" data-auth-required data-permission="hr.view">لیست فرآیندها</a>
+                <a href="/hr/kanban" data-permission="hr.view">{{ __('menu.kanban', [], 'fa') }}</a>
+                <a href="/hr/inbox" data-permission="hr.view">{{ __('menu.inbox', [], 'fa') }}</a>
+                <a href="/hr/process-list" data-permission="hr.view">{{ __('menu.process_list', [], 'fa') }}</a>
             @endcan
             @can('admin.access')
-                <a href="/admin/guardrails" data-auth-required data-permission="admin.access">مدیریت قوانین امنیتی</a>
-                <a href="/admin/chat/topics" data-auth-required data-permission="admin.access">مدیریت موضوعات گفتگو</a>
+                <a href="/admin/guardrails" data-permission="admin.access">{{ __('menu.admin_guardrails', [], 'fa') }}</a>
+                <a href="/admin/chat/topics" data-permission="admin.access">{{ __('menu.admin_topics', [], 'fa') }}</a>
             @endcan
         @endauth
         @guest
-            <a href="/chat" data-auth-required>گفتگو با دستیار</a>
+            <a href="/chat" data-auth-required>{{ __('menu.guest_chat', [], 'fa') }}</a>
         @endguest
         <hr>
-        <button class="item" type="button" id="simaOpenVersion">نسخه و تغییرات</button>
+        <button class="item" type="button" id="simaOpenVersion">{{ __('menu.version', [], 'fa') }}</button>
         @auth
-            <a href="#" id="simaLogoutLink">خروج</a>
+            <a href="#" id="simaLogoutLink">{{ __('menu.logout', [], 'fa') }}</a>
         @endauth
         <div class="ver" id="simaVerLabel"></div>
     </div>
