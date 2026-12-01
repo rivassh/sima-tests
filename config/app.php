@@ -153,6 +153,10 @@ return [
     'clarity_enabled' => env('CLARITY_ENABLED', false),
     'clarity_project_id' => env('CLARITY_PROJECT_ID', 'z11bd23vsf'),
 
+    // Frontend mock layer (public/js/mockApi.js). Opt-in only, and forced off in
+    // production so a misconfigured APP_ENV can never serve fixture data to users.
+    'frontend_mocks_enabled' => env('SIMA_USE_MOCKS', false) && ! app()->environment('production'),
+
     'providers' => [
         Illuminate\Auth\AuthServiceProvider::class,
         Illuminate\Broadcasting\BroadcastServiceProvider::class,

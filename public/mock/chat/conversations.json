@@ -1,0 +1,7 @@
+{
+  "data": [
+    { "id": 1, "title": "جستجوی مهندسین مکانیک شورت‌لیست", "last_message_at": "2025-11-28T10:30:00Z", "created_at": "2025-11-28T10:00:00Z", "message_count": 6 },
+    { "id": 2, "title": "خلاصه پرونده پرسنلی", "last_message_at": "2025-11-27T14:15:00Z", "created_at": "2025-11-27T14:00:00Z", "message_count": 3 },
+    { "id": 3, "title": "تحلیل مهارت‌های تیم توسعه", "last_message_at": "2025-11-26T09:00:00Z", "created_at": "2025-11-26T08:45:00Z", "message_count": 4 }
+  ]
+}

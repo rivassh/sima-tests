@@ -1,0 +1,8 @@
+{
+  "data": [
+    { "pm4_request_id": 9001, "assignment_title": "درخواست مرخصی", "assignment_type": "منابع انسانی", "pm4_status": "active", "pm4_sync_status": "synced", "active_task_count": 1, "task_count": 3, "created_at": "2025-11-20" },
+    { "pm4_request_id": 9002, "assignment_title": "درخواست ماموریت", "assignment_type": "اداری", "pm4_status": "completed", "pm4_sync_status": "synced", "active_task_count": 0, "task_count": 2, "created_at": "2025-11-18" },
+    { "pm4_request_id": 9003, "assignment_title": "درخواست خرید تجهیزات", "assignment_type": "تدارکات", "pm4_status": "failed", "pm4_sync_status": "failed", "active_task_count": 0, "task_count": 4, "created_at": "2025-11-10" }
+  ],
+  "meta": { "total": 3, "pending_tasks": 2 }
+}

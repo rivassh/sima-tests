@@ -1,0 +1,17 @@
+{
+  "sources": [
+    { "id": "linkedin", "name": "LinkedIn", "status": "connected", "last_sync": "2025-11-30T08:00:00Z", "profiles_crawled": 1240 },
+    { "id": "job_portal", "name": "پورتال کاریابی", "status": "connected", "last_sync": "2025-11-29T20:00:00Z", "profiles_crawled": 560 },
+    { "id": "referral", "name": "معرفی دوستان", "status": "idle", "last_sync": null, "profiles_crawled": 0 }
+  ],
+  "sync_logs": [
+    { "time": "2025-11-30T08:00:00Z", "source": "linkedin", "level": "info", "message": "۱۲۴۰ پروفایل با موفقیت همگام‌سازی شد." },
+    { "time": "2025-11-30T07:55:00Z", "source": "linkedin", "level": "warn", "message": "۳ پروفایل به دلیل محدودیت دسترسی رد شد." },
+    { "time": "2025-11-29T20:00:00Z", "source": "job_portal", "level": "info", "message": "۵۶۰ رزومه جدید دریافت شد." }
+  ],
+  "crawled_profiles": [
+    { "id": 7001, "full_name": "کامران شریفی", "headline": "Senior Mechanical Engineer", "location": "Tehran, Iran", "source": "linkedin", "matched": true },
+    { "id": 7002, "full_name": "پرستو ملکی", "headline": "Full-Stack Developer", "location": "Isfahan, Iran", "source": "linkedin", "matched": true },
+    { "id": 7003, "full_name": "بابک قاسمی", "headline": "DevOps Engineer", "location": "Shiraz, Iran", "source": "job_portal", "matched": false }
+  ]
+}

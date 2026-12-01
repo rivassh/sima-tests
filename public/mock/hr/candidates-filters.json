@@ -1,0 +1,3 @@
+{
+  "data": { "statuses": ["applied", "reviewed", "shortlisted", "rejected", "hired", "archived"], "sources": ["linkedin", "referral", "job_portal", "crawler"] }
+}

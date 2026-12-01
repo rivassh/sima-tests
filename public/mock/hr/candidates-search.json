@@ -1,0 +1,9 @@
+{
+  "results": [
+    { "id": 5001, "full_name": "محمد توکلی", "email": "mohammad.t@email.com", "phone": "0912-111-2233", "location": "تهران", "source": "linkedin", "skills": ["SolidWorks", "AutoCAD"], "status": "shortlisted", "board_status": "shortlisted", "experience_years": 8, "relevance_score": 0.92 },
+    { "id": 5003, "full_name": "امیر حسینی", "email": "amir.h@email.com", "phone": "0912-333-4455", "location": "شیراز", "source": "linkedin", "skills": ["Python", "Django"], "status": "applied", "board_status": "applied", "experience_years": 4, "relevance_score": 0.81 }
+  ],
+  "total": 2,
+  "source": "elasticsearch",
+  "degraded": false
+}
