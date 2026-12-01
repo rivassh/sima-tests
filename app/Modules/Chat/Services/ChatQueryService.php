@@ -2130,8 +2130,8 @@ class ChatQueryService
             'intent' => $intentName,
             'channel' => 'completions',
             'content_format' => 'markdown',
-            'tool_rounds' => $round,
-            'validation_outcome' => $lastValidationOutcome,
+            'tool_rounds' => 0,
+            'validation_outcome' => 'not_required',
         ]);
                 $this->history->saveContext((int) $conversation->id, [
                     'last_intent' => $intentName,
