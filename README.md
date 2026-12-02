@@ -117,6 +117,7 @@ The PHPUnit configuration uses an in-memory SQLite database for automated tests 
 - [Implementation summary](docs/IMPLEMENTATION_SUMMARY.md) — implementation inventory; not a current verification report
 - [JobVision and LinkedIn capability audit](docs/jobvision_linkedin_bdd_audit.md) — point-in-time findings; revalidate before relying on status claims
 - [JobVision-to-chat data flow](docs/jobvision-chat-data-flow.md) — ingestion, chat retrieval, database inventory, and read-only sync checks
+- [External source data I/O contracts](docs/external-source-data-contracts.md) — per-source authentication, input, output, storage, error, and privacy contracts for JobVision, LinkedIn, ProcessMaker, the LLM adapter, Elasticsearch, and the analytics ETL boundary
 - [Recruiting process](docs/organization/recruiting-process.md) — Persian-language workflow guidance
 - [Leave and attendance](docs/hr/leave-and-attendance.md) — Persian-language HR policy; confirm current policy with HR
 - [Code review standards](docs/engineering/code-review-standards.md) — Persian-language engineering guidance; verify commands against the current environment before running them
