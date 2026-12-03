@@ -258,6 +258,162 @@ class FormAssignmentController extends Controller
     }
 
     /**
+     * Start a ProcessMaker process instance and return the web-entry link.
+     * ProcessMaker-first approach: PM4 owns processes/forms, SIMA only renders via PM4 APIs.
+     *
+     * @OA\Post(
+     *     path="/api/v1/hr/processes/{processId}/start",
+     *     tags={"HR Form Assignments"},
+     *     summary="Start PM4 process and return web-entry link",
+     *     description="Start a ProcessMaker 4 process instance and return the web-entry link for the employee to complete the form.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="processId",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string", enum={"req1", "req2"})
+     *     ),
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Process started successfully",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=400, description="Invalid processId"),
+     *     @OA\Response(response=401, description="Unauthenticated"),
+     *     @OA\Response(response=502, description="ProcessMaker unavailable")
+     * )
+     */
+    public function start(Request $request, string $processId): JsonResponse
+    {
+        if (!config('processmaker.enabled')) {
+            return response()->json([
+                'message' => 'ProcessMaker integration is disabled.',
+                'link' => null,
+            ], 503);
+        }
+
+        $processes = config('processmaker.process_ids', []);
+        if (!isset($processes[$processId])) {
+            return response()->json([
+                'message' => 'Invalid process ID.',
+            ], 400);
+        }
+
+        $processConfig = $processes[$processId];
+        $pmProcessId = $processConfig['process_id'] ?? null;
+        $startEventNodeId = $processConfig['start_event_node_id'] ?? null;
+        $label = $processConfig['label'] ?? '';
+
+        if (!$pmProcessId || !$startEventNodeId) {
+            return response()->json([
+                'message' => 'Process configuration incomplete.',
+            ], 400);
+        }
+
+        $user = $request->user();
+        $variables = [
+            'user_id' => $user->id,
+            'user_name' => $user->name,
+            'user_email' => $user->email,
+            'process_type' => $processId,
+            'initiated_at' => now()->toISOString(),
+            'initiated_by' => $user->id,
+        ];
+
+        $workflow = app(\App\Services\Integration\WorkflowAdapterInterface::class);
+        $result = $workflow->startProcess($pmProcessId, $startEventNodeId, $variables);
+
+        if (!$result['success']) {
+            Log::error('ProcessMaker startProcess failed', [
+                'process_id' => $pmProcessId,
+                'start_event_node_id' => $startEventNodeId,
+                'error' => $result['error'] ?? 'Unknown error',
+                'user_id' => $user->id,
+            ]);
+
+            return response()->json([
+                'message' => 'ProcessMaker unavailable: '.($result['error'] ?? 'Unknown error'),
+            ], 502);
+        }
+
+        $requestId = $result['request_id'] ?? null;
+        $webEntryUrl = config('processmaker.web_entry_url', '{base_url}/requests/{requestId}');
+        $link = str_replace(
+            ['{base_url}', '{requestId}'],
+            [config('processmaker.base_url'), $requestId],
+            $webEntryUrl
+        );
+
+        Log::info('FormAssignment: completion link sent (PM4)', [
+            'assignment_id' => null,
+            'assignment_title' => $label,
+            'user_id' => $user->id,
+            'user_name' => $user->name,
+            'completion_link' => $link,
+            'pm4_request_id' => $requestId,
+            'pm4_process_id' => $pmProcessId,
+        ]);
+
+        return response()->json([
+            'message' => 'درخواست در فرآیندمهکر ایجاد شد.',
+            'link' => $link,
+            'request_id' => $requestId,
+        ]);
+    }
+
+    /**
+     * Get available ProcessMaker process definitions for the dropdown.
+     *
+     * @OA\Get(
+     *     path="/api/v1/hr/processes",
+     *     tags={"HR Form Assignments"},
+     *     summary="List available PM4 processes",
+     *     description="Returns the list of ProcessMaker process definitions from config for the frontend dropdown.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Response(
+     *         response=200,
+     *         description="List of available processes",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=401, description="Unauthenticated")
+     * )
+     */
+    public function processes(Request $request): JsonResponse
+    {
+        if (!config('processmaker.enabled')) {
+            return response()->json([
+                'data' => [],
+            ]);
+        }
+
+        $processes = config('processmaker.process_ids', []);
+        $data = [];
+
+        foreach ($processes as $key => $config) {
+            $pmProcessId = $config['process_id'] ?? null;
+            $startEventNodeId = $config['start_event_node_id'] ?? null;
+            $label = $config['label'] ?? '';
+
+            if ($pmProcessId && $startEventNodeId) {
+                $data[] = [
+                    'key' => $key,
+                    'label' => $label,
+                    'process_id' => $pmProcessId,
+                    'start_event_node_id' => $startEventNodeId,
+                ];
+            }
+        }
+
+        return response()->json([
+            'data' => $data,
+        ]);
+    }
+
+    /**
      * List submissions for a form assignment.
      *
      * @OA\Get(

@@ -7,7 +7,7 @@ namespace Tests\Feature;
 use Tests\TestCase;
 
 /**
- * ProcessMaker V4 configuration (task-wbs-002)
+ * ProcessMaker V4 configuration (task-wbs-002 + task-wbs-061)
  *
  * Verifies that the ProcessMaker integration env settings are properly
  * configured from the client-provided credentials template:
@@ -16,7 +16,7 @@ use Tests\TestCase;
  *  - .env.testing pins deterministic defaults so the config layer is
  *    testable without a live PM4 instance.
  *  - config('processmaker.*') resolves with safe defaults (disabled,
- *    retry policy present, user_map is an array).
+ *    retry policy present, user_map is an array, process_ids has per-process objects).
  */
 class ProcessMakerConfigTest extends TestCase
 {
@@ -30,6 +30,8 @@ class ProcessMakerConfigTest extends TestCase
         'PROCESSMAKER_RETRY_SLEEP',
         'PROCESSMAKER_REQ1_PROCESS_ID',
         'PROCESSMAKER_REQ2_PROCESS_ID',
+        'PROCESSMAKER_REQ1_START_EVENT_NODE_ID',
+        'PROCESSMAKER_REQ2_START_EVENT_NODE_ID',
         'PROCESSMAKER_USER_MAP',
         'PROCESSMAKER_ENABLED',
     ];
@@ -58,6 +60,8 @@ class ProcessMakerConfigTest extends TestCase
         $contents = (string) file_get_contents($path);
 
         $this->assertStringContainsString('PROCESSMAKER_BASE_URL=', $contents);
+        $this->assertStringContainsString('PROCESSMAKER_REQ1_START_EVENT_NODE_ID=', $contents);
+        $this->assertStringContainsString('PROCESSMAKER_REQ2_START_EVENT_NODE_ID=', $contents);
         $this->assertStringContainsString('PROCESSMAKER_ENABLED=false', $contents);
     }
 
@@ -67,5 +71,8 @@ class ProcessMakerConfigTest extends TestCase
         $this->assertNotEmpty(config('processmaker.base_url'), 'A base_url default must be present.');
         $this->assertSame(3, (int) config('processmaker.retry.times'));
         $this->assertIsArray(config('processmaker.user_map'));
+        $this->assertIsArray(config('processmaker.process_ids'));
+        $this->assertArrayHasKey('req1', config('processmaker.process_ids'));
+        $this->assertArrayHasKey('req2', config('processmaker.process_ids'));
     }
 }
