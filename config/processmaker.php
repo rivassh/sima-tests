@@ -25,8 +25,16 @@ return [
     ],
 
     'process_ids' => [
-        'req1' => env('PROCESSMAKER_REQ1_PROCESS_ID'),
-        'req2' => env('PROCESSMAKER_REQ2_PROCESS_ID'),
+        'req1' => [
+            'process_id' => env('PROCESSMAKER_REQ1_PROCESS_ID'),
+            'start_event_node_id' => env('PROCESSMAKER_REQ1_START_EVENT_NODE_ID'),
+            'label' => 'درخواست اطلاعات کارمندی HRIS',
+        ],
+        'req2' => [
+            'process_id' => env('PROCESSMAKER_REQ2_PROCESS_ID'),
+            'start_event_node_id' => env('PROCESSMAKER_REQ2_START_EVENT_NODE_ID'),
+            'label' => 'درخواست تکمیل پرونده پرسنلی',
+        ],
     ],
 
     /**

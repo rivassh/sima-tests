@@ -257,49 +257,50 @@
 
     async function loadAssignments() {
         try {
-            const resp = await fetch('/api/v1/hr/form-assignments?status=active&per_page=100', {
+            // Load ProcessMaker process definitions from config
+            const resp = await fetch('/api/v1/hr/processes', {
                 credentials: 'same-origin',
                 headers: { Accept: 'application/json' },
             });
-            if (!resp.ok) throw new Error('خطا در دریافت فرم‌ها.');
+            if (!resp.ok) throw new Error('خطا در دریافت فرآیندها.');
 
             const payload = await resp.json();
-            const assignments = payload.data || [];
+            const processes = payload.data || [];
             const select = document.getElementById('assignmentSelect');
 
             // Keep the placeholder option
-            select.innerHTML = '<option value="">انتخاب فرم...</option>';
+            select.innerHTML = '<option value="">انتخاب فرآیند...</option>';
 
-            assignments.forEach((a) => {
+            processes.forEach((p) => {
                 const option = document.createElement('option');
-                option.value = a.id;
-                option.textContent = a.title || 'بدون عنوان';
+                option.value = p.key; // 'req1' or 'req2'
+                option.textContent = p.label || 'بدون عنوان';
                 select.appendChild(option);
             });
 
-            if (assignments.length === 0) {
+            if (processes.length === 0) {
                 const option = document.createElement('option');
                 option.value = '';
-                option.textContent = 'فارم فعال یافت نشد';
+                option.textContent = 'فرآیند فعالی یافت نشد';
                 option.disabled = true;
                 select.appendChild(option);
             }
         } catch (error) {
             const select = document.getElementById('assignmentSelect');
-            select.innerHTML = '<option value="">خطا در بارگذاری فرم‌ها</option>';
+            select.innerHTML = '<option value="">خطا در بارگذاری فرآیندها</option>';
             select.disabled = true;
         }
     }
 
     async function sendLink() {
         const select = document.getElementById('assignmentSelect');
-        const assignmentId = select.value;
+        const processId = select.value;
         const result = document.getElementById('sendLinkResult');
         const output = document.getElementById('sendLinkOutput');
         const btn = document.getElementById('sendLinkBtn');
 
-        if (!assignmentId) {
-            result.textContent = 'لطفاً فرم را انتخاب کنید.';
+        if (!processId) {
+            result.textContent = 'لطفاً فرآیند را انتخاب کنید.';
             result.style.color = 'var(--danger)';
             return;
         }
@@ -310,7 +311,7 @@
         output.style.display = 'none';
 
         try {
-            const resp = await fetch(`/api/v1/hr/form-assignments/${encodeURIComponent(assignmentId)}/send`, {
+            const resp = await fetch(`/api/v1/hr/processes/${encodeURIComponent(processId)}/start`, {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: {
@@ -318,15 +319,15 @@
                     'Content-Type': 'application/json',
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '',
                 },
-                body: JSON.stringify({ user_id: userId }),
+                body: JSON.stringify({}),
             });
 
             if (resp.status === 403) throw new Error('دسترسی برای ارسال لینک مجاز نیست.');
-            if (!resp.ok) throw new Error('خطا در ارسال لینک تکمیل.');
+            if (!resp.ok) throw new Error('خطا در ایجاد فرآیند در فرآیندمهکر.');
 
             const data = await resp.json();
 
-            result.textContent = data.message ?? 'ارسال با موفقیت انجام شد.';
+            result.textContent = data.message ?? 'درخواست با موفقیت ایجاد شد.';
             result.style.color = 'var(--success)';
 
             output.style.display = 'block';

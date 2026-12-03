@@ -134,7 +134,12 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::put('form-assignments/{id}', [FormAssignmentController::class, 'update']);
             Route::delete('form-assignments/{id}', [FormAssignmentController::class, 'destroy']);
             Route::post('form-assignments/{id}/assign', [FormAssignmentController::class, 'assign']);
+            // SIMA-owned forms (checklist, structured) - legacy send endpoint
             Route::post('form-assignments/{id}/send', [FormAssignmentController::class, 'send']);
+            // ProcessMaker-first: list available PM4 processes
+            Route::get('processes', [FormAssignmentController::class, 'processes']);
+            // ProcessMaker-first: start PM4 process and return web-entry link
+            Route::post('processes/{processId}/start', [FormAssignmentController::class, 'start']);
             Route::get('form-assignments/{id}/submissions', [FormAssignmentController::class, 'submissions']);
             Route::get('form-assignments/{id}/stats', [FormAssignmentController::class, 'stats']);
 
