@@ -26,6 +26,38 @@ This repository is a Laravel 13 application with supporting services for Postgre
 
 Feature maturity varies by module. The supplementary documents below include an implementation inventory and point-in-time audit findings; verify them against the current code before relying on their status claims.
 
+## External Source Data I/O Contracts
+
+SIMA ingests data from external talent and job sources and persists normalized records to its own data stores. The following contracts define the boundaries between external providers and SIMA's internal storage.
+
+### Supported External Sources
+
+| Source | Type | Purpose | Protocol | Auth |
+|--------|------|---------|----------|------|
+| JobVision | Job-post API | Crawl job postings from employer API | HTTPS REST (POST) | Bearer token |
+| LinkedIn | Profile API | Candidate profile enrichment | HTTPS REST | `li_at` cookie |
+| Jobinja | Candidate API | Candidate search and listing | HTTPS REST (GET) | None (public endpoint) |
+
+### Data Flow
+
+```
+External API → Crawler Client → Normalizer → Collection Service → PostgreSQL
+                              ↑                                              ↓
+                              │                                          Chat/RAG
+                              │                                              ↑
+                              └───────────── Retrieval ← PromptBuilder ← LLM ┘
+```
+
+1. **Ingestion**: Crawler clients fetch raw data from external APIs. Each client handles authentication, pagination, and rate limiting.
+2. **Normalization**: Raw API responses are mapped to SIMA's canonical field schema (title, company, location, description, skills, experience, status, etc.).
+3. **Storage**: Normalized records are upserted into PostgreSQL tables (`job_posts`, `candidates`) keyed by `external_id` + `source`.
+4. **Retrieval**: Chat and search queries read from PostgreSQL via table-backed collections; results are ranked and passed to the LLM as context.
+5. **Response**: LLM answers are persisted in `chat_conversations` and `chat_messages`.
+
+### Source Contract Details
+
+See [`docs/external-source-data-contracts.md`](docs/external-source-data-contracts.md) for per-source input/output schemas, authentication requirements, error handling rules, and validation criteria.
+
 ## Stack
 
 - Laravel 13 / PHP 8.3
