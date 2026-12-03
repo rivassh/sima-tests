@@ -258,6 +258,9 @@ class ChatController extends Controller
                 $structuredValidator = app(StructuredOutputValidator::class);
                 $guardedStream = $structuredValidator->validate($guardedStream);
 
+                // Record estimated token usage against the daily budget.
+                $costGuard->recordUsage($request, $costGuard->estimateTokens($request));
+
                 return response()->stream(function () use ($guardedStream) {
                     foreach ($guardedStream as $event) {
                         echo "event: {$event['event']}\n";
@@ -350,24 +353,29 @@ class ChatController extends Controller
                 }
             }
 
-            try {
-                set_time_limit(180);
+                try {
+                    set_time_limit(180);
 
-                return $this->chatService->completeWithTools(
-                    messages: $messages,
-                    model: $validated['model'] ?? 'youse',
-                    temperature: $validated['temperature'] ?? 0.7,
-                    maxTokens: $validated['max_tokens'] ?? config('llm.max_tokens'),
-                    tools: $tools,
-                    maxToolRounds: (int) config('chat.tools.max_rounds', 3),
-                    conversationId: $conversationId,
-                    guestUuid: $guestUuid,
-                    userId: $this->resolveUserId($request),
-                    toolChoice: $validated['tool_choice'] ?? null,
-                    contextCollection: $validated['context_collection'] ?? null,
-                    topicSlug: $topicSlug,
-                );
-            } catch (\Throwable $e) {
+                    $response = $this->chatService->completeWithTools(
+                        messages: $messages,
+                        model: $validated['model'] ?? 'youse',
+                        temperature: $validated['temperature'] ?? 0.7,
+                        maxTokens: $validated['max_tokens'] ?? config('llm.max_tokens'),
+                        tools: $tools,
+                        maxToolRounds: (int) config('chat.tools.max_rounds', 3),
+                        conversationId: $conversationId,
+                        guestUuid: $guestUuid,
+                        userId: $this->resolveUserId($request),
+                        toolChoice: $validated['tool_choice'] ?? null,
+                        contextCollection: $validated['context_collection'] ?? null,
+                        topicSlug: $topicSlug,
+                    );
+
+                    // Record estimated token usage against the daily budget.
+                    $costGuard->recordUsage($request, $costGuard->estimateTokens($request));
+
+                    return $response;
+                } catch (\Throwable $e) {
                 $this->persistError($conversationId, $messageUuid, 'tool_error', $e->getMessage(), [
                     'model' => $validated['model'] ?? 'youse',
                 ]);
@@ -423,7 +431,7 @@ class ChatController extends Controller
             return $this->streamStaticResponse($faqMatch['answer']);
         }
 
-        return $this->chatService->complete(
+        $response = $this->chatService->complete(
             messages: $messages,
             model: $validated['model'] ?? 'youse',
             temperature: $validated['temperature'] ?? 0.7,
@@ -436,6 +444,11 @@ class ChatController extends Controller
             toolChoice: $validated['tool_choice'] ?? null,
             topicSlug: $topicSlug,
         );
+
+        // Record estimated token usage against the daily budget.
+        $costGuard->recordUsage($request, $costGuard->estimateTokens($request));
+
+        return $response;
     }
 
     /**
