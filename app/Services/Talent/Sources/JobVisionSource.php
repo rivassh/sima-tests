@@ -31,7 +31,7 @@ class JobVisionSource implements CandidateSourceInterface
 
         return [
             'external_id' => (string) ($rawPayload['candidate_id'] ?? $personalInfo['external_id'] ?? $rawPayload['external_id'] ?? ''),
-            'full_name' => (string) ($personalInfo['full_name'] ?? $personalInfo['name'] ?? $rawPayload['full_name'] ?? ''),
+            'full_name' => (string) ($personalInfo['full_name'] ?? $personalInfo['name'] ?? $rawPayload['profile']['full_name'] ?? $rawPayload['profile']['name'] ?? $rawPayload['full_name'] ?? $rawPayload['name'] ?? ''),
             'skills' => $this->normalizeSkills($skills),
             'experience' => $this->normalizeExperience($workHistory),
             'education' => $this->normalizeEducation($educationHistory),
