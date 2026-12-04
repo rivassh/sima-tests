@@ -2,6 +2,7 @@
 
 namespace App\Console;
 
+use App\Console\Scheduling\TalentScheduleRegistrar;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
 
@@ -32,6 +33,9 @@ class Kernel extends ConsoleKernel
         $schedule->command('chat:index candidates')
             ->everyTenMinutes()
             ->runInBackground();
+
+        // Talent profile ingestion (rate-limited, cached)
+        TalentScheduleRegistrar::register($schedule);
     }
 
     /**
