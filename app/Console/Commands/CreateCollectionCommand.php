@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 
 class CreateCollectionCommand extends Command
 {
-    protected $signature = 'collections:create {name? : The collection key (auto-slugged if omitted)} {--write|w : Write directly to config/collections.php} {--external : Create an off-repo collection (data files outside git)} {--source-root= : Root directory for external collections (defaults to SIMA_COLLECTIONS_ROOT env or storage/collections)}';
+    protected $signature = 'collections:create {name? : The collection key (auto-slugged if omitted)} {--write : Write directly to config/collections.php} {--external : Create an off-repo collection (data files outside git)} {--source-root= : Root directory for external collections (defaults to SIMA_COLLECTIONS_ROOT env or storage/collections)}';
 
     protected $description = 'Interactively create a chat collection and store it in the collections table and config/collections.php';
 
@@ -60,6 +60,7 @@ class CreateCollectionCommand extends Command
             $this->warn("Data files for '{$name}' live outside the repo at {$sourceDir}.");
             $this->warn("Add '{$sourceRoot}' to .gitignore if you haven't already.");
         } else {
+            $sourceDir = null;
             $sourceType = $this->choice('Source type', ['table', 'files'], 'table');
             if (! in_array($sourceType, ['table', 'files'], true)) {
                 $this->error('Source type must be one of: table, files.');
