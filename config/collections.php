@@ -185,4 +185,68 @@ return [
         'doc_type' => 'document',
         'enabled' => true,
     ],
+    'test-engineering-docs' => [
+        'label' => 'Engineering Docs',
+        'description' => 'Engineering documentation',
+        'source_type' => 'table',
+        'source_table' => 'users',
+        'source_dir' => NULL,
+        'text_columns' => array (
+  0 => 'name',
+  1 => 'email',
+),
+        'display_columns' => array (
+  0 => 'name',
+  1 => 'email',
+),
+        'label_column' => 'name',
+        'doc_type' => 'document',
+        'enabled' => true,
+    ],
+    'test-my-docs' => [
+        'label' => 'My Docs',
+        'description' => NULL,
+        'source_type' => 'table',
+        'source_table' => 'users',
+        'source_dir' => NULL,
+        'text_columns' => array (
+  0 => 'name',
+),
+        'display_columns' => array (
+),
+        'label_column' => 'id',
+        'doc_type' => 'document',
+        'enabled' => true,
+    ],
+    'test-revisit' => [
+        'label' => 'Revisited Collection',
+        'description' => NULL,
+        'source_type' => 'table',
+        'source_table' => 'users',
+        'source_dir' => NULL,
+        'text_columns' => array (
+  0 => 'name',
+),
+        'display_columns' => array (
+),
+        'label_column' => 'name',
+        'doc_type' => 'document',
+        'enabled' => true,
+    ],
+    'test-file-docs' => [
+        'label' => 'File Docs',
+        'description' => 'Docs loaded from files',
+        'source_type' => 'files',
+        'source_table' => NULL,
+        'source_dir' => 'docs/test-file-docs',
+        'text_columns' => array (
+  0 => 'content',
+),
+        'display_columns' => array (
+),
+        'label_column' => 'title',
+        'doc_type' => 'document',
+        'enabled' => true,
+    ],
+
 ];
