@@ -221,7 +221,7 @@ class ChatController extends Controller
                 set_time_limit(180);
                 if (! empty($tools)) {
                     $streamGenerator = $this->chatService->completeWithToolsStreaming(
-                        messages: $messages,
+                        messages: $validated['messages'],
                         model: $validated['model'] ?? 'youse',
                         temperature: $validated['temperature'] ?? 0.7,
                         maxTokens: $validated['max_tokens'] ?? config('llm.max_tokens'),
@@ -236,7 +236,7 @@ class ChatController extends Controller
                     );
                 } else {
                     $streamGenerator = $this->chatService->completeStream(
-                        messages: $messages,
+                        messages: $validated['messages'],
                         model: $validated['model'] ?? 'youse',
                         temperature: $validated['temperature'] ?? 0.7,
                         maxTokens: $validated['max_tokens'] ?? config('llm.max_tokens'),
@@ -328,7 +328,7 @@ class ChatController extends Controller
             if (empty($tools)) {
                 try {
                     return $this->chatService->complete(
-                        messages: $messages,
+                        messages: $validated['messages'],
                         model: $validated['model'] ?? 'youse',
                         temperature: $validated['temperature'] ?? 0.7,
                         maxTokens: $validated['max_tokens'] ?? config('llm.max_tokens'),
@@ -354,7 +354,7 @@ class ChatController extends Controller
                 set_time_limit(180);
 
                 return $this->chatService->completeWithTools(
-                    messages: $messages,
+                    messages: $validated['messages'],
                     model: $validated['model'] ?? 'youse',
                     temperature: $validated['temperature'] ?? 0.7,
                     maxTokens: $validated['max_tokens'] ?? config('llm.max_tokens'),
@@ -387,7 +387,7 @@ class ChatController extends Controller
         }
 
         return $this->chatService->complete(
-            messages: $messages,
+            messages: $validated['messages'],
             model: $validated['model'] ?? 'youse',
             temperature: $validated['temperature'] ?? 0.7,
             maxTokens: $validated['max_tokens'] ?? config('llm.max_tokens'),
@@ -845,7 +845,7 @@ class ChatController extends Controller
         ]);
 
         return $this->chatService->completeWithCollection(
-            messages: $messages,
+            messages: $validated['messages'],
             model: $validated['model'] ?? 'youse',
             collectionName: $validated['collection_id'],
             topK: $validated['top_k'],
