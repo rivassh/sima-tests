@@ -122,4 +122,20 @@ interface ElasticsearchClientInterface
      * @return mixed
      */
     public function getClient(): mixed;
+
+    /**
+     * Resolve an index suffix (e.g. `candidates`) to the fully-qualified index
+     * name using the configured prefix (e.g. `sima_candidates`).
+     *
+     * @param string $suffix Logical index name, without prefix
+     * @return string
+     */
+    public function resolveIndex(string $suffix = ''): string;
+
+    /**
+     * Get the adapter configuration (hosts, index_prefix, ...).
+     *
+     * @return array<string, mixed>
+     */
+    public function getConfig(): array;
 }

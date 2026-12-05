@@ -6,7 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Modules\HR\Models\Department;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use OpenApi\Annotations as OA;
 
+/**
+ * @OA\Tag(
+ *     name="HR",
+ *     description="Human Resources — departments, candidates, jobs, form assignments"
+ * )
+ */
 class DepartmentController extends Controller
 {
     /**
@@ -14,6 +21,19 @@ class DepartmentController extends Controller
      *
      * @param Request $request
      * @return JsonResponse
+     *
+     * @OA\Get(
+     *     path="/api/v1/hr/departments",
+     *     tags={"HR"},
+     *     summary="List departments",
+     *     description="Display a listing of departments.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Response(
+     *         response=200,
+     *         description="Departments list",
+     *         @OA\JsonContent(type="object")
+     *     )
+     * )
      */
     public function index(Request $request): JsonResponse
     {
@@ -45,6 +65,36 @@ class DepartmentController extends Controller
      *
      * @param Request $request
      * @return JsonResponse
+     *
+     * @OA\Post(
+     *     path="/api/v1/hr/departments",
+     *     tags={"HR"},
+     *     summary="Create department",
+     *     description="Store a newly created department.",
+     *     security={{"sanctum":{}}},
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(
+     *             required={"name"},
+     *             @OA\Property(property="name", type="string", example="Engineering"),
+     *             @OA\Property(property="code", type="string", example="ENG"),
+     *             @OA\Property(property="description", type="string"),
+     *             @OA\Property(property="parent_id", type="string"),
+     *             @OA\Property(property="manager_id", type="string"),
+     *             @OA\Property(property="location", type="string", example="Tehran"),
+     *             @OA\Property(property="budget", type="number", format="float"),
+     *             @OA\Property(property="headcount", type="integer"),
+     *             @OA\Property(property="type", type="string", example="department"),
+     *             @OA\Property(property="is_active", type="boolean", example=true)
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=201,
+     *         description="Department created",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=422, description="Validation error")
+     * )
      */
     public function store(Request $request): JsonResponse
     {
@@ -74,6 +124,26 @@ class DepartmentController extends Controller
      *
      * @param string $id
      * @return JsonResponse
+     *
+     * @OA\Get(
+     *     path="/api/v1/hr/departments/{id}",
+     *     tags={"HR"},
+     *     summary="Get department",
+     *     description="Display the specified department.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string", example="550e8400-e29b-41d4-a716-446655440000")
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Department",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=404, description="Department not found")
+     * )
      */
     public function show(string $id): JsonResponse
     {
@@ -99,6 +169,31 @@ class DepartmentController extends Controller
      * @param Request $request
      * @param string $id
      * @return JsonResponse
+     *
+     * @OA\Put(
+     *     path="/api/v1/hr/departments/{id}",
+     *     tags={"HR"},
+     *     summary="Update department",
+     *     description="Update the specified department.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string")
+     *     ),
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Department updated",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=404, description="Department not found"),
+     *     @OA\Response(response=422, description="Validation error")
+     * )
      */
     public function update(Request $request, string $id): JsonResponse
     {
@@ -163,6 +258,26 @@ class DepartmentController extends Controller
      *
      * @param int $id
      * @return JsonResponse
+     *
+     * @OA\Delete(
+     *     path="/api/v1/hr/departments/{id}",
+     *     tags={"HR"},
+     *     summary="Delete department",
+     *     description="Remove the specified department.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string")
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Department deleted",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=404, description="Department not found")
+     * )
      */
     public function destroy(int $id): JsonResponse
     {
@@ -188,6 +303,21 @@ class DepartmentController extends Controller
      * Get organizational tree.
      *
      * @return JsonResponse
+     *
+     * @OA\Get(
+     *     path="/api/v1/hr/departments/tree",
+     *     tags={"HR"},
+     *     summary="Department tree",
+     *     description="Get organizational tree of departments.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Response(
+     *         response=200,
+     *         description="Department tree",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="data", type="array", @OA\Items(type="object"))
+     *         )
+     *     )
+     * )
      */
     public function tree(): JsonResponse
     {
@@ -222,6 +352,28 @@ class DepartmentController extends Controller
      *
      * @param int $id
      * @return JsonResponse
+     *
+     * @OA\Get(
+     *     path="/api/v1/hr/departments/{id}/employees",
+     *     tags={"HR"},
+     *     summary="Get department employees",
+     *     description="Get employees of a department.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string", example="550e8400-e29b-41d4-a716-446655440000")
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Department employees",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="data", type="array", @OA\Items(type="object"))
+     *         )
+     *     ),
+     *     @OA\Response(response=404, description="Department not found")
+     * )
      */
     public function employees(int $id): JsonResponse
     {
@@ -248,6 +400,28 @@ class DepartmentController extends Controller
      *
      * @param int $id
      * @return JsonResponse
+     *
+     * @OA\Get(
+     *     path="/api/v1/hr/departments/{id}/budget-history",
+     *     tags={"HR"},
+     *     summary="Department budget history",
+     *     description="Get department budget history.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string", example="550e8400-e29b-41d4-a716-446655440000")
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Budget history",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="data", type="object")
+     *         )
+     *     ),
+     *     @OA\Response(response=404, description="Department not found")
+     * )
      */
     public function budgetHistory(int $id): JsonResponse
     {
@@ -269,6 +443,21 @@ class DepartmentController extends Controller
      * Get statistics by department.
      *
      * @return JsonResponse
+     *
+     * @OA\Get(
+     *     path="/api/v1/hr/departments/stats",
+     *     tags={"HR"},
+     *     summary="Department statistics",
+     *     description="Get statistics by department.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Response(
+     *         response=200,
+     *         description="Department statistics",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="data", type="array", @OA\Items(type="object"))
+     *         )
+     *     )
+     * )
      */
     public function statsByDepartment(): JsonResponse
     {

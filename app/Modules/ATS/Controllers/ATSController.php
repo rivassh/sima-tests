@@ -15,6 +15,7 @@ use App\Modules\ATS\Services\Screening\ScreeningOrchestrator;
 use App\Modules\ATS\Services\Shortlist\ShortlistGenerator;
 use App\Modules\ATS\Services\Crawlers\CrawlerOrchestrator;
 use App\Modules\ATS\Services\Shortlist\ShortlistItem;
+use OpenApi\Annotations as OA;
 
 /**
  * ATS (Applicant Tracking System) Controller.
@@ -22,7 +23,12 @@ use App\Modules\ATS\Services\Shortlist\ShortlistItem;
  * Provides API endpoints for job post management, candidate screening,
  * and executive shortlist generation.
  *
- * @package App\Modules\ATS\Controllers
+ * @OA\Tag(
+ *     name="ATS",
+ *     description="Applicant Tracking System — job posts, applications, screening, shortlists"
+ * )
+ *
+ * @package App\Modules\ATS/Controllers
  */
 class ATSController extends Controller
 {
@@ -45,6 +51,35 @@ class ATSController extends Controller
      *
      * @param Request $request HTTP request
      * @return JsonResponse JSON response with created job post
+     *
+     * @OA\Post(
+     *     path="/api/v1/ats/job-posts",
+     *     tags={"ATS"},
+     *     summary="Create job post",
+     *     description="Create a new job post.",
+     *     security={{"sanctum":{}}},
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(
+     *             required={"title"},
+     *             @OA\Property(property="title", type="string", example="Senior Backend Engineer"),
+     *             @OA\Property(property="description", type="string"),
+     *             @OA\Property(property="requirements", type="array",
+ *                 @OA\Items(type="string")
+ *             ),
+     *             @OA\Property(property="department", type="string", example="Engineering"),
+     *             @OA\Property(property="location", type="string", example="Tehran, Iran"),
+     *             @OA\Property(property="employment_type", type="string", example="full-time"),
+     *             @OA\Property(property="openings", type="integer", example=2)
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Job post created",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=422, description="Validation error")
+     * )
      */
     public function createJobPost(Request $request): JsonResponse
     {
@@ -93,6 +128,26 @@ class ATSController extends Controller
      *
      * @param string $id Job post UUID
      * @return JsonResponse JSON response with job post
+     *
+     * @OA\Get(
+     *     path="/api/v1/ats/job-posts/{id}",
+     *     tags={"ATS"},
+     *     summary="Get job post",
+     *     description="Get a job post by ID.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string", example="550e8400-e29b-41d4-a716-446655440000")
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Job post",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=404, description="Job post not found")
+     * )
      */
     public function getJobPost(string $id): JsonResponse
     {
@@ -117,6 +172,26 @@ class ATSController extends Controller
      *
      * @param string $id Job post UUID
      * @return JsonResponse JSON response with applications
+     *
+     * @OA\Get(
+     *     path="/api/v1/ats/job-posts/{id}/applications",
+     *     tags={"ATS"},
+     *     summary="List applications",
+     *     description="List applications for a job post.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string", example="550e8400-e29b-41d4-a716-446655440000")
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Applications",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=404, description="Job post not found")
+     * )
      */
     public function listApplications(string $id): JsonResponse
     {
@@ -147,6 +222,39 @@ class ATSController extends Controller
      * @param Request $request HTTP request
      * @param string $applicationId Application UUID
      * @return JsonResponse JSON response with screening results
+     *
+     * @OA\Post(
+     *     path="/api/v1/ats/job-posts/{id}/screen/{applicationId}",
+     *     tags={"ATS"},
+     *     summary="Screen application",
+     *     description="Screen a specific candidate application for a job post.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string", example="550e8400-e29b-41d4-a716-446655440000")
+     *     ),
+     *     @OA\Parameter(
+     *         name="applicationId",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string", example="550e8400-e29b-41d4-a716-446655440000")
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Screening results",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="success", type="boolean", example=true),
+     *             @OA\Property(property="application_id", type="string"),
+     *             @OA\Property(property="candidate_id", type="string"),
+     *             @OA\Property(property="screening_score", type="number", format="float"),
+     *             @OA\Property(property="verdicts", type="array", @OA\Items(type="object")),
+     *             @OA\Property(property="reasoning", type="string")
+     *         )
+     *     ),
+     *     @OA\Response(response=404, description="Application or job post not found")
+     * )
      */
     public function screenApplication(Request $request, string $applicationId): JsonResponse
     {
@@ -195,6 +303,30 @@ class ATSController extends Controller
      * @param Request $request HTTP request
      * @param string $jobPostId Job post UUID
      * @return JsonResponse JSON response with all screening results
+     *
+     * @OA\Post(
+     *     path="/api/v1/ats/job-posts/{id}/screen-all",
+     *     tags={"ATS"},
+     *     summary="Screen all candidates",
+     *     description="Screen all candidates for a job post.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string", example="550e8400-e29b-41d4-a716-446655440000")
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="All screening results",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="success", type="boolean", example=true),
+     *             @OA\Property(property="results", type="array", @OA\Items(type="object")),
+     *             @OA\Property(property="total_screened", type="integer")
+     *         )
+     *     ),
+     *     @OA\Response(response=404, description="Job post not found")
+     * )
      */
     public function screenAllCandidates(Request $request, string $jobPostId): JsonResponse
     {
@@ -248,6 +380,34 @@ class ATSController extends Controller
      * @param Request $request HTTP request
      * @param string $jobPostId Job post UUID
      * @return JsonResponse JSON response with shortlist
+     *
+     * @OA\Post(
+     *     path="/api/v1/ats/job-posts/{id}/shortlist",
+     *     tags={"ATS"},
+     *     summary="Generate shortlist",
+     *     description="Generate executive shortlist for a job post.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string", example="550e8400-e29b-41d4-a716-446655440000")
+     *     ),
+     *     @OA\RequestBody(
+     *         @OA\JsonContent(
+     *             @OA\Property(property="limit", type="integer", minimum=1, maximum=20, example=5)
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Shortlist generated",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="success", type="boolean", example=true),
+     *             @OA\Property(property="shortlist", type="object")
+     *         )
+     *     ),
+     *     @OA\Response(response=404, description="Job post not found")
+     * )
      */
     public function generateShortlist(Request $request, string $jobPostId): JsonResponse
     {
@@ -280,6 +440,29 @@ class ATSController extends Controller
      *
      * @param string $shortlistId Shortlist UUID
      * @return JsonResponse JSON response with shortlist details
+     *
+     * @OA\Get(
+     *     path="/api/v1/ats/shortlists/{id}",
+     *     tags={"ATS"},
+     *     summary="Get shortlist",
+     *     description="Get shortlist by ID.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string", example="550e8400-e29b-41d4-a716-446655440000")
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Shortlist details",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="success", type="boolean", example=true),
+     *             @OA\Property(property="shortlist", type="object")
+     *         )
+     *     ),
+     *     @OA\Response(response=404, description="Shortlist not found")
+     * )
      */
     public function getShortlist(string $shortlistId): JsonResponse
     {
@@ -322,6 +505,36 @@ class ATSController extends Controller
      * @param string $jobPostId Job post UUID
      * @param string $source Crawler source (jobvision, linkedin, jobinja)
      * @return JsonResponse JSON response with created applications
+     *
+     * @OA\Post(
+     *     path="/api/v1/ats/job-posts/{id}/import/{source}",
+     *     tags={"ATS"},
+     *     summary="Import candidates from crawler",
+     *     description="Create applications from crawler data for a job post.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string", example="550e8400-e29b-41d4-a716-446655440000")
+     *     ),
+     *     @OA\Parameter(
+     *         name="source",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string", example="jobvision")
+     *     ),
+     *     @OA\Response(
+     *         response=201,
+     *         description="Candidates imported",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="success", type="boolean", example=true),
+     *             @OA\Property(property="applications_created", type="integer"),
+     *             @OA\Property(property="message", type="string")
+     *         )
+     *     ),
+     *     @OA\Response(response=404, description="Job post not found")
+     * )
      */
     public function createFromCrawler(Request $request, string $jobPostId, string $source = 'jobvision'): JsonResponse
     {

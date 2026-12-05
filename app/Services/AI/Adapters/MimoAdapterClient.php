@@ -71,25 +71,35 @@ class MimoAdapterClient implements LLMClientInterface
         array $messages,
         string $model = '',
         float $temperature = 0.7,
-        ?int $maxTokens = null
+        ?int $maxTokens = null,
+        ?string $responseFormat = null
     ): ResponseInterface {
         $model = $model ?: config('llm.default_model', 'youse');
+
+        $payload = [
+            'model' => $model,
+            'messages' => array_map(fn($m) => [
+                'role' => $m['role'],
+                'content' => $m['content'],
+                'name' => $m['name'] ?? null,
+            ], $messages),
+            'stream' => false,
+            'temperature' => $temperature,
+        ];
+
+        if ($maxTokens) {
+            $payload['max_tokens'] = $maxTokens;
+        }
+
+        if ($responseFormat !== null) {
+            $payload['response_format'] = $this->mapResponseFormat($responseFormat);
+        }
 
         $response = $this->http()->withHeaders([
             'Authorization' => 'Bearer ' . $this->apiKey,
             'Content-Type' => 'application/json',
         ])->withBody(
-            json_encode([
-                'model' => $model,
-                'messages' => array_map(fn($m) => [
-                    'role' => $m['role'],
-                    'content' => $m['content'],
-                    'name' => $m['name'] ?? null,
-                ], $messages),
-                'stream' => false,
-                'temperature' => $temperature,
-                'max_tokens' => $maxTokens,
-            ]),
+            json_encode($payload),
             'application/json'
         )->post("{$this->baseUrl}/chat/completions");
 
@@ -194,6 +204,7 @@ class MimoAdapterClient implements LLMClientInterface
      * @param string $model Optional model name
      * @param float $temperature Optional temperature
      * @param ?int $maxTokens Optional max tokens
+     * @param ?string $responseFormat Optional response format ('json' or 'text')
      * @return array The raw response data including tool_calls
      */
     public function chatWithTools(
@@ -201,7 +212,8 @@ class MimoAdapterClient implements LLMClientInterface
         array $tools,
         string $model = '',
         float $temperature = 0.7,
-        ?int $maxTokens = null
+        ?int $maxTokens = null,
+        ?string $responseFormat = null
     ): array {
         $model = $model ?: config('llm.default_model', 'youse');
 
@@ -213,6 +225,10 @@ class MimoAdapterClient implements LLMClientInterface
             'temperature' => $temperature,
             'max_tokens' => $maxTokens,
         ];
+
+        if ($responseFormat !== null) {
+            $payload['response_format'] = $this->mapResponseFormat($responseFormat);
+        }
 
         $response = $this->http()->withHeaders([
             'Authorization' => 'Bearer ' . $this->apiKey,
@@ -234,6 +250,21 @@ class MimoAdapterClient implements LLMClientInterface
         }
 
         return $body;
+    }
+
+    /**
+     * Map simple response format keys to OpenAI API format.
+     *
+     * @param string $format 'json' or 'text'
+     * @return array
+     */
+    private function mapResponseFormat(string $format): array
+    {
+        return match ($format) {
+            'json' => ['type' => 'json_object'],
+            'text' => ['type' => 'text'],
+            default => ['type' => 'text'],
+        };
     }
 
     /**

@@ -1,0 +1,41 @@
+<?php
+
+return [
+
+    /*
+    |--------------------------------------------------------------------------
+    | ProcessMaker V4 integration
+    |--------------------------------------------------------------------------
+    |
+    | SIMA delegates workflow lifecycle (start request, tasks, variables,
+    * completion, files) to ProcessMaker V4. Binaries (req2 personnel
+    * documents) remain in SIMA; PM4 receives the submitted snapshot +
+    * file manifest refs only.
+    */
+
+    'base_url' => env('PROCESSMAKER_BASE_URL', 'http://10.1.14.95:83'),
+    'token' => env('PROCESSMAKER_TOKEN'),
+
+    'timeout' => env('PROCESSMAKER_TIMEOUT', 15),
+    'connect_timeout' => env('PROCESSMAKER_CONNECT_TIMEOUT', 5),
+
+    'retry' => [
+        'times' => env('PROCESSMAKER_RETRY_TIMES', 3),
+        'sleep' => env('PROCESSMAKER_RETRY_SLEEP', 1000),
+    ],
+
+    'process_ids' => [
+        'req1' => env('PROCESSMAKER_REQ1_PROCESS_ID'),
+        'req2' => env('PROCESSMAKER_REQ2_PROCESS_ID'),
+    ],
+
+    /**
+     * Provisional SIMA user_id => PM4 user_id mapping (JSON object via env).
+     * Example: PROCESSMAKER_USER_MAP='{"1": 5, "2": 7}'. Pluggable for a
+     * future Keycloak-backed identity map (see Phase 4.4 of the plan).
+     */
+    'user_map' => (array) (json_decode((string) env('PROCESSMAKER_USER_MAP', '[]'), true) ?: []),
+
+    'enabled' => env('PROCESSMAKER_ENABLED', false),
+
+];

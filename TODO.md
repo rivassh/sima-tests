@@ -4,6 +4,14 @@
 
 ---
 
+# my todo :
+## asap
+✅ هر چت جدیدی که در صفحه /chat شروع می شه یه آدرس unic به  url مرورگر اخهتصاص داده بشه و در history هم قابل back و forward  باشه
+
+## others
+چه مانیتورینگ هایی برای این پروژه پیشنهاد می کنی؟
+
+
 ## TODO List — ســـیــمـا Project
 
 ### 🔴 Priority 1: Critical (Fix Immediately)
@@ -61,6 +69,11 @@
     - Validate LLM/tool output against JSON schema before yielding
     - Yield `error` event on schema mismatch
 
+17. **Enforce permissions on JobVision chat endpoints** - Pending
+    - `POST /api/v1/chat/jobvision/token` must require `admin.jobvision.token` permission
+    - `POST /api/v1/chat/collect` must require `hr.candidates.collect` permission
+    - Currently any authenticated user can access both endpoints
+
 ---
 
 ### 🟡 Priority 3: Medium (Functionality)
@@ -73,6 +86,13 @@
 10. **Add API Response Standardization**
     - Create `ApiResponse` class with `success()`, `error()`, `paginate()` methods
     - Update all controllers to use standardized responses
+
+11. **Add `HasFactory` to chat models** - Pending
+    - `ChatConversation` and `ChatMessage` models are missing `HasFactory` trait
+    - This prevents model factory-based testing and seeding
+
+12. **Frontend work** - Pending
+    - Remaining frontend tasks from BDD test scenario implementation
 
 11. **Add API Versioning**
     - Prefix all routes with `/api/v1/`
@@ -134,6 +154,11 @@
     - Users can revisit previous conversations
     - Implement in Chatbot.vue and other chat components
     - Support multiple users (mobile-only auth, OTP as future TODO)
+    - Partially done for the web chat: conversations are persisted in
+      `localStorage` under `sima_chat_<chatId>` and restored from the
+      `/chat/{chatId}` URL (see `resources/views/chat.blade.php`). Remaining:
+      key storage by user id, revisit older conversations from a list UI
+      (`/chat/history`), and cross-device sync via the server.
 
 21. **Add Mobile-Only Authentication (OTP as Future TODO)**
     - Phone number login without OTP initially

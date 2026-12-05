@@ -20,12 +20,14 @@
 /public/storage
 /storage/*.key
 /storage/pail
+/storage/collections/
 /vendor
 _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
-.mim*
+.mi*
+.ki*
 old
 *.har
 jobvision

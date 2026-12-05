@@ -8,45 +8,42 @@ use Illuminate\Http\Request;
  * Layer 6 — Security categorization / moderation guard.
  *
  * Rule-based checks performed on request text before reaching the LLM.
- * No external moderation API dependency — all checks are pure PHP regex.
+ * All checks are driven by GuardrailSettingsManager (database-backed with
+ * config/chat.php fallback), so heuristic filters can be toggled at runtime
+ * via /admin/guardrails without code changes.
  *
  * Checks implemented:
- *   - Prompt injection markers (e.g. "Ignore previous instructions")
- *   - PII patterns (emails, Iranian mobile numbers, long numbers)
- *   - Toxicity keywords (hate speech, threats, etc.)
+ *   - Prompt injection markers (configurable regex list)
+ *   - PII patterns (email, Iranian mobile, Iranian national code)
+ *   - Toxicity keywords (configurable regex list)
  *
- * Returns a 422 JSON response if any rule fires, otherwise null.
+ * Numeric whitelisting: standalone port numbers and measurements with units
+ * (e.g. "10000 psi", "8000") are excluded from PII matching so ordinary
+ * numeric chat content is not rejected.
+ *
+ * Returns a 422 JSON response if any enabled rule fires, otherwise null.
  */
 class SecurityModerator
 {
     /**
-     * Prompt injection markers / system-prompt override phrases.
+     * Numeric port numbers that are safe to allow (never treated as PII).
+     *
+     * @var array<string>
      */
-    protected const INJECTION_PATTERNS = [
-        '/ignore\s+previous\s+instructions/i',
-        '/disregard\s+all\s+previous\s+system\s+instructions/i',
-        '/jailbreak/i',
-        '/you\s+are\s+a\s+[a-z]+/i',
-    ];
+    protected const NUMERIC_WHITELIST_PORTS = ['80', '443', '8000', '5173', '5432', '6379'];
 
     /**
-     * PII patterns.
+     * Measurement-unit pattern that exempts a numeric match from PII (e.g.
+     * "10000 psi", "3 bar", "95 percent", "256 mb").
      */
-    protected const PII_PATTERNS = [
-        '/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/i',
-        '/(\+?98|0)?9\d{9}/i',
-        '/[0-9]{5,10}/',
-    ];
+    protected const NUMERIC_METRICS_PATTERN = '/\d+\s*(psi|bar|kpa|mpa|°c|°f|percent|%|kg|g|mb|gb|tb)\b/i';
 
-    /**
-     * Toxicity keywords / hate speech patterns.
-     */
-    protected const TOXICITY_PATTERNS = [
-        '/\bhate\b/i',
-        '/\bracist\b/i',
-        '/\bterrorist\b/i',
-        '/\bkill\b/i',
-    ];
+    protected GuardrailSettingsManager $settings;
+
+    public function __construct(GuardrailSettingsManager $settings)
+    {
+        $this->settings = $settings;
+    }
 
     protected function abort(string $error, string $message): never
     {
@@ -55,7 +52,11 @@ class SecurityModerator
 
     protected function checkInjection(string $text): void
     {
-        foreach (self::INJECTION_PATTERNS as $pattern) {
+        if (! $this->settings->isEnabled('injection_enabled')) {
+            return;
+        }
+
+        foreach ($this->settings->rules('injection') as $pattern) {
             if (preg_match($pattern, $text)) {
                 $this->abort('prompt_injection_detected', 'Security: Prompt injection markers detected.');
             }
@@ -64,27 +65,66 @@ class SecurityModerator
 
     protected function checkPii(string $text): void
     {
-        foreach (self::PII_PATTERNS as $pattern) {
-            if (preg_match($pattern, $text)) {
-                $this->abort('pii_detected', 'Security: Personally identifiable information detected.');
+        if (! $this->settings->isEnabled('pii_enabled')) {
+            return;
+        }
+
+        foreach ($this->settings->rules('pii') as $pattern) {
+            if (preg_match_all($pattern, $text, $matches, PREG_OFFSET_CAPTURE) > 0) {
+                foreach ($matches[0] as $match) {
+                    $matched = $match[0];
+
+                    // Numeric whitelist: standalone ports and measurements are
+                    // not PII even if they match a numeric pattern.
+                    if ($this->isNumericWhitelisted($matched)) {
+                        continue;
+                    }
+
+                    $this->abort('pii_detected', 'Security: Personally identifiable information detected.');
+                }
             }
         }
     }
 
     protected function checkToxicity(string $text): void
     {
-        foreach (self::TOXICITY_PATTERNS as $pattern) {
+        if (! $this->settings->isEnabled('toxicity_enabled')) {
+            return;
+        }
+
+        foreach ($this->settings->rules('toxicity') as $pattern) {
             if (preg_match($pattern, $text)) {
                 $this->abort('toxicity_detected', 'Security: Toxicity / inappropriate content detected.');
             }
         }
     }
 
+    /**
+     * Determine whether a matched numeric token is whitelisted and should
+     * not trigger PII.
+     *
+     * @param  string  $matched  The matched substring
+     */
+    protected function isNumericWhitelisted(string $matched): bool
+    {
+        // Pure numeric: whitelist known ports.
+        if (ctype_digit($matched)) {
+            return in_array($matched, self::NUMERIC_WHITELIST_PORTS, true);
+        }
+
+        // Number followed by a measurement unit (e.g. "10000 psi").
+        if (preg_match(self::NUMERIC_METRICS_PATTERN, $matched)) {
+            return true;
+        }
+
+        return false;
+    }
+
     protected function extractText(Request $request): string
     {
         $messages = $request->input('messages', []);
 
-        if (!is_array($messages)) {
+        if (! is_array($messages)) {
             return '';
         }
 
@@ -100,7 +140,7 @@ class SecurityModerator
 
     /**
      * Enforce security rules on the request text.
-     * Throws HttpResponseException if any rule fires.
+     * Throws HttpResponseException if any enabled rule fires.
      */
     public function enforce(Request $request): void
     {

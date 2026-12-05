@@ -39,7 +39,7 @@ return [
     'temperature' => env('LLM_TEMPERATURE', 0.7),
 
     // Default maximum tokens to generate
-    'max_tokens' => env('LLM_MAX_TOKENS', null),
+    'max_tokens' => env('LLM_MAX_TOKENS', 2048),
 
     // Whether to use streaming responses
     'stream' => env('LLM_STREAM', false),

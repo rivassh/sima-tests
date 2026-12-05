@@ -140,6 +140,19 @@ return [
         'supported_versions' => ['1'],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Debug Widget & Analytics
+    |--------------------------------------------------------------------------
+    |
+    | Control external scripts loaded on every page.
+    | Set via .env to enable/disable without code changes.
+    |
+    */
+    'debug_widget_enabled' => env('DEBUG_WIDGET_ENABLED', false),
+    'clarity_enabled' => env('CLARITY_ENABLED', false),
+    'clarity_project_id' => env('CLARITY_PROJECT_ID', 'z11bd23vsf'),
+
     'providers' => [
         Illuminate\Auth\AuthServiceProvider::class,
         Illuminate\Broadcasting\BroadcastServiceProvider::class,
@@ -174,6 +187,8 @@ return [
         App\Providers\SearchServiceProvider::class,
         App\Providers\ATS\ATSServiceProvider::class,
         App\Providers\Assessment\AssessmentServiceProvider::class,
+        App\Providers\ScreeningV3ServiceProvider::class,
+        L5Swagger\L5SwaggerServiceProvider::class,
     ],
 
 ];

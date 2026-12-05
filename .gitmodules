@@ -7,3 +7,10 @@
 [submodule "services/modular-mimo-adapter"]
 	path = services/modular-mimo-adapter
 	url = /opt/repos/bare/mimo-adapter-module.git
+[submodule "processmaker"]
+	path = processmaker
+	url = http://github.com/BPMNmaker/processmaker.git
+[submodule "tests"]
+	path = tests
+	url = https://github.com/rivassh/sima-tests.git
+	active = true

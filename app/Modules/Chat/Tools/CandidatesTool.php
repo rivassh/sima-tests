@@ -3,6 +3,7 @@
 namespace App\Modules\Chat\Tools;
 
 use App\Models\Candidate;
+use App\Modules\Chat\Contracts\ToolInterface;
 
 /**
  * Returns candidates matching job requirements, pre-filtered from DB.
@@ -11,8 +12,25 @@ use App\Models\Candidate;
  * a ranked list of matching candidates with real UUIDs and scores.
  * No text parsing of UUIDs needed — structured output only.
  */
-class CandidatesTool
+class CandidatesTool implements ToolInterface
 {
+    use ToolTrait;
+
+    public function name(): string
+    {
+        return 'candidates';
+    }
+
+    public function isWrite(): bool
+    {
+        return false;
+    }
+
+    public function domain(): string
+    {
+        return 'talent';
+    }
+
     public function definition(): array
     {
         return [
@@ -26,29 +44,28 @@ class CandidatesTool
                         'items' => [
                             'type' => 'object',
                             'properties' => [
-                                'skill' => ['type' => 'string'],
+                                'skill' => ['type' => ['string', 'number', 'null']],
                                 'evidence_terms' => [
                                     'type' => 'array',
                                     'description' => 'Distinctive Persian or English terms and aliases to search in stored profile evidence',
-                                    'items' => ['type' => 'string'],
+                                    'items' => ['type' => ['string', 'array', 'number', 'boolean', 'null']],
                                 ],
-                                'weight' => ['type' => 'number'],
-                                'priority' => ['type' => 'string', 'enum' => ['required', 'important', 'nice_to_have']],
-                                'category' => ['type' => 'string', 'enum' => ['technical', 'cultural', 'experience', 'education']],
-                                'min_experience' => ['type' => 'number'],
+                                'weight' => ['type' => ['number', 'string', 'integer', 'null']],
+                                'priority' => ['type' => ['string', 'null'], 'enum' => ['required', 'important', 'nice_to_have', null]],
+                                'category' => ['type' => ['string', 'null'], 'enum' => ['technical', 'cultural', 'experience', 'education', null]],
+                                'min_experience' => ['type' => ['number', 'string', 'integer', 'null']],
                             ],
                             'required' => ['skill'],
                         ],
                     ],
                     'limit' => [
-                        'type' => 'integer',
+                        'type' => ['integer', 'string', 'number', 'null'],
                         'description' => 'Maximum number of candidates to return',
                         'default' => 5,
                         'minimum' => 1,
                         'maximum' => 50,
                     ],
                 ],
-                'required' => ['job_requirements'],
             ],
         ];
     }
@@ -56,7 +73,37 @@ class CandidatesTool
     public function __invoke(array $arguments): array
     {
         $requirements = $arguments['job_requirements'] ?? [];
+        if (is_object($requirements)) {
+            $requirements = (array) $requirements;
+        }
+        if (! is_array($requirements)) {
+            $requirements = [];
+        }
+        $normalized = [];
+        foreach ($requirements as $req) {
+            if (! is_array($req) && ! is_object($req)) {
+                $req = ['skill' => (string) $req];
+            }
+            $req = is_object($req) ? (array) $req : $req;
+            if (isset($req['evidence_terms']) && is_string($req['evidence_terms'])) {
+                $req['evidence_terms'] = [$req['evidence_terms']];
+            }
+            if (isset($req['weight'])) {
+                $req['weight'] = is_numeric($req['weight']) ? (float) $req['weight'] : 0.5;
+            }
+            if (isset($req['min_experience']) && ! is_null($req['min_experience'])) {
+                $req['min_experience'] = is_numeric($req['min_experience']) ? (float) $req['min_experience'] : null;
+            }
+            if (isset($req['skill']) && ! is_string($req['skill'])) {
+                $req['skill'] = (string) $req['skill'];
+            }
+            $normalized[] = $req;
+        }
+        $requirements = $normalized;
         $limit = min((int) ($arguments['limit'] ?? 5), 50);
+        if ($limit < 1) {
+            $limit = 5;
+        }
 
         if (empty($requirements)) {
             return [
@@ -246,7 +293,7 @@ class CandidatesTool
     }
 
     /**
-     * @param array<string,mixed> $requirement
+     * @param  array<string,mixed>  $requirement
      * @return array<int,string>
      */
     private function requirementTerms(array $requirement): array
@@ -304,8 +351,8 @@ class CandidatesTool
     }
 
     /**
-     * @param array<int,string> $sections
-     * @param array<string,string> $sectionTexts
+     * @param  array<int,string>  $sections
+     * @param  array<string,string>  $sectionTexts
      * @return array<int,string>
      */
     private function evidenceSectionsForTerm(string $term, array $sections, array $sectionTexts): array

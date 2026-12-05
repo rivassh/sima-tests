@@ -34,6 +34,10 @@ return [
     // Index naming
     'index_prefix' => env('ELASTICSEARCH_INDEX_PREFIX', 'sima_'),
 
+    // Keep `sima_candidates` in sync with the `candidates` table via
+    // {@see \App\Observers\CandidateObserver}. Failures are logged, never raised.
+    'sync_enabled' => filter_var(env('ELASTICSEARCH_SYNC_ENABLED', 'true'), FILTER_VALIDATE_BOOLEAN),
+
     // Candidate index settings
     'candidate_index' => [
         'name' => 'candidates',

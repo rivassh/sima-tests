@@ -3,6 +3,7 @@
 namespace App\Modules\Chat\Tools;
 
 use App\Models\Candidate;
+use App\Modules\Chat\Contracts\ToolInterface;
 
 /**
  * Executes the `render_dynamic_ui` tool.
@@ -12,8 +13,25 @@ use App\Models\Candidate;
  * The tool resolves the referenced domain data from the database and returns
  * a self-contained JSON payload the frontend can render directly.
  */
-class RenderDynamicUiTool
+class RenderDynamicUiTool implements ToolInterface
 {
+    use ToolTrait;
+
+    public function name(): string
+    {
+        return 'render_dynamic_ui';
+    }
+
+    public function isWrite(): bool
+    {
+        return false;
+    }
+
+    public function domain(): string
+    {
+        return 'ui';
+    }
+
     /**
      * The OpenAI function-tool definition for this tool.
      *
@@ -55,7 +73,7 @@ class RenderDynamicUiTool
     /**
      * Execute the tool.
      *
-     * @param array<string,mixed> $arguments Decoded tool-call arguments.
+     * @param  array<string,mixed>  $arguments  Decoded tool-call arguments.
      * @return array<string,mixed>
      */
     public function __invoke(array $arguments): array

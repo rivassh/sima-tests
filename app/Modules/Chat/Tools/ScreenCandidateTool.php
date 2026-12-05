@@ -3,9 +3,11 @@
 namespace App\Modules\Chat\Tools;
 
 use App\Models\Candidate;
+use App\Modules\Chat\Contracts\ToolInterface;
 use App\Services\AI\Agents\CandidateScreeningAgent;
 use App\Services\AI\Contracts\LLMClientInterface;
 use App\Services\Talent\CandidateSourceFactory;
+use Illuminate\Support\Str;
 
 /**
  * Tool to screen a candidate against job requirements.
@@ -13,8 +15,10 @@ use App\Services\Talent\CandidateSourceFactory;
  * Allows the LLM to actively screen candidates found via RAG
  * against the user's specific requirements.
  */
-class ScreenCandidateTool
+class ScreenCandidateTool implements ToolInterface
 {
+    use ToolTrait;
+
     protected CandidateScreeningAgent $agent;
 
     public function __construct(
@@ -24,10 +28,25 @@ class ScreenCandidateTool
         $this->agent = new CandidateScreeningAgent($mimoAdapter, $sourceFactory);
     }
 
+    public function name(): string
+    {
+        return 'screen_candidate';
+    }
+
+    public function isWrite(): bool
+    {
+        return false;
+    }
+
+    public function domain(): string
+    {
+        return 'talent';
+    }
+
     public function definition(): array
     {
         return [
-            'description' => 'Screen a specific candidate against job requirements. Provide candidate_id and job_requirements matrix. Returns screening scores and reasoning.',
+            'description' => 'Screen a specific candidate against job requirements. candidate_id must be an actual UUID returned by a prior candidates tool result (never a placeholder such as "UUID of the candidate"). This tool is only for screening a concrete candidate; do not call it to explain usage. Provide candidate_id and job_requirements matrix. Returns screening scores and reasoning.',
             'parameters' => [
                 'type' => 'object',
                 'properties' => [
@@ -73,13 +92,42 @@ class ScreenCandidateTool
         $source = $arguments['source'] ?? 'jobvision';
 
         if (empty($candidateId)) {
-            return ['error' => 'candidate_id is required'];
+            return ['success' => false, 'error' => 'candidate_id is required'];
+        }
+
+        if (! Str::isUuid($candidateId)) {
+            return [
+                'success' => false,
+                'error' => 'candidate_id must be a valid UUID (received: '.$candidateId.')',
+            ];
+        }
+
+        if (! is_array($jobRequirements) || $jobRequirements === []) {
+            return [
+                'success' => false,
+                'error' => 'job_requirements must contain at least one requirement with a non-empty skill',
+            ];
+        }
+
+        $hasValidSkill = false;
+        foreach ($jobRequirements as $requirement) {
+            if (is_array($requirement) && isset($requirement['skill']) && is_string($requirement['skill']) && trim($requirement['skill']) !== '') {
+                $hasValidSkill = true;
+                break;
+            }
+        }
+
+        if (! $hasValidSkill) {
+            return [
+                'success' => false,
+                'error' => 'job_requirements must contain at least one requirement with a non-empty skill',
+            ];
         }
 
         // Load candidate from database
         $candidate = Candidate::find($candidateId);
 
-        if (!$candidate) {
+        if (! $candidate) {
             return ['error' => "Candidate not found: {$candidateId}"];
         }
 
@@ -110,7 +158,7 @@ class ScreenCandidateTool
                 'technical_score' => $result['assessment_data']['technical_score'] ?? 0,
                 'cultural_score' => $result['assessment_data']['cultural_score'] ?? 0,
                 'overall_score' => $result['assessment_data']['overall_score'] ?? 0,
-'shortlisted' => $result['assessment_data']['shortlisted'] ?? false,
+                'shortlisted' => $result['assessment_data']['shortlisted'] ?? false,
                 'reasoning' => $result['assessment_data']['reasoning'] ?? [],
             ];
         } catch (\Throwable $e) {

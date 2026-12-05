@@ -118,6 +118,9 @@ return [
         'pulse*',
         '_boost*',
         '.well-known*',
+        // Browser DevTools requests source maps for vendored JS when open; the
+        // .map files are not shipped, so these requests 404 and clutter Telescope.
+        'js/vendor/*.map',
     ],
 
     'ignore_commands' => [

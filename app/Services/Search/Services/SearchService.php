@@ -19,6 +19,22 @@ use Illuminate\Support\Arr;
  */
 class SearchService
 {
+    /**
+     * Fields searched by the free-text `q` clause, in priority order.
+     *
+     * @var list<string>
+     */
+    private const TEXT_FIELDS = [
+        'full_name^3',
+        'first_name^2',
+        'last_name^2',
+        'skills^2',
+        'location_name',
+        'resume',
+        'email',
+        'phone',
+    ];
+
     /** @var ElasticsearchClientInterface */
     protected $client;
 
@@ -70,6 +86,10 @@ class SearchService
      */
     public function searchCandidates(array $params): array
     {
+        $query = Arr::get($params, 'q', null);
+        $query = is_string($query) ? trim($query) : null;
+        $query = ($query === null || $query === '') ? null : $query;
+
         $skills = Arr::get($params, 'skills', []);
         $salaryMin = Arr::get($params, 'salary_min', null);
         $salaryMax = Arr::get($params, 'salary_max', null);
@@ -78,13 +98,15 @@ class SearchService
         $experienceMax = Arr::get($params, 'experience_max', null);
         $employmentType = Arr::get($params, 'employment_type', null);
         $educationLevel = Arr::get($params, 'education_level', null);
+        $statuses = Arr::get($params, 'statuses', []);
         $limit = Arr::get($params, 'limit', $this->defaultLimit);
         $offset = Arr::get($params, 'offset', 0);
         $sortBy = Arr::get($params, 'sort_by', 'relevance');
         $sortOrder = Arr::get($params, 'sort_order', 'desc');
 
         // Build hybrid query
-        $query = $this->buildHybridQuery(
+        $body = $this->buildHybridQuery(
+            $query,
             $skills,
             $salaryMin,
             $salaryMax,
@@ -92,11 +114,15 @@ class SearchService
             $experienceMin,
             $experienceMax,
             $employmentType,
-            $educationLevel
+            $educationLevel,
+            $statuses
         );
 
         // Execute search
-        $result = $this->client->search($this->buildSearchParams($query, $limit, $offset, $sortBy, $sortOrder));
+        $result = $this->client->search(
+            $this->getIndexName(),
+            $this->buildSearchParams($body, $limit, $offset, $sortBy, $sortOrder)
+        );
 
         return [
             'results' => $this->formatResults($result['hits']['hits'] ?? []),
@@ -107,11 +133,10 @@ class SearchService
     }
 
     /**
-     * Build a hybrid query combining vector similarity + BM25 text search.
+     * Build a hybrid query combining BM25 text search over candidate fields
+     * with structured term/range filters.
      *
-     * This enables searching both by content similarity (embedding) and
-     * by text relevance (skills, location, etc.).
-     *
+     * @param string|null $query Free-text query
      * @param array $skills Skills to search for
      * @param int|null $salaryMin Minimum salary
      * @param int|null $salaryMax Maximum salary
@@ -120,9 +145,11 @@ class SearchService
      * @param int|null $experienceMax Maximum experience years
      * @param string|null $employmentType Employment type
      * @param string|null $educationLevel Education level
+     * @param array $statuses Candidate statuses to include
      * @return array Elasticsearch DSL query
      */
     protected function buildHybridQuery(
+        ?string $query,
         array $skills,
         ?int $salaryMin,
         ?int $salaryMax,
@@ -130,145 +157,171 @@ class SearchService
         ?int $experienceMin,
         ?int $experienceMax,
         ?string $employmentType,
-        ?string $educationLevel
+        ?string $educationLevel,
+        array $statuses = []
     ): array {
-        // Vector similarity clause (if we have embedding data)
-        $vectorClause = [];
-
-        // Term-level filters
-        $termFilters = [];
-
-        // Text search clause
+        // Free-text / keyword clauses (OR-joined, at least one must match)
         $textClause = [];
 
-        // Skills search
+        if ($query !== null) {
+            $textClause[] = [
+                'multi_match' => [
+                    'query' => $query,
+                    'fields' => self::TEXT_FIELDS,
+                    'type' => 'best_fields',
+                    'fuzziness' => 'AUTO',
+                    'operator' => 'and',
+                ],
+            ];
+        }
+
         if (!empty($skills)) {
-            $skillsQuery = [];
             foreach ($skills as $skill) {
-                $skillsQuery[] = [
+                $textClause[] = [
                     'match' => [
                         'skills' => [
                             'query' => $skill,
-                            'fuzziness' => 'auto',
+                            'fuzziness' => 'AUTO',
+                            'operator' => 'and',
                         ],
                     ],
                 ];
             }
+        }
 
-            // OR all skill queries together
-            if (count($skillsQuery) === 1) {
-                $textClause[] = $skillsQuery[0];
-            } else {
-                $textClause[] = [
-                    'bool' => [
-                        'should' => $skillsQuery,
-                        'minimum_match' => 1,
-                    ],
-                ];
+        // Structured filters (non-scoring)
+        $termFilters = [];
+
+        if ($salaryMin !== null || $salaryMax !== null) {
+            $range = [];
+            if ($salaryMin !== null) {
+                $range['gte'] = $salaryMin;
             }
+            if ($salaryMax !== null) {
+                $range['lte'] = $salaryMax;
+            }
+            $termFilters[] = ['range' => ['expected_salary' => $range]];
         }
 
-        // Salary filter
-        if ($salaryMin !== null) {
-            $termFilters[] = [
-                'range' => [
-                    'expected_salary' => [
-                        'minimum' => $salaryMin,
-                        'inclusive' => 'true',
-                    ],
-                ],
-            ];
-        }
-
-        if ($salaryMax !== null) {
-            $termFilters[] = [
-                'range' => [
-                    'expected_salary' => [
-                        'maximum' => $salaryMax,
-                        'inclusive' => 'true',
-                    ],
-                ],
-            ];
-        }
-
-        // Location filter (geo or exact match)
         if ($location !== null) {
             $termFilters[] = [
-                'term' => ['location_name' => $location],
+                'bool' => [
+                    'should' => [
+                        ['term' => ['location_name.keyword' => $location]],
+                        ['match' => ['location_name' => ['query' => $location, 'operator' => 'and']]],
+                    ],
+                    'minimum_should_match' => 1,
+                ],
             ];
         }
 
-        // Experience filter
-        if ($experienceMin !== null) {
-            $termFilters[] = [
-                'range' => ['experience_years' => ['minimum' => $experienceMin]]];
+        if ($experienceMin !== null || $experienceMax !== null) {
+            $range = [];
+            if ($experienceMin !== null) {
+                $range['gte'] = $experienceMin;
+            }
+            if ($experienceMax !== null) {
+                $range['lte'] = $experienceMax;
+            }
+            $termFilters[] = ['range' => ['experience_years' => $range]];
         }
 
-        if ($experienceMax !== null) {
-            $termFilters[] = [
-                'range' => ['experience_years' => ['maximum' => $experienceMax]]];
-        }
-
-        // Employment type filter
         if ($employmentType !== null) {
             $termFilters[] = ['term' => ['employment_type' => $employmentType]];
         }
 
-        // Education level filter
         if ($educationLevel !== null) {
             $termFilters[] = ['term' => ['education_level' => $educationLevel]];
         }
 
-        // Build the final query
-        $query = [];
-
-        // Add text/term clauses as must for weighting
-        if (!empty($textClause)) {
-            $query['bool']['must'][] = [
+        // Never surface archived candidates unless explicitly requested.
+        if (empty($statuses)) {
+            $termFilters[] = [
                 'bool' => [
-                    'filter' => $termFilters,
-                ],
-            ];
-        }
-
-        // Add range filters as filter context
-        if (!empty($termFilters)) {
-            $query['bool']['filter'] = array_merge(
-                $query['bool']['filter'] ?? [],
-                $termFilters
-            );
-        }
-
-        // Add vector similarity if we have skills (as proxy for embedding)
-        // In production, this would use the actual embedding vector
-        if (!empty($skills) && isset($query['bool'])) {
-            // Simple approach: use match with boost
-            $query['bool']['must'][] = [
-                'match' => [
-                    'skills' => [
-                        'query' => implode(' ', $skills),
+                    'should' => [
+                        ['bool' => ['must_not' => ['exists' => ['field' => 'status']]]],
+                        ['bool' => ['must_not' => ['term' => ['status' => 'archived']]]],
                     ],
+                    'minimum_should_match' => 1,
                 ],
             ];
+        } else {
+            $termFilters[] = ['terms' => ['status' => array_values($statuses)]];
         }
 
-        // Add text search on resume/content
+        $bool = ['filter' => $termFilters];
+
         if (!empty($textClause)) {
-            if (!isset($query['bool'])) {
-                $query['bool'] = [];
-            }
-            if (!isset($query['bool']['filter'])) {
-                $query['bool']['filter'] = [];
-            }
-            $query['bool']['filter'][] = [
+            $bool['must'] = [[
                 'bool' => [
                     'should' => $textClause,
-                    'minimum_match' => 1,
+                    'minimum_should_match' => 1,
                 ],
-            ];
+            ]];
         }
 
-        return $query;
+        return ['bool' => $bool];
+    }
+
+    /**
+     * Resolve the Elasticsearch index name for candidate documents.
+     *
+     * Delegates to the client so the prefix logic lives in one place and the
+     * name matches the one created by
+     * {@see \App\Services\Search\IndexManager::createCandidatesIndex()}
+     * (i.e. `sima_candidates`).
+     *
+     * @return string Fully-qualified index name
+     */
+    protected function getIndexName(): string
+    {
+        return $this->client->resolveIndex('candidates');
+    }
+
+    /**
+     * Wrap the raw query DSL in the search request body and apply
+     * pagination/sorting options the adapter expects.
+     *
+     * @param array<string, mixed> $query Elasticsearch query DSL
+     * @param int $limit Page size
+     * @param int $offset Page offset
+     * @param string $sortBy Sort key (`relevance` maps to `_score`)
+     * @param string $sortOrder `asc` or `desc`
+     * @return array<string, mixed> Search request body
+     */
+    protected function buildSearchParams(array $query, int $limit, int $offset, string $sortBy, string $sortOrder): array
+    {
+        $body = [
+            'query' => $query,
+            'size' => max(0, $limit),
+            'from' => max(0, $offset),
+            'track_total_hits' => true,
+        ];
+
+        // Sorting on `_score` is meaningless for filter-only queries; fall back
+        // to newest-first ordering, which is what the kanban board expects.
+        if ($sortBy === 'relevance' && $this->hasScoringClause($query)) {
+            $body['sort'] = ['_score' => ['order' => $sortOrder]];
+        } elseif ($sortBy === 'relevance') {
+            $body['sort'] = ['indexed_at' => ['order' => 'desc']];
+        } else {
+            $body['sort'] = [$sortBy => ['order' => $sortOrder]];
+        }
+
+        return $body;
+    }
+
+    /**
+     * Determine whether the query contains a scoring (`must`/`should`) clause.
+     *
+     * @param array<string, mixed> $query
+     * @return bool
+     */
+    protected function hasScoringClause(array $query): bool
+    {
+        $bool = $query['bool'] ?? [];
+
+        return !empty($bool['must']) || !empty($bool['should']);
     }
 
     /**
@@ -295,6 +348,8 @@ class SearchService
             $expectedSalary = $source['expected_salary'] ?? 0;
             $location = $source['location_name'] ?? ($source['location'] ?? '');
             $employmentType = $source['employment_type'] ?? '';
+            $status = $source['status'] ?? 'applied';
+            $educationLevel = $source['education_level'] ?? null;
             $embedding = $source['embedding'] ?? null;
 
             $results[] = [
@@ -309,6 +364,8 @@ class SearchService
                 'expected_salary' => $expectedSalary,
                 'location' => $location,
                 'employment_type' => $employmentType,
+                'education_level' => $educationLevel,
+                'status' => $status,
                 'match_score' => round($score, 4),
                 'embedding' => $embedding,
             ];
@@ -403,15 +460,16 @@ class SearchService
      */
     public function countCandidates(): int
     {
-        $result = $this->client->search([
-            'index' => $this->client->getClient()->getIndex(''),
-            'body' => [
+        $result = $this->client->search(
+            $this->getIndexName(),
+            [
                 'query' => ['match_all' => (object)[]],
                 'size' => 0,
-            ],
-        ]);
+                'track_total_hits' => true,
+            ]
+        );
 
-        return $result['hits']['total']['value'] ?? 0;
+        return (int) ($result['hits']['total']['value'] ?? $result['hits']['total'] ?? 0);
     }
 
     /**

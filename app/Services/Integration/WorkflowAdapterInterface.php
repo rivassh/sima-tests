@@ -5,46 +5,88 @@ namespace App\Services\Integration;
 /**
  * WorkflowAdapterInterface defines the contract for external workflow process synchronization.
  *
- * Implementations should abstract external workflow engines (e.g., ProcessMaker V4)
- * and provide a consistent interface for starting, updating, and querying process instances.
+ * Implementations abstract external workflow engines (e.g., ProcessMaker V4 2026.x)
+ * and provide a consistent interface for starting, updating, and querying process
+ * instances. SIMA owns drafts/files/snapshots/exports; PM4 owns workflow lifecycle
+ * and receives the submitted snapshot + file manifest refs only.
  *
  * @package App\Services\Integration
  */
 interface WorkflowAdapterInterface
 {
     /**
-     * Start a new workflow process instance.
+     * Start a new workflow process instance via PM4 engine route.
      *
-     * @param array<string, mixed> $processData Process definition and variables
-     * @return array<string, mixed> Process instance information
+     * POST /process_events/{processId}?event={startEventNodeId}
+     *
+     * @param string $processId PM4 process definition id
+     * @param string $startEventNodeId PM4 start event node id
+     * @param array<string, mixed> $process variables
+     * @return array<string, mixed> ['success', 'request_id', 'status', 'response']
      */
-    public function startProcess(array $processData): array;
+    public function startProcess(string $processId, string $startEventNodeId, array $variables): array;
 
     /**
-     * Get process instance status.
+     * Get process instance (request) status.
      *
-     * @param string $processInstanceId External process instance identifier
-     * @return array<string, mixed> Status information
+     * GET /api/1.0/requests/{requestId}
+     *
+     * @param string $requestId PM4 request id
+     * @return array<string, mixed> ['success', 'status', 'data', 'response']
      */
-    public function getProcessStatus(string $processInstanceId): array;
+    public function getProcessStatus(string $requestId): array;
 
     /**
-     * Update process instance variables.
+     * Resolve active tasks for a request.
      *
-     * @param string $processInstanceId External process instance identifier
+     * GET /api/1.0/tasks?process_request_id={requestId}
+     *
+     * @param string $requestId PM4 request id
+     * @return array<string, mixed> ['success', 'tasks', 'response']
+     */
+    public function getActiveTasks(string $requestId): array;
+
+    /**
+     * Get a single task.
+     *
+     * GET /api/1.0/tasks/{taskId}
+     *
+     * @param string $taskId PM4 task id
+     * @return array<string, mixed> ['success', 'task', 'response']
+     */
+    public function getTask(string $taskId): array;
+
+    /**
+     * Update process instance (request) variables.
+     *
+     * PUT /api/1.0/requests/{requestId}/variables
+     *
+     * @param string $requestId PM4 request id
      * @param array<string, mixed> $variables Variables to update
-     * @return array<string, mixed> Update result
+     * @return array<string, mixed> ['success', 'response']
      */
-    public function updateVariables(string $processInstanceId, array $variables): array;
+    public function updateVariables(string $requestId, array $variables): array;
 
     /**
      * Complete a task in the process instance.
      *
-     * @param string $taskId External task identifier
-     * @param array<string, mixed> $formData Form submission data
-     * @return array<string, mixed> Completion result
+     * PUT /api/1.0/tasks/{taskId} body {status: 'COMPLETED', data: [...]}
+     *
+     * @param string $taskId PM4 task id
+     * @param array<string, mixed> $data Form submission data / manifest refs
+     * @return array<string, mixed> ['success', 'response']
      */
-    public function completeTask(string $taskId, array $formData): array;
+    public function completeTask(string $taskId, array $data): array;
+
+    /**
+     * Get request files/attachments.
+     *
+     * GET /api/1.0/requests/{requestId}/files
+     *
+     * @param string $requestId PM4 request id
+     * @return array<string, mixed> ['success', 'files', 'response']
+     */
+    public function getRequestFiles(string $requestId): array;
 
     /**
      * Sync workflow state with local records.

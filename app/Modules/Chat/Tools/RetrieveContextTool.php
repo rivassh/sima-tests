@@ -2,7 +2,9 @@
 
 namespace App\Modules\Chat\Tools;
 
+use App\Modules\Chat\Contracts\ToolInterface;
 use App\Modules\Chat\Services\PromptBuilder;
+use App\Modules\Chat\Tools\ToolTrait;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -14,11 +16,23 @@ use Throwable;
  * relevant chunks from the configured collection and returns them so the
  * LLM can incorporate the grounding in its next turn.
  */
-class RetrieveContextTool
+class RetrieveContextTool implements ToolInterface
 {
+    use ToolTrait;
+
     public function __construct(
         protected PromptBuilder $promptBuilder,
     ) {
+    }
+
+    public function name(): string
+    {
+        return 'retrieve_context';
+    }
+
+    public function isWrite(): bool
+    {
+        return false;
     }
 
     /**
@@ -55,11 +69,16 @@ class RetrieveContextTool
 
         $context = $this->promptBuilder->formatContext($chunks);
 
-        $sources = array_map(function (array $chunk) {
+        $sources = array_map(function ($chunk) {
+            // Chunks may be arrays or stdClass objects from the retriever
+            $collection = is_array($chunk) ? ($chunk['collection'] ?? 'unknown') : ($chunk->collection ?? 'unknown');
+            $score = is_array($chunk) ? ($chunk['score'] ?? 0) : ($chunk->score ?? 0);
+            $content = is_array($chunk) ? ($chunk['content'] ?? $chunk['text'] ?? '') : ($chunk->content ?? $chunk->text ?? '');
+            
             return [
-                'collection' => $chunk['collection'] ?? 'unknown',
-                'score' => (float) ($chunk['score'] ?? 0),
-                'excerpt' => substr($chunk['content'] ?? $chunk['text'] ?? '', 0, 500),
+                'collection' => $collection,
+                'score' => (float) $score,
+                'excerpt' => substr($content, 0, 500),
             ];
         }, $chunks);
 
@@ -84,7 +103,7 @@ class RetrieveContextTool
                     ],
                     'collection' => [
                         'type' => 'string',
-                        'description' => 'The knowledge collection to search (e.g. jobvision-chat, candidates, org-docs, hr-policies).',
+                        'description' => 'The knowledge collection to search (e.g. jobvision-chat, candidates, org-docs, hr-policies, health, engineering-standards).',
                     ],
                     'top_k' => [
                         'type' => 'integer',

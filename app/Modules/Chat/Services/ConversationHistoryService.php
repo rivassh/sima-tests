@@ -23,16 +23,16 @@ class ConversationHistoryService
         private ConversationRepositoryInterface $repository
     ) {}
 
-    public function resolveConversation(?string $conversationId, ?string $userId = null): ChatConversation
+    public function resolveConversation(?string $conversationId, ?string $userId = null, ?string $guestUuid = null): ChatConversation
     {
-        return $this->repository->resolveConversation($conversationId, $userId);
+        return $this->repository->resolveConversation($conversationId, $userId, $guestUuid);
     }
 
     /**
      * Build the message array that will be sent to the LLM.
      *
-     * @param array $clientMessages Messages sent by the client.
-     * @param array $storedMessages Turns previously persisted for this conversation.
+     * @param  array  $clientMessages  Messages sent by the client.
+     * @param  array  $storedMessages  Turns previously persisted for this conversation.
      * @return array Merged messages, oldest first.
      */
     public function merge(array $clientMessages, array $storedMessages): array
@@ -61,6 +61,8 @@ class ConversationHistoryService
 
     /**
      * Persist the client messages that are not yet stored, plus the answer.
+     *
+     * @param  array<string, mixed>  $message
      */
     public function persist(array $clientMessages, array $storedMessages, ChatConversation $conversation, string $answer, array $metadata = []): void
     {
@@ -84,7 +86,7 @@ class ConversationHistoryService
             }
 
             $known[] = $fingerprint;
-            $this->repository->storeMessage((int) $conversation->id, $role, $content);
+            $this->repository->storeMessage((int) $conversation->id, $role, $content, [], $message['uuid'] ?? null);
         }
 
         if ($answer !== '') {
@@ -100,6 +102,14 @@ class ConversationHistoryService
     public function recentMessages(int $conversationId): array
     {
         return $this->repository->recentMessages($conversationId, (int) config('chat.history.max_turns', 20));
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    public function saveContext(int $conversationId, array $context): void
+    {
+        $this->repository->saveContext($conversationId, $context);
     }
 
     private function fingerprint(string $role, string $content): string

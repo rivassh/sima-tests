@@ -1,0 +1,2237 @@
+{
+    "openapi": "3.0.0",
+    "info": {
+        "title": "simA API",
+        "description": "simA AI Gateway API documentation",
+        "version": "1.0.0"
+    },
+    "paths": {
+        "/api/v1/health": {
+            "get": {
+                "tags": [
+                    "Health"
+                ],
+                "summary": "Health check",
+                "description": "Return health status with API version metadata.",
+                "operationId": "b3c92f469de03040d6e8142c0d55622d",
+                "responses": {
+                    "200": {
+                        "description": "Healthy",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "example": "healthy"
+                                        },
+                                        "service": {
+                                            "type": "string",
+                                            "example": "simA-ai-gateway"
+                                        },
+                                        "version": {
+                                            "type": "string",
+                                            "example": "1.0.0"
+                                        },
+                                        "adapter": {
+                                            "type": "string",
+                                            "example": "modular-mimo-adapter"
+                                        },
+                                        "api_version": {
+                                            "type": "string",
+                                            "example": "1"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/queue/health": {
+            "get": {
+                "tags": [
+                    "Health"
+                ],
+                "summary": "Queue health check",
+                "description": "Return queue health status with pending/failed job counts.",
+                "operationId": "35ad6e1b50d49febf22b40fad664efe2",
+                "responses": {
+                    "200": {
+                        "description": "Queue health",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "example": "ok"
+                                        },
+                                        "service": {
+                                            "type": "string",
+                                            "example": "simA-queue"
+                                        },
+                                        "version": {
+                                            "type": "string",
+                                            "example": "1.0.0"
+                                        },
+                                        "api_version": {
+                                            "type": "string",
+                                            "example": "1"
+                                        },
+                                        "queue": {
+                                            "properties": {
+                                                "driver": {
+                                                    "type": "string",
+                                                    "example": "database"
+                                                },
+                                                "pending": {
+                                                    "type": "integer",
+                                                    "example": 0
+                                                },
+                                                "failed": {
+                                                    "type": "integer",
+                                                    "example": 0
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/ats/job-posts": {
+            "post": {
+                "tags": [
+                    "ATS"
+                ],
+                "summary": "Create job post",
+                "description": "Create a new job post.",
+                "operationId": "4c6c43b3cf4e6c87ad535f16274bc4d4",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "title"
+                                ],
+                                "properties": {
+                                    "title": {
+                                        "type": "string",
+                                        "example": "Senior Backend Engineer"
+                                    },
+                                    "description": {
+                                        "type": "string"
+                                    },
+                                    "requirements": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "department": {
+                                        "type": "string",
+                                        "example": "Engineering"
+                                    },
+                                    "location": {
+                                        "type": "string",
+                                        "example": "Tehran, Iran"
+                                    },
+                                    "employment_type": {
+                                        "type": "string",
+                                        "example": "full-time"
+                                    },
+                                    "openings": {
+                                        "type": "integer",
+                                        "example": 2
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Job post created",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/ats/job-posts/{id}": {
+            "get": {
+                "tags": [
+                    "ATS"
+                ],
+                "summary": "Get job post",
+                "description": "Get a job post by ID.",
+                "operationId": "957e92a83af1dfbcc0d62c6cf1896f3d",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "Job post UUID",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "example": "550e8400-e29b-41d4-a716-446655440000"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Job post",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Job post not found"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/ats/job-posts/{id}/applications": {
+            "get": {
+                "tags": [
+                    "ATS"
+                ],
+                "summary": "List applications",
+                "description": "List applications for a job post.",
+                "operationId": "e18d838a14aabc63dd98bc8f7177fea0",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "Job post UUID",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "example": "550e8400-e29b-41d4-a716-446655440000"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Applications",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Job post not found"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/ats/job-posts/{id}/screen/{applicationId}": {
+            "post": {
+                "tags": [
+                    "ATS"
+                ],
+                "summary": "Screen application",
+                "description": "Screen a specific candidate application for a job post.",
+                "operationId": "3dc95c269a80a46fcbecf143ea5c3d79",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "example": "550e8400-e29b-41d4-a716-446655440000"
+                        }
+                    },
+                    {
+                        "name": "applicationId",
+                        "in": "path",
+                        "description": "Application UUID",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "example": "550e8400-e29b-41d4-a716-446655440000"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Screening results",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "application_id": {
+                                            "type": "string"
+                                        },
+                                        "candidate_id": {
+                                            "type": "string"
+                                        },
+                                        "screening_score": {
+                                            "type": "number",
+                                            "format": "float"
+                                        },
+                                        "verdicts": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        },
+                                        "reasoning": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Application or job post not found"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/ats/job-posts/{id}/screen-all": {
+            "post": {
+                "tags": [
+                    "ATS"
+                ],
+                "summary": "Screen all candidates",
+                "description": "Screen all candidates for a job post.",
+                "operationId": "3912554b9de2f92a7f47c31aadafd786",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "example": "550e8400-e29b-41d4-a716-446655440000"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "All screening results",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "results": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        },
+                                        "total_screened": {
+                                            "type": "integer"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Job post not found"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/ats/job-posts/{id}/shortlist": {
+            "post": {
+                "tags": [
+                    "ATS"
+                ],
+                "summary": "Generate shortlist",
+                "description": "Generate executive shortlist for a job post.",
+                "operationId": "c7e8bcd8d4f824d1b83ff5c7186ee4a8",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "example": "550e8400-e29b-41d4-a716-446655440000"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "properties": {
+                                    "limit": {
+                                        "type": "integer",
+                                        "example": 5,
+                                        "maximum": 20,
+                                        "minimum": 1
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Shortlist generated",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "shortlist": {
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Job post not found"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/ats/shortlists/{id}": {
+            "get": {
+                "tags": [
+                    "ATS"
+                ],
+                "summary": "Get shortlist",
+                "description": "Get shortlist by ID.",
+                "operationId": "46b4c32c52feae1fbac9ce4e47300486",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "example": "550e8400-e29b-41d4-a716-446655440000"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Shortlist details",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "shortlist": {
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Shortlist not found"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/ats/job-posts/{id}/import/{source}": {
+            "post": {
+                "tags": [
+                    "ATS"
+                ],
+                "summary": "Import candidates from crawler",
+                "description": "Create applications from crawler data for a job post.",
+                "operationId": "be7b68b2e6f37fb2a552fc748404d525",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "example": "550e8400-e29b-41d4-a716-446655440000"
+                        }
+                    },
+                    {
+                        "name": "source",
+                        "in": "path",
+                        "description": "Crawler source (jobvision, linkedin, jobinja)",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "example": "jobvision"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Candidates imported",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "applications_created": {
+                                            "type": "integer"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Job post not found"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/chat/completions": {
+            "post": {
+                "tags": [
+                    "Chat"
+                ],
+                "summary": "Chat completions",
+                "description": "OpenAI-compatible chat completions endpoint.",
+                "operationId": "6121c8144a3056c452773ce248fe9d3d",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "model",
+                                    "messages"
+                                ],
+                                "properties": {
+                                    "model": {
+                                        "type": "string",
+                                        "example": "youse"
+                                    },
+                                    "messages": {
+                                        "type": "array",
+                                        "items": {
+                                            "required": [
+                                                "role",
+                                                "content"
+                                            ],
+                                            "properties": {
+                                                "role": {
+                                                    "type": "string",
+                                                    "example": "user",
+                                                    "enum": [
+                                                        "system",
+                                                        "user",
+                                                        "assistant"
+                                                    ]
+                                                },
+                                                "content": {
+                                                    "type": "string",
+                                                    "example": "سلام، چه خبر؟"
+                                                },
+                                                "name": {
+                                                    "type": "string",
+                                                    "example": "assistant"
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "temperature": {
+                                        "type": "number",
+                                        "format": "float",
+                                        "example": 0.7
+                                    },
+                                    "max_tokens": {
+                                        "type": "integer",
+                                        "example": 1024
+                                    },
+                                    "conversation_id": {
+                                        "type": "integer",
+                                        "example": 1
+                                    },
+                                    "stream": {
+                                        "type": "boolean",
+                                        "example": false
+                                    },
+                                    "tools": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object"
+                                        }
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Completion response or SSE stream",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "model": {
+                                            "type": "string"
+                                        },
+                                        "choices": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/chat/collect": {
+            "post": {
+                "tags": [
+                    "Chat"
+                ],
+                "summary": "Collect JobVision data",
+                "description": "Dispatch a JobVision data collection job to the queue.",
+                "operationId": "d40f59e1f57b1e4343fe4400fbf1b6f9",
+                "responses": {
+                    "200": {
+                        "description": "Collection dispatched",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/chat/collect/status": {
+            "get": {
+                "tags": [
+                    "Chat"
+                ],
+                "summary": "JobVision collection progress",
+                "description": "Return the current snapshot of an in-flight JobVision data collection job.",
+                "operationId": "cb3738006afbdc3e218def97e53bb63d",
+                "responses": {
+                    "200": {
+                        "description": "Collection progress snapshot",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "data": {
+                                            "properties": {
+                                                "current": {
+                                                    "type": "integer"
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                },
+                                                "remaining": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/chat/stats": {
+            "get": {
+                "tags": [
+                    "Chat"
+                ],
+                "summary": "Chat stats",
+                "description": "Deterministic, LLM-free snapshot of the tables the assistant answers from.",
+                "operationId": "03cea5e05dc7395d474bd1655320afe5",
+                "responses": {
+                    "200": {
+                        "description": "Chat stats",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "data": {
+                                            "properties": {
+                                                "candidates": {
+                                                    "properties": {
+                                                        "total": {
+                                                            "type": "integer"
+                                                        },
+                                                        "applied": {
+                                                            "type": "integer"
+                                                        },
+                                                        "shortlisted": {
+                                                            "type": "integer"
+                                                        },
+                                                        "hired": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "type": "object"
+                                                },
+                                                "job_posts": {
+                                                    "properties": {
+                                                        "total": {
+                                                            "type": "integer"
+                                                        },
+                                                        "active": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "type": "object"
+                                                },
+                                                "hr": {
+                                                    "properties": {
+                                                        "employees_total": {
+                                                            "type": "integer"
+                                                        },
+                                                        "employees_active": {
+                                                            "type": "integer"
+                                                        },
+                                                        "departments": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "type": "object"
+                                                },
+                                                "last_sync_at": {
+                                                    "type": "string",
+                                                    "format": "date-time"
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/chat/jobvision/token": {
+            "post": {
+                "tags": [
+                    "Chat"
+                ],
+                "summary": "Store JobVision token",
+                "description": "Store/refresh the JobVision employer API bearer token submitted from the chat UI.",
+                "operationId": "35c31f7adf4f39d560e47f7d637be853",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "token"
+                                ],
+                                "properties": {
+                                    "token": {
+                                        "type": "string",
+                                        "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Token stored successfully",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "expires_in_seconds": {
+                                            "type": "integer"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/chat/conversations/{conversationId}": {
+            "get": {
+                "tags": [
+                    "Chat"
+                ],
+                "summary": "Conversation messages",
+                "description": "Return the persisted message history of a single conversation.",
+                "operationId": "6b320b9b95ce98919a2bb0e99674040b",
+                "parameters": [
+                    {
+                        "name": "conversationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "example": "550e8400-e29b-41d4-a716-446655440000"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Conversation messages",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "example": "success"
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Conversation not found"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/chat/query": {
+            "post": {
+                "tags": [
+                    "Chat"
+                ],
+                "summary": "RAG chat query",
+                "description": "Legacy RAG-based chat endpoint with collection_id + top_k.",
+                "operationId": "8d2cc27042014faf2d1635c6753b4d7c",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "model",
+                                    "messages",
+                                    "collection_id"
+                                ],
+                                "properties": {
+                                    "model": {
+                                        "type": "string",
+                                        "example": "youse"
+                                    },
+                                    "messages": {
+                                        "type": "array",
+                                        "items": {
+                                            "required": [
+                                                "role",
+                                                "content"
+                                            ],
+                                            "properties": {
+                                                "role": {
+                                                    "type": "string",
+                                                    "example": "user"
+                                                },
+                                                "content": {
+                                                    "type": "string",
+                                                    "example": "سلام"
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "collection_id": {
+                                        "type": "string",
+                                        "example": "job_posts"
+                                    },
+                                    "top_k": {
+                                        "type": "integer",
+                                        "example": 5
+                                    },
+                                    "temperature": {
+                                        "type": "number",
+                                        "format": "float",
+                                        "example": 0.3
+                                    },
+                                    "max_tokens": {
+                                        "type": "integer",
+                                        "example": 1024
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "RAG completion response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "model": {
+                                            "type": "string"
+                                        },
+                                        "choices": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/chat/collections": {
+            "get": {
+                "tags": [
+                    "Chat"
+                ],
+                "summary": "List knowledge collections",
+                "description": "Return the registered knowledge collections available for RAG-grounded queries.",
+                "operationId": "dd125d388daa7257a17ed8d300506968",
+                "responses": {
+                    "200": {
+                        "description": "Collections list",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "example": "success"
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "string",
+                                                        "example": "job_posts"
+                                                    },
+                                                    "label": {
+                                                        "type": "string",
+                                                        "example": "Job Posts"
+                                                    },
+                                                    "description": {
+                                                        "type": "string"
+                                                    },
+                                                    "source_type": {
+                                                        "type": "string",
+                                                        "example": "table"
+                                                    },
+                                                    "doc_type": {
+                                                        "type": "string",
+                                                        "example": "document"
+                                                    }
+                                                },
+                                                "type": "object"
+                                            }
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/hr/candidates": {
+            "get": {
+                "tags": [
+                    "HR Candidates"
+                ],
+                "summary": "List candidates",
+                "description": "Display a listing of candidates with search and filtering.",
+                "operationId": "e03506a1f9d02706087c0bb8f33ae523",
+                "responses": {
+                    "200": {
+                        "description": "Candidates list",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/hr/candidates/filters": {
+            "get": {
+                "tags": [
+                    "HR Candidates"
+                ],
+                "summary": "Candidate filters",
+                "description": "Get available statuses and sources for filter dropdowns.",
+                "operationId": "380ca9cd3233a0bad2aa363bf13289fb",
+                "responses": {
+                    "200": {
+                        "description": "Filters",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/hr/candidates-stats": {
+            "get": {
+                "tags": [
+                    "HR Candidates"
+                ],
+                "summary": "Candidate stats",
+                "description": "Get summary statistics for candidates.",
+                "operationId": "0fac08c57b63da5424d1ca1891a57a21",
+                "responses": {
+                    "200": {
+                        "description": "Candidate stats",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/hr/candidates/search": {
+            "get": {
+                "tags": [
+                    "HR Candidate Search"
+                ],
+                "summary": "Search candidates",
+                "description": "Search candidates across all statuses.",
+                "operationId": "c32328e5b0dced9c5b6b653882f5eea4",
+                "responses": {
+                    "200": {
+                        "description": "Search results",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/hr/departments": {
+            "get": {
+                "tags": [
+                    "HR"
+                ],
+                "summary": "List departments",
+                "description": "Display a listing of departments.",
+                "operationId": "cc2a18679f86409b4cbac6340f3d4aa7",
+                "responses": {
+                    "200": {
+                        "description": "Departments list",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "HR"
+                ],
+                "summary": "Create department",
+                "description": "Store a newly created department.",
+                "operationId": "177a91960171cb1384b9b93db6e5084b",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "name"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "example": "Engineering"
+                                    },
+                                    "code": {
+                                        "type": "string",
+                                        "example": "ENG"
+                                    },
+                                    "description": {
+                                        "type": "string"
+                                    },
+                                    "parent_id": {
+                                        "type": "string"
+                                    },
+                                    "manager_id": {
+                                        "type": "string"
+                                    },
+                                    "location": {
+                                        "type": "string",
+                                        "example": "Tehran"
+                                    },
+                                    "budget": {
+                                        "type": "number",
+                                        "format": "float"
+                                    },
+                                    "headcount": {
+                                        "type": "integer"
+                                    },
+                                    "type": {
+                                        "type": "string",
+                                        "example": "department"
+                                    },
+                                    "is_active": {
+                                        "type": "boolean",
+                                        "example": true
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Department created",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/hr/departments/{id}": {
+            "get": {
+                "tags": [
+                    "HR"
+                ],
+                "summary": "Get department",
+                "description": "Display the specified department.",
+                "operationId": "e285676147f19b3ae8c19645ff713094",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "example": "550e8400-e29b-41d4-a716-446655440000"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Department",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Department not found"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "put": {
+                "tags": [
+                    "HR"
+                ],
+                "summary": "Update department",
+                "description": "Update the specified department.",
+                "operationId": "177aa5c14d5bd513c42e5c827cbfa782",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Department updated",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Department not found"
+                    },
+                    "422": {
+                        "description": "Validation error"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "HR"
+                ],
+                "summary": "Delete department",
+                "description": "Remove the specified department.",
+                "operationId": "66029ddf17acf55a890242a8660f157d",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Department deleted",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Department not found"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/hr/departments/tree": {
+            "get": {
+                "tags": [
+                    "HR"
+                ],
+                "summary": "Department tree",
+                "description": "Get organizational tree of departments.",
+                "operationId": "f966a6dc6ebf0556f1d41c96440460be",
+                "responses": {
+                    "200": {
+                        "description": "Department tree",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/hr/departments/{id}/employees": {
+            "get": {
+                "tags": [
+                    "HR"
+                ],
+                "summary": "Get department employees",
+                "description": "Get employees of a department.",
+                "operationId": "3979fb676e7434eb047741bfab8adb2a",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "example": "550e8400-e29b-41d4-a716-446655440000"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Department employees",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Department not found"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/hr/departments/{id}/budget-history": {
+            "get": {
+                "tags": [
+                    "HR"
+                ],
+                "summary": "Department budget history",
+                "description": "Get department budget history.",
+                "operationId": "6111b4f6f95becf103ae5fa1aa671c4f",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "example": "550e8400-e29b-41d4-a716-446655440000"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Budget history",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Department not found"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/hr/departments/stats": {
+            "get": {
+                "tags": [
+                    "HR"
+                ],
+                "summary": "Department statistics",
+                "description": "Get statistics by department.",
+                "operationId": "e6aaeeb0b7734d5147d0fa663e3270cc",
+                "responses": {
+                    "200": {
+                        "description": "Department statistics",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/hr/form-assignments": {
+            "post": {
+                "tags": [
+                    "HR Form Assignments"
+                ],
+                "summary": "Create form assignment",
+                "description": "Store a form assignment.",
+                "operationId": "a245116737b8a8f403302afe75f88673",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Form assignment created",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/hr/form-assignments/{id}": {
+            "put": {
+                "tags": [
+                    "HR Form Assignments"
+                ],
+                "summary": "Update form assignment",
+                "description": "Update a form assignment.",
+                "operationId": "8ebc34ce517d5b22d6235a06dbb92f14",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Form assignment updated",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "description": "Validation error"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "HR Form Assignments"
+                ],
+                "summary": "Delete form assignment",
+                "description": "Remove a form assignment.",
+                "operationId": "1b3a615b2e534bb36b74b92b554f6757",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Form assignment archived",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/hr/form-assignments/{id}/assign": {
+            "post": {
+                "tags": [
+                    "HR Form Assignments"
+                ],
+                "summary": "Assign form assignment",
+                "description": "Assign form assignment.",
+                "operationId": "1824bbd967fbac581a1d845f2302e12a",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "assigned_to_type",
+                                    "assigned_to_ids"
+                                ],
+                                "properties": {
+                                    "assigned_to_type": {
+                                        "type": "string"
+                                    },
+                                    "assigned_to_ids": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Form assignment assigned",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "description": "Validation error"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/hr/form-assignments/{id}/submissions": {
+            "get": {
+                "tags": [
+                    "HR Form Assignments"
+                ],
+                "summary": "List submissions",
+                "description": "List submissions for a form assignment.",
+                "operationId": "c1e6ca09a51cb1bfca0228920291dc11",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Submissions",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/hr/form-assignments/{id}/stats": {
+            "get": {
+                "tags": [
+                    "HR Form Assignments"
+                ],
+                "summary": "Assignment stats",
+                "description": "Get assignment stats.",
+                "operationId": "b1a58dce7da85fe5a18e0a0b0cc05170",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Stats",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/hr/form-submissions/pending-review": {
+            "get": {
+                "tags": [
+                    "HR Form Submissions"
+                ],
+                "summary": "Pending submissions",
+                "description": "List pending form submissions for review.",
+                "operationId": "1c01d7cd9bd381ddf515bf3aa1de7ba4",
+                "responses": {
+                    "200": {
+                        "description": "Pending submissions",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/hr/form-submissions/{id}/approve": {
+            "post": {
+                "tags": [
+                    "HR Form Submissions"
+                ],
+                "summary": "Approve submission",
+                "description": "Approve a form submission.",
+                "operationId": "a654bc29089faa1acbfa184b22c342db",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "properties": {
+                                    "notes": {
+                                        "type": "string",
+                                        "maxLength": 2000
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Submission approved",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/hr/form-submissions/{id}/reject": {
+            "post": {
+                "tags": [
+                    "HR Form Submissions"
+                ],
+                "summary": "Reject submission",
+                "description": "Reject a form submission.",
+                "operationId": "ee11a621ebf143887cea151a3e305db7",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "properties": {
+                                    "notes": {
+                                        "type": "string",
+                                        "maxLength": 2000
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Submission rejected",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/hr/form-submissions/{id}/resync": {
+            "post": {
+                "tags": [
+                    "HR Form Submissions"
+                ],
+                "summary": "Resync submission",
+                "description": "Retry PM4 sync for a submission.",
+                "operationId": "daa73f32cd71d05438ea7cdf78d755a7",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Submission resynced",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Not authorized"
+                    },
+                    "404": {
+                        "description": "Not found"
+                    },
+                    "422": {
+                        "description": "Validation error"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/hr/jobs": {
+            "get": {
+                "tags": [
+                    "HR Job Posts"
+                ],
+                "summary": "List job posts",
+                "description": "List job posts with per-status candidate counts.",
+                "operationId": "4a2d7ad2962a220711c82da1dae8b64b",
+                "responses": {
+                    "200": {
+                        "description": "Job posts",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/hr/stats": {
+            "get": {
+                "tags": [
+                    "HR Users"
+                ],
+                "summary": "HR stats overview",
+                "description": "Get HR statistics overview.",
+                "operationId": "177102235042ebca17e3f94fca15439a",
+                "responses": {
+                    "200": {
+                        "description": "HR stats",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "total": {
+                                            "type": "integer"
+                                        },
+                                        "active": {
+                                            "type": "integer"
+                                        },
+                                        "on_leave": {
+                                            "type": "integer"
+                                        },
+                                        "terminated": {
+                                            "type": "integer"
+                                        },
+                                        "by_department": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        }
+    },
+    "tags": [
+        {
+            "name": "Health",
+            "description": "API health-check and status endpoints"
+        },
+        {
+            "name": "ATS",
+            "description": "Applicant Tracking System — job posts, applications, screening, shortlists"
+        },
+        {
+            "name": "Chat",
+            "description": "AI chat, completions, RAG query, collections, and conversation history"
+        },
+        {
+            "name": "HR Candidates",
+            "description": "HR candidates — index, show, stats, filters"
+        },
+        {
+            "name": "HR Candidate Search",
+            "description": "HR candidate search"
+        },
+        {
+            "name": "HR",
+            "description": "Human Resources — departments, candidates, jobs, form assignments"
+        },
+        {
+            "name": "HR Form Assignments",
+            "description": "HR form assignments — index, store, show, update, destroy, assign, submissions, stats"
+        },
+        {
+            "name": "HR Form Submissions",
+            "description": "HR form submission reviews — pending, approve, reject, resync"
+        },
+        {
+            "name": "HR Job Posts",
+            "description": "HR job posts"
+        },
+        {
+            "name": "HR Users",
+            "description": "HR users — index, stats overview"
+        }
+    ]
+}

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Examples\EmailSimilarityExampleController;
 use App\Http\Controllers\EscalationController;
 use App\Http\Controllers\GenerativeUI\GenerativeUISchemaController;
 use App\Http\Controllers\RBAC\AuditController;
@@ -11,6 +12,10 @@ use App\Http\Controllers\TalentAcquisitionController;
 use App\Modules\Assessment\AssessmentController;
 use App\Modules\Chat\Http\Controllers\ChatController;
 use App\Modules\HR\Http\Controllers\API\DepartmentController;
+use App\Modules\HR\Http\Controllers\API\FormAssignmentController;
+use App\Modules\HR\Http\Controllers\API\FormSubmissionReviewController;
+use App\Modules\HR\Http\Controllers\API\JobPostController;
+use App\Modules\HR\Http\Controllers\API\MyFormsController;
 use App\Modules\MobileAuth\Controllers\MobileAuthController;
 use App\Modules\ATS\Controllers\ATSController;
 use Illuminate\Support\Facades\Route;
@@ -40,6 +45,12 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
      * via Accept header can be added later.
     */
     Route::prefix('v1')->group(function () {
+        // v3.0 Deterministic Screening endpoints
+        Route::prefix('v3/screening')->middleware('\App\Http\Middleware\ApiAuthMiddleware')->group(function () {
+            Route::post('verify', [\App\Http\Controllers\Screening\V3\VerificationController::class, 'verify']);
+            Route::post('screen', [\App\Http\Controllers\Screening\V3\VerificationController::class, 'screenSima']);
+            Route::get('schema', [\App\Http\Controllers\Screening\V3\VerificationController::class, 'schema']);
+        });
         // Health check endpoint (unauthenticated)
         Route::get('health', [HealthController::class, 'check'])->name('v1.health');
         // Generative UI Schema endpoints
@@ -104,8 +115,33 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             // Candidate management endpoints (search, filter, view)
             Route::get('candidates-stats', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'stats']);
             Route::get('candidates/filters', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'filters']);
+            Route::get('candidates/search', [App\Modules\HR\Http\Controllers\API\CandidateKanbanSearchController::class, 'search'])
+                ->name('hr.candidates.search');
             Route::get('candidates', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'index']);
             Route::get('candidates/{id}', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'show']);
+            // Per-job kanban: list jobs with candidate counts
+            Route::get('jobs', [JobPostController::class, 'index'])->name('hr.jobs.index');
+
+            // Form assignments (HR/Manager)
+            Route::get('form-assignments', [FormAssignmentController::class, 'index']);
+            Route::post('form-assignments', [FormAssignmentController::class, 'store']);
+            Route::get('form-assignments/{id}', [FormAssignmentController::class, 'show']);
+            Route::put('form-assignments/{id}', [FormAssignmentController::class, 'update']);
+            Route::delete('form-assignments/{id}', [FormAssignmentController::class, 'destroy']);
+            Route::post('form-assignments/{id}/assign', [FormAssignmentController::class, 'assign']);
+            Route::get('form-assignments/{id}/submissions', [FormAssignmentController::class, 'submissions']);
+            Route::get('form-assignments/{id}/stats', [FormAssignmentController::class, 'stats']);
+
+            // Form submission reviews
+            Route::get('form-submissions/pending-review', [FormSubmissionReviewController::class, 'pending']);
+            Route::post('form-submissions/{id}/approve', [FormSubmissionReviewController::class, 'approve']);
+            Route::post('form-submissions/{id}/reject', [FormSubmissionReviewController::class, 'reject']);
+            Route::post('form-submissions/{id}/resync', [FormSubmissionReviewController::class, 'resync']);
+
+            // Personnel document management (Req2)
+            Route::get('form-assignments/{assignmentId}/documents', [MyFormsController::class, 'documents']);
+            Route::post('form-assignments/{assignmentId}/documents', [MyFormsController::class, 'uploadDocument']);
+            Route::delete('form-assignments/{assignmentId}/documents/{documentId}', [MyFormsController::class, 'deleteDocument']);
         });
 
         // Audit log endpoints
@@ -129,7 +165,15 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::post('revoke', [EscalationController::class, 'revoke']);
         });
 
-        // RBAC management endpoints (authenticated, role-gated)
+// Email Similarity Example endpoints (for testing)
+    Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->prefix('example/email-similarity')->group(function () {
+        Route::post('check', [EmailSimilarityExampleController::class, 'checkSimilarity']);
+        Route::post('store', [EmailSimilarityExampleController::class, 'storeFingerprint']);
+        Route::get('stats', [EmailSimilarityExampleController::class, 'getStats']);
+        Route::delete('clear', [EmailSimilarityExampleController::class, 'clearFingerprints']);
+    });
+
+    // RBAC management endpoints (authenticated, role-gated)
         Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->prefix('rbac')->group(function () {
             Route::get('roles', [RoleController::class, 'index']);
             Route::post('roles', [RoleController::class, 'store']);
@@ -159,6 +203,18 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
                 ->name('profile.show');
             Route::put('profile', [\App\Http\Controllers\ProfileController::class, 'update'])
                 ->name('profile.update');
+
+            // My forms (employee)
+            Route::get('my-forms', [MyFormsController::class, 'index']);
+            Route::get('my-forms/{assignmentId}', [MyFormsController::class, 'show']);
+            Route::post('my-forms/{assignmentId}/draft', [MyFormsController::class, 'saveDraft']);
+            Route::post('my-forms/{assignmentId}/submit', [MyFormsController::class, 'submit']);
+            Route::post('my-forms/{assignmentId}/files', [MyFormsController::class, 'uploadFile']);
+            Route::delete('my-forms/{assignmentId}/files/{fileId}', [MyFormsController::class, 'deleteFile']);
+
+            // ProcessMaker-backed flows (PM4 request/task linkage + resolution)
+            Route::post('my-forms/{assignmentId}/link-request', [MyFormsController::class, 'linkRequest']);
+            Route::get('my-forms/{assignmentId}/task', [MyFormsController::class, 'task']);
             // 1st evaluation: plain OpenAI chat-completions payload
             Route::post('chat/completions', [ChatController::class, 'completions'])
                 ->name('chat.completions');
@@ -174,7 +230,9 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::get('chat/collect/status', [ChatController::class, 'getCollectStatus'])
                 ->name('chat.collect.status');
 
-            // Store/refresh the JobVision employer API bearer token via the chat UI.
+            // Deterministic (LLM-free) counts of the tables the assistant answers from.
+            Route::get('chat/stats', [ChatController::class, 'stats'])
+                ->name('chat.stats');
             Route::post('chat/jobvision/token', [ChatController::class, 'storeJobVisionToken'])
                 ->name('chat.jobvision.token');
 
@@ -186,12 +244,19 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::get('chat/collections', [ChatController::class, 'collections'])
                 ->name('chat.collections');
 
-            // Progress polling snapshot for an in-flight JobVision collection.
-            // POST /api/v1/chat/collect starts a collection; this endpoint
-            // returns {current, total, remaining} so the chat UI can display
-            // live progress while the user waits for completion.
-            Route::get('chat/collect/status', [ChatController::class, 'getCollectStatus'])
-                ->name('chat.collect.status');
+            // Persist selected chat topic to session
+            Route::post('chat/topic', [ChatController::class, 'setTopic'])
+                ->name('chat.topic');
+        });
+
+        // Conversation creation is open to guests (no auth) so guest chat can
+        // persist a conversation and be traced by guest_uuid. History reads
+        // still require authentication for access control.
+        Route::post('chat/conversations', [ChatController::class, 'createConversation'])
+            ->middleware('throttle:chat_conversations')
+            ->name('chat.conversations.create');
+
+        Route::middleware(['auth:sanctum'])->group(function () {
             // Conversation history endpoints (require authenticated user for access control)
             Route::get('chat/conversations', [ChatController::class, 'conversations'])
                 ->name('chat.conversations');

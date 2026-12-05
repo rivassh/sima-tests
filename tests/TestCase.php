@@ -41,6 +41,7 @@ abstract class TestCase extends BaseTestCase
         $app['config']->set('cache.default', 'array');
         $app['config']->set('cache.stores.array.driver', 'array');
         $app['config']->set('queue.default', 'sync');
+        $app['config']->set('telescope.storage.database.connection', 'sqlite');
 
         $default = $app['config']->get('database.default');
         $database = $app['config']->get("database.connections.{$default}.database");

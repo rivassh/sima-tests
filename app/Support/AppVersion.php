@@ -4,6 +4,8 @@ namespace App\Support;
 
 class AppVersion
 {
+    private const MAX_HISTORY = 1000;
+
     public static function current(): string
     {
         $configured = config('app.version');
@@ -24,28 +26,34 @@ class AppVersion
         return is_string($configured) && $configured !== '' ? $configured : '1.1.0-dev';
     }
 
-    public static function history(int $limit = 20): array
+    /**
+     * @param  int  $limit  Maximum entries to return; 0 (or negative) returns the full history.
+     */
+    public static function history(int $limit = 0): array
     {
-        $git = self::git($limit);
+        $git = self::git(self::historyLimit($limit));
         if ($git !== null) {
-            return $git['history'] ?? [];
+            return self::decorate($git['history'] ?? []);
         }
 
         $file = self::fromFile();
         $history = is_array($file['history'] ?? null) ? $file['history'] : [];
 
-        return array_slice($history, 0, max(1, min($limit, 50)));
+        return self::decorate(self::sliceHistory($history, $limit));
     }
 
-    public static function info(int $limit = 20): array
+    /**
+     * @param  int  $limit  Maximum entries to return; 0 (or negative) returns the full history.
+     */
+    public static function info(int $limit = 0): array
     {
-        $git = self::git($limit);
+        $git = self::git(self::historyLimit($limit));
         if ($git !== null) {
             return [
                 'version' => sprintf('1.1.0-dev.%d+%s', $git['count'], $git['short']),
                 'commit' => $git['short'] ?? null,
                 'count' => $git['count'] ?? null,
-                'history' => $git['history'] ?? [],
+                'history' => self::decorate($git['history'] ?? []),
             ];
         }
 
@@ -57,7 +65,7 @@ class AppVersion
                 'version' => $file['version'] ?? self::current(),
                 'commit' => $file['commit'] ?? null,
                 'count' => $file['count'] ?? null,
-                'history' => array_slice($history, 0, max(1, min($limit, 50))),
+                'history' => self::decorate(self::sliceHistory($history, $limit)),
             ];
         }
 
@@ -67,6 +75,69 @@ class AppVersion
             'count' => null,
             'history' => [],
         ];
+    }
+
+    private static function historyLimit(int $limit): int
+    {
+        if ($limit <= 0) {
+            return self::MAX_HISTORY;
+        }
+
+        return max(1, min($limit, self::MAX_HISTORY));
+    }
+
+    private static function sliceHistory(array $history, int $limit): array
+    {
+        if ($limit <= 0) {
+            return array_slice($history, 0, self::MAX_HISTORY);
+        }
+
+        return array_slice($history, 0, max(1, min($limit, self::MAX_HISTORY)));
+    }
+
+    /**
+     * Add Persian subject labels and Jalali dates to raw commit rows.
+     */
+    private static function decorate(array $history): array
+    {
+        $subjects = self::subjectTranslations();
+
+        foreach ($history as &$row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            $hash = isset($row['hash']) ? (string) $row['hash'] : '';
+            if ($hash !== '' && ! empty($subjects[$hash])) {
+                $row['subject_fa'] = $subjects[$hash];
+            }
+
+            $date = isset($row['date']) ? (string) $row['date'] : '';
+            if ($date !== '') {
+                $dateFa = JalaliDate::format($date);
+                if ($dateFa !== null) {
+                    $row['date_fa'] = $dateFa;
+                    $row['date_jalali'] = JalaliDate::numeric($date);
+                }
+            }
+        }
+        unset($row);
+
+        return $history;
+    }
+
+    /**
+     * @return array<string, string> Short commit hash => Persian description.
+     */
+    private static function subjectTranslations(): array
+    {
+        try {
+            $subjects = app('translator')->get('version.subjects', [], 'fa');
+        } catch (\Throwable) {
+            return [];
+        }
+
+        return is_array($subjects) ? $subjects : [];
     }
 
     private static function fromFile(): ?array
@@ -101,8 +172,8 @@ class AppVersion
             return null;
         }
 
-        $short = self::run('git rev-parse --short HEAD', $root);
-        $count = self::run('git rev-list --count HEAD', $root);
+        $short = self::run('git -c safe.directory=* rev-parse --short HEAD', $root);
+        $count = self::run('git -c safe.directory=* rev-list --count HEAD', $root);
         if ($short === null || $count === null) {
             return null;
         }
@@ -114,8 +185,8 @@ class AppVersion
         ];
 
         if ($historyLimit > 0) {
-            $limit = max(1, min($historyLimit, 50));
-            $log = self::run("git log -n {$limit} --pretty=format:%h|%ad|%s --date=short", $root);
+            $limit = max(1, min($historyLimit, self::MAX_HISTORY));
+            $log = self::run("git -c safe.directory=* log -n {$limit} --pretty=format:'%h|%ad|%s' --date=short", $root);
             $history = [];
             foreach (preg_split('/\R/', (string) $log) as $line) {
                 if ($line === '') {

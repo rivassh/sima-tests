@@ -16,7 +16,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('jobvision:collect')
             ->everyFiveMinutes()
             ->runInBackground();
-            
+
         // Poll JobVision for candidate/applications updates every 10 minutes
         $schedule->command('jobvision:collect --applications')
             ->everyTenMinutes()
@@ -27,12 +27,15 @@ class Kernel extends ConsoleKernel
         $schedule->command('jobvision:token:refresh')
             ->everyFiveMinutes()
             ->runInBackground();
+
+        // Rebuild chat candidate corpus after applicant crawl
+        $schedule->command('chat:index candidates')
+            ->everyTenMinutes()
+            ->runInBackground();
     }
 
     /**
      * Register the commands for the application.
-     *
-     * @return array
      */
     protected function commands(): array
     {

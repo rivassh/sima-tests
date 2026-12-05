@@ -9,7 +9,14 @@ use App\Modules\Assessment\Services\AssessmentScoringService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use OpenApi\Annotations as OA;
 
+/**
+ * @OA\Tag(
+ *     name="Assessment",
+ *     description="Assessment — create, show, update, assess, schedule"
+ * )
+ */
 class AssessmentController
 {
     protected $schedulingService;
@@ -23,6 +30,36 @@ class AssessmentController
         $this->scoringService = $scoringService;
     }
 
+    /**
+     * Store a new assessment for a candidate.
+     *
+     * @OA\Post(
+     *     path="/api/v1/assessments",
+     *     tags={"Assessment"},
+     *     summary="Create assessment",
+     *     description="Store a new assessment for a candidate.",
+     *     security={{"sanctum":{}}},
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(
+     *             required={"candidate_id","technical_score","cultural_score"},
+     *             @OA\Property(property="candidate_id", type="string"),
+     *             @OA\Property(property="job_title", type="string"),
+     *             @OA\Property(property="technical_score", type="number", format="float"),
+     *             @OA\Property(property="cultural_score", type="number", format="float"),
+     *             @OA\Property(property="reasoning", type="array"),
+     *             @OA\Property(property="shortlisted", type="boolean")
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=201,
+     *         description="Assessment created",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=404, description="Candidate not found"),
+     *     @OA\Response(response=422, description="Validation error")
+     * )
+     */
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -62,6 +99,34 @@ class AssessmentController
         ], 201);
     }
 
+    /**
+     * Update an assessment.
+     *
+     * @OA\Put(
+     *     path="/api/v1/assessments/{assessment}",
+     *     tags={"Assessment"},
+     *     summary="Update assessment",
+     *     description="Update an assessment.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="assessment",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string", example="candidate_id")
+     *     ),
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Assessment updated",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=404, description="Assessment not found"),
+     *     @OA\Response(response=422, description="Validation error")
+     * )
+     */
     public function update(Request $request, string $assessmentId): JsonResponse
     {
         $validated = $request->validate([
@@ -98,6 +163,29 @@ class AssessmentController
         ]);
     }
 
+    /**
+     * Get assessment by ID.
+     *
+     * @OA\Get(
+     *     path="/api/v1/assessments/{assessment}",
+     *     tags={"Assessment"},
+     *     summary="Get assessment",
+     *     description="Get an assessment by ID.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="assessment",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string", example="candidate_id")
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Assessment",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=404, description="Assessment not found")
+     * )
+     */
     public function show(string $assessmentId): JsonResponse
     {
         $assessment = CandidateAssessment::with('candidate')->find($assessmentId);
@@ -115,6 +203,22 @@ class AssessmentController
         ]);
     }
 
+    /**
+     * List assessments.
+     *
+     * @OA\Get(
+     *     path="/api/v1/assessments",
+     *     tags={"Assessment"},
+     *     summary="List assessments",
+     *     description="List assessments with pagination.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Response(
+     *         response=200,
+     *         description="Assessments list",
+     *         @OA\JsonContent(type="object")
+     *     )
+     * )
+     */
     public function index(Request $request): JsonResponse
     {
         $page = (int)($request->input('page', 1));
@@ -136,6 +240,41 @@ class AssessmentController
         ]);
     }
 
+    /**
+     * Assess a candidate.
+     *
+     * @OA\Post(
+     *     path="/api/v1/assessments/{candidateId}",
+     *     tags={"Assessment"},
+     *     summary="Assess candidate",
+     *     description="Assess a candidate.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="candidateId",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string", example="candidate_uuid")
+     *     ),
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(
+     *             required={"technical_score","cultural_score","feedback","interviewer"},
+     *             @OA\Property(property="technical_score", type="number", minimum=0, maximum=100),
+     *             @OA\Property(property="cultural_score", type="number", minimum=0, maximum=100),
+     *             @OA\Property(property="feedback", type="string"),
+     *             @OA\Property(property="interviewer", type="string"),
+     *             @OA\Property(property="interview_date", type="string", format="date")
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Assessment result",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=404, description="Candidate not found"),
+     *     @OA\Response(response=422, description="Validation error")
+     * )
+     */
     public function assess(Request $request, string $candidateId): JsonResponse
     {
         $validated = $request->validate([
@@ -175,6 +314,35 @@ class AssessmentController
         ]);
     }
 
+    /**
+     * Schedule assessments for shortlisted candidates.
+     *
+     * @OA\Post(
+     *     path="/api/v1/assessments/shortlist/{shortlist}/schedule",
+     *     tags={"Assessment"},
+     *     summary="Schedule assessments",
+     *     description="Schedule assessments for shortlisted candidates.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="shortlist",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string")
+     *     ),
+     *     @OA\RequestBody(
+     *         @OA\JsonContent(
+     *             @OA\Property(property="template_type", type="string", enum={"technical","behavioral","cognitive"}),
+     *             @OA\Property(property="candidate_ids", type="array"),
+     *             @OA\Property(property="options", type="array")
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Assessments scheduled",
+     *         @OA\JsonContent(type="object")
+     *     )
+     * )
+     */
     public function schedule(Request $request, string $shortlistId): JsonResponse
     {
         $validated = $request->validate([
@@ -205,6 +373,36 @@ class AssessmentController
         }
     }
 
+    /**
+     * Schedule assessments with template.
+     *
+     * @OA\Post(
+     *     path="/api/v1/assessments/shortlist/{shortlist}/schedule/template",
+     *     tags={"Assessment"},
+     *     summary="Schedule with template",
+     *     description="Schedule assessments with template.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="shortlist",
+     *         in="path",
+     *         required=true,
+     *         @OA\Schema(type="string")
+     *     ),
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(
+     *             required={"template_type"},
+     *             @OA\Property(property="template_type", type="string", enum={"technical","behavioral","cognitive"}),
+     *             @OA\Property(property="candidate_ids", type="array")
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Assessments scheduled with template",
+     *         @OA\JsonContent(type="object")
+     *     )
+     * )
+     */
     public function scheduleWithTemplate(Request $request, string $shortlistId): JsonResponse
     {
         $validated = $request->validate([

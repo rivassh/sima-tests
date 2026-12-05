@@ -12,6 +12,11 @@ use App\Modules\HR\Models\HeadcountForecast;
 use App\Modules\HR\Services\RequisitionService;
 use App\Modules\HR\Services\HeadcountForecastService;
 use App\Modules\HR\Services\BudgetTrackingService;
+use App\Modules\HR\Services\FormAssignmentService;
+use App\Modules\HR\Services\FormNotificationService;
+use App\Modules\HR\Services\FormSubmissionService;
+use App\Services\Integration\ProcessMakerV4Adapter;
+use App\Services\Integration\WorkflowAdapterInterface;
 use Illuminate\Support\Facades\View;
 
 class HRServiceProvider extends ServiceProvider
@@ -55,6 +60,34 @@ class HRServiceProvider extends ServiceProvider
 
         $this->app->singleton(BudgetTrackingService::class, function ($app) {
             return new BudgetTrackingService();
+        });
+
+        $this->app->singleton(FormNotificationService::class, function ($app) {
+            return new FormNotificationService();
+        });
+
+        $this->app->singleton(FormAssignmentService::class, function ($app) {
+            return new FormAssignmentService($app->make(FormNotificationService::class));
+        });
+
+        $this->app->singleton(FormSubmissionService::class, function ($app) {
+            return new FormSubmissionService(
+                $app->make(FormNotificationService::class),
+                $app->make(WorkflowAdapterInterface::class),
+            );
+        });
+
+        $this->app->singleton(WorkflowAdapterInterface::class, function ($app) {
+            return new ProcessMakerV4Adapter(
+                (string) config('processmaker.base_url'),
+                config('processmaker.token'),
+                (int) config('processmaker.timeout', 15),
+                (int) config('processmaker.connect_timeout', 5),
+                [
+                    'times' => (int) config('processmaker.retry.times', 3),
+                    'sleep' => (int) config('processmaker.retry.sleep', 1000),
+                ],
+            );
         });
     }
 

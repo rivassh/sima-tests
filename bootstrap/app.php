@@ -1,5 +1,10 @@
 <?php
 
+use App\Http\Middleware\ApiVersion;
+use App\Http\Middleware\ApiVersionMiddleware;
+use App\Http\Middleware\EnsureOtpAuthenticated;
+use App\Http\Middleware\RBAC\RoleMiddleware;
+use App\Http\Middleware\SecurityHeadersMiddleware;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -14,6 +19,11 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    ->withCommands([
+        // Module-scoped console commands (e.g. chat:index, chat:evaluate) live
+        // outside app/Console/Commands so they ship with their module.
+        dirname(__DIR__).'/app/Modules/Chat/Console/Commands',
+    ])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'rateLimit' => RateLimitMiddleware::class,
@@ -21,10 +31,22 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,
             'rbac' => RBACMiddleware::class,
-            'apiVersion' => \App\Http\Middleware\ApiVersionMiddleware::class,
-            'api.version' => \App\Http\Middleware\ApiVersion::class,
-            'securityHeaders' => \App\Http\Middleware\SecurityHeadersMiddleware::class,
-            'ensureOtp' => \App\Http\Middleware\EnsureOtpAuthenticated::class,
+            'apiVersion' => ApiVersionMiddleware::class,
+            'api.version' => ApiVersion::class,
+            'securityHeaders' => SecurityHeadersMiddleware::class,
+            'ensureOtp' => EnsureOtpAuthenticated::class,
+        ]);
+
+        // The SPA (kanban board, chat) calls /api/v1/* with `credentials:
+        // 'same-origin'` and relies on the web session cookie. Laravel's
+        // default `api` group only contains `throttle` + `SubstituteBindings`
+        // and never starts the session, so `$request->user('web')` inside
+        // ApiAuthMiddleware would always be null → 401. Prepend the cookie +
+        // session bootstrap so session-authenticated browser calls to the API
+        // resolve the web guard. Token (Bearer) callers are unaffected.
+        $middleware->api(prepend: [
+            \Illuminate\Cookie\Middleware\EncryptCookies::class,
+            \Illuminate\Session\Middleware\StartSession::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

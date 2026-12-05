@@ -60,6 +60,14 @@ return [
             'report' => false,
         ],
 
+        'personnel_documents' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/personnel_documents'),
+            'serve' => false,
+            'throw' => true,
+            'report' => false,
+        ],
+
     ],
 
     /*

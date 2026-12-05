@@ -42,6 +42,14 @@ class SearchServiceProvider extends ServiceProvider
             return new \App\Services\Search\Schema\IndexSchemaFactory();
         });
 
+        // Bind candidate indexer (ETL side: rows -> sima_candidates)
+        $this->app->singleton(\App\Services\Search\CandidateIndexer::class, function ($app) {
+            return new \App\Services\Search\CandidateIndexer(
+                $app->make(ElasticsearchClientInterface::class),
+                $app->make(\App\Services\Search\Schema\IndexSchemaFactory::class)
+            );
+        });
+
         // Bind search service
         $this->app->singleton(\App\Services\Search\Services\SearchService::class, function ($app) {
             return new \App\Services\Search\Services\SearchService(

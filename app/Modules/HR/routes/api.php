@@ -7,6 +7,9 @@ use App\Modules\HR\Http\Controllers\API\DocumentController;
 use App\Modules\HR\Http\Controllers\API\OrgChartController;
 use App\Modules\HR\Http\Controllers\API\CandidateController;
 use App\Modules\HR\Http\Controllers\API\RequisitionController;
+use App\Modules\HR\Http\Controllers\API\FormAssignmentController;
+use App\Modules\HR\Http\Controllers\API\FormSubmissionReviewController;
+use App\Modules\HR\Http\Controllers\API\MyFormsController;
 
 /*
 |--------------------------------------------------------------------------
@@ -66,6 +69,34 @@ Route::middleware(['auth:sanctum', 'api'])->prefix('hr')->group(function () {
     // Statistics and reports
     Route::get('stats/overview', [UserController::class, 'statsOverview']);
     Route::get('stats/departments', [DepartmentController::class, 'statsByDepartment']);
+
+    // Form assignments (HR/Manager)
+    Route::get('form-assignments', [FormAssignmentController::class, 'index']);
+    Route::post('form-assignments', [FormAssignmentController::class, 'store']);
+    Route::get('form-assignments/{id}', [FormAssignmentController::class, 'show']);
+    Route::put('form-assignments/{id}', [FormAssignmentController::class, 'update']);
+    Route::delete('form-assignments/{id}', [FormAssignmentController::class, 'destroy']);
+    Route::post('form-assignments/{id}/assign', [FormAssignmentController::class, 'assign']);
+    Route::get('form-assignments/{id}/submissions', [FormAssignmentController::class, 'submissions']);
+    Route::get('form-assignments/{id}/stats', [FormAssignmentController::class, 'stats']);
+
+    // Form submission reviews
+    Route::get('form-submissions/pending-review', [FormSubmissionReviewController::class, 'pending']);
+    Route::post('form-submissions/{id}/approve', [FormSubmissionReviewController::class, 'approve']);
+    Route::post('form-submissions/{id}/reject', [FormSubmissionReviewController::class, 'reject']);
+    Route::post('form-submissions/{id}/resync', [FormSubmissionReviewController::class, 'resync']);
+
+    // My forms (employee self-service)
+    Route::get('my-forms', [MyFormsController::class, 'index']);
+    Route::get('my-forms/{assignmentId}', [MyFormsController::class, 'show']);
+    Route::post('my-forms/{assignmentId}/draft', [MyFormsController::class, 'saveDraft']);
+    Route::post('my-forms/{assignmentId}/submit', [MyFormsController::class, 'submit']);
+    Route::post('my-forms/{assignmentId}/files', [MyFormsController::class, 'uploadFile']);
+    Route::delete('my-forms/{assignmentId}/files/{fileId}', [MyFormsController::class, 'deleteFile']);
+
+    // ProcessMaker-backed flows
+    Route::post('my-forms/{assignmentId}/link-request', [MyFormsController::class, 'linkRequest']);
+    Route::get('my-forms/{assignmentId}/task', [MyFormsController::class, 'task']);
 });
 
 // Requisition and workforce planning routes
