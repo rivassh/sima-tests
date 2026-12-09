@@ -88,6 +88,10 @@ Route::middleware('ensureOtp')->group(function () {
 
         Route::get('kanban', [\App\Modules\HR\Http\Controllers\HRKanbanViewController::class, 'show'])->name('hr.kanban');
         Route::get('kanban/job/{jobPost}', [\App\Modules\HR\Http\Controllers\HRKanbanViewController::class, 'show'])->name('hr.kanban.job');
+
+        Route::get('linkedin-sources', function () {
+            return view('hr.linkedin-sources');
+        })->name('hr.linkedin-sources');
     });
 
     /*

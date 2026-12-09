@@ -1,0 +1,9 @@
+[
+  { "id": 1, "name": "معاونت فنی و مهندسی", "parent_id": null, "children": [
+    { "id": 2, "name": "مدیریت زیرساخت", "parent_id": 1, "children": [] },
+    { "id": 3, "name": "مدیریت توسعه", "parent_id": 1, "children": [] }
+  ]},
+  { "id": 4, "name": "معاونت اداری و مالی", "parent_id": null, "children": [
+    { "id": 5, "name": "مدیریت منابع انسانی", "parent_id": 4, "children": [] }
+  ]}
+]

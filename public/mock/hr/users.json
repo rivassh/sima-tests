@@ -1,0 +1,9 @@
+{
+  "data": [
+    { "id": 101, "name": "علی رضایی", "email": "ali.rezaei@sima.local", "status": "فعال", "employment_type": "رسمی", "department": { "id": 2, "name": "مدیریت زیرساخت" }, "position": "کارشناس ارشد شبکه" },
+    { "id": 102, "name": "سارا محمدی", "email": "sara.mohammadi@sima.local", "status": "فعال", "employment_type": "پیمانی", "department": { "id": 3, "name": "مدیریت توسعه" }, "position": "توسعه‌دهنده ارشد" },
+    { "id": 103, "name": "رضا کریمی", "email": "reza.karimi@sima.local", "status": "مرخصی", "employment_type": "رسمی", "department": { "id": 5, "name": "مدیریت منابع انسانی" }, "position": "کارشناس منابع انسانی" },
+    { "id": 104, "name": "مریم احمدی", "email": "maryam.ahmadi@sima.local", "status": "فعال", "employment_type": "قراردادی", "department": { "id": 2, "name": "مدیریت زیرساخت" }, "position": "تحلیلگر سیستم" }
+  ],
+  "meta": { "current_page": 1, "last_page": 1, "total": 4, "per_page": 20 }
+}

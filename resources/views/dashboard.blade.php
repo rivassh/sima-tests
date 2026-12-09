@@ -140,6 +140,24 @@
         text-align: center;
     }
 
+    .skeleton {
+        background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+        background-size: 200% 100%;
+        animation: skeleton 1.5s infinite;
+        border-radius: 0.5rem;
+        height: 1rem;
+    }
+    .skeleton-line {
+        width: 100%;
+        margin-bottom: 0.5rem;
+    }
+    .skeleton-line.short { width: 60%; }
+    .skeleton-block { height: 3rem; width: 100%; }
+    @keyframes skeleton {
+        0% { background-position: 200% 0; }
+        100% { background-position: -200% 0; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
         * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
     }
@@ -183,7 +201,8 @@
     <div class="section">
         <div class="section-title">پرونده پرسنلی من</div>
         <div id="myPersonnelFile" class="mt-3">
-            <div class="empty-state">بارگذاری می‌شود...</div>
+            <div class="skeleton skeleton-block"></div>
+            <div class="skeleton skeleton-line short"></div>
         </div>
         <div style="margin-top: .75rem; text-align: start;">
             <a href="/hr/users" id="myPersonnelFileLink" data-tour="dashboard-personnel-link" style="color: var(--brand); text-decoration: none; font-size: .875rem;">مشاهده پرونده پرسنلی</a>
@@ -193,7 +212,8 @@
     <div class="section">
         <div class="section-title">درخواست‌های فرآیندی من</div>
         <div id="myPm4Requests" class="mt-3">
-            <div class="empty-state">بارگذاری می‌شود...</div>
+            <div class="skeleton skeleton-block"></div>
+            <div class="skeleton skeleton-line short"></div>
         </div>
         <div style="margin-top: .75rem; text-align: start;">
             <a href="/hr/my-requests" id="myPm4RequestsLink" style="color: var(--brand); text-decoration: none; font-size: .875rem;">مشاهده همه درخواست‌ها</a>
@@ -203,7 +223,8 @@
     <div class="section">
         <div class="section-title">گفتگوها</div>
         <div id="conversationsList" class="mt-3">
-            <div class="empty-state">بارگذاری می‌شود...</div>
+            <div class="skeleton skeleton-block"></div>
+            <div class="skeleton skeleton-line short"></div>
         </div>
         <div style="margin-top: .75rem; text-align: start;">
             <a href="/chat/history" style="color: var(--brand); text-decoration: none; font-size: .875rem;">مشاهده همه سوابق گفتگو</a>
@@ -213,14 +234,16 @@
     <div class="section">
         <div class="section-title">دپارتمان ها</div>
         <div id="departmentsList" class="mt-3">
-            <div class="empty-state">بارگذاری می شود...</div>
+            <div class="skeleton skeleton-line"></div>
+            <div class="skeleton skeleton-line short"></div>
         </div>
     </div>
 
     <div class="section">
         <div class="section-title">کارمندان</div>
         <div id="employeesList" class="mt-3">
-            <div class="empty-state">بارگذاری می شود...</div>
+            <div class="skeleton skeleton-line"></div>
+            <div class="skeleton skeleton-line short"></div>
         </div>
     </div>
 </div>
@@ -231,6 +254,12 @@
     const fetchStats = async () => {
         try {
             const resp = await fetch('/api/v1/hr/stats/overview');
+            if (!resp.ok) {
+                ['totalEmployees', 'activeEmployees', 'onLeaveEmployees', 'terminatedEmployees'].forEach(id => {
+                    document.getElementById(id).textContent = '۰';
+                });
+                return;
+            }
             const data = await resp.json();
             document.getElementById('totalEmployees').textContent = data.total || 0;
             document.getElementById('activeEmployees').textContent = data.active || 0;
@@ -244,8 +273,12 @@
     const fetchDepartments = async () => {
         try {
             const resp = await fetch('/api/v1/hr/departments/tree');
-            const data = await resp.json();
             const list = document.getElementById('departmentsList');
+            if (!resp.ok) {
+                list.innerHTML = '<div class="empty-state">' + (resp.status === 401 ? 'برای مشاهده دپارتمان‌ها وارد حساب شوید.' : 'خطا در بارگذاری دپارتمان‌ها') + '</div>';
+                return;
+            }
+            const data = await resp.json();
             if (!data || data.length === 0) {
                 list.innerHTML = '<div class="empty-state">دپارتمان ثبت نشده</div>';
                 return;
@@ -353,9 +386,13 @@
     const fetchEmployees = async () => {
         try {
             const resp = await fetch('/api/v1/hr/users');
+            const list = document.getElementById('employeesList');
+            if (!resp.ok) {
+                list.innerHTML = '<div class="empty-state">' + (resp.status === 401 ? 'برای مشاهده کارمندان وارد حساب شوید.' : 'خطا در بارگذاری کارمندان') + '</div>';
+                return;
+            }
             const payload = await resp.json();
             const data = Array.isArray(payload) ? payload : (payload.data || []);
-            const list = document.getElementById('employeesList');
             if (!data || data.length === 0) {
                 list.innerHTML = '<div class="empty-state">کارمند ثبت نشده</div>';
                 return;

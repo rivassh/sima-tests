@@ -28,62 +28,72 @@ function markCompleted() {
     localStorage.setItem(STORAGE_KEY, '1');
 }
 
-const steps = [
+const driverOptions = {
+    showProgress: true,
+    allowClose: true,
+    overlayClickNext: false,
+    keyboardControl: true,
+    skipMissingElement: true,
+    doneBtnText: 'بستن',
+    nextBtnText: 'بعدی',
+    prevBtnText: 'قبلی',
+    closeBtnLabel: 'بستن',
+    buttons: [
+        { class: 'driver-btn-back', type: 'back', text: 'قبلی' },
+        { class: 'driver-btn-next', type: 'next', text: 'بعدی' },
+        { class: 'driver-btn-close', type: 'close', text: 'بستن' },
+    ],
+};
+
+// Dashboard tour steps
+const dashboardSteps = [
     {
         id: 1,
         element: '[data-tour="dashboard-personnel-link"]',
         popover: {
-            title: 'گام ۱ — پرونده پرسنلی',
-            description: 'برای شروع، روی لینک «مشاهده پرونده پرسنلی» بزنید تا به فهرست کارمندان بروید.',
+            title: 'گام ۱ — داشبورد',
+            description: 'داشبورد شما آمار و اطلاعات شخصی را نمایش می‌دهد. برای شروع، روی «مشاهده پرونده پرسنلی» بزنید.',
             side: 'right',
             align: 'start',
         },
         onNextClick: () => {
-            window.location.href = setTourUrl('/hr/users', 2);
+            window.location.href = setTourUrl('/hr/dashboard', 2);
         },
     },
     {
         id: 2,
-        element: '[data-tour="users-table"]',
+        element: '#myPersonnelFile',
         popover: {
-            title: 'گام ۲ — فهرست کارمندان',
-            description: 'فهرست کارمندان را ببینید. برای مشاهده پرونده یک کارمند، روی دکمه «مشاهده پرونده» در سطر آن کارمند بزنید.',
-            side: 'left',
+            title: 'گام ۲ — پرونده پرسنلی',
+            description: 'اینجا وضعیت فایل‌ها و دستاوردهای پرسنلی شما نمایش داده می‌شود.',
+            side: 'right',
             align: 'start',
         },
         waitForElement: 1500,
         onNextClick: () => {
-            window.location.href = setTourUrl('/hr/personnel-file/1', 3);
+            window.location.href = setTourUrl('/hr/dashboard', 3);
         },
     },
     {
         id: 3,
-        element: '[data-tour="assignment-select"]',
+        element: '#myPm4Requests',
         popover: {
-            title: 'گام ۳ — توزیع فرم',
-            description: 'فرم MP-HR-FRM-0037 را از لیست انتخاب کنید تا لینک تکمیل برای این کارمند ایجاد شود.',
-            side: 'bottom',
+            title: 'گام ۳ — درخواست‌های شما',
+            description: 'درخواست‌های فرآیندی در حال پردازش در این بخش لیست می‌شوند.',
+            side: 'right',
             align: 'start',
         },
         waitForElement: 1500,
+        onNextClick: () => {
+            window.location.href = setTourUrl('/hr/dashboard', 4);
+        },
     },
     {
         id: 4,
-        element: '[data-tour="send-link-btn"]',
+        element: '#conversationsList',
         popover: {
-            title: 'گام ۴ — ارسال لینک تکمیل',
-            description: 'دکمه «ارسال لینک تکمیل» را بزنید تا لینک تکمیل فرم برای کارمند ارسال شود.',
-            side: 'bottom',
-            align: 'start',
-        },
-        waitForElement: 1500,
-    },
-    {
-        id: 5,
-        element: '[data-tour="file-content"]',
-        popover: {
-            title: 'گام ۵ — بررسی ارسال‌ها',
-            description: 'پرونده پرسنلی کارمند و فایل‌های بارگذاری‌شده را بررسی کنید. پایان دوره راهنما.',
+            title: 'گام ۴ — گفتگوها',
+            description: 'سابقه گفتگوها با دستیار هوش مصنوعی در این بخش قابل مشاهده است.',
             side: 'right',
             align: 'start',
         },
@@ -91,6 +101,73 @@ const steps = [
         onNextClick: () => completeTour(),
     },
 ];
+
+// Chat tour steps
+const chatSteps = [
+    {
+        id: 1,
+        element: '#phone-input, input[placeholder*="09"]',
+        popover: {
+            title: 'گام ۱ — ورود به چت',
+            description: 'برای شروع استفاده از چت، ابتدا شماره موبایل خود را وارد کنید.',
+            side: 'right',
+            align: 'start',
+        },
+        waitForElement: 1500,
+    },
+    {
+        id: 2,
+        element: '#input, textarea[placeholder*="پیام"], textarea[placeholder*="message"], [contenteditable="true"]',
+        popover: {
+            title: 'گام ۲ — ارسال پیام',
+            description: 'متن پیام خود را در اینجا بنویسید و دکمه ارسال را بزنید.',
+            side: 'top',
+            align: 'start',
+        },
+        waitForElement: 1500,
+        onNextClick: () => completeTour(),
+    },
+];
+
+// Profile tour steps
+const profileSteps = [
+    {
+        id: 1,
+        element: '[data-tour="profile-edit"], a[href*="profile"], [href="/profile"]',
+        popover: {
+            title: 'گام ۱ — پروفایل',
+            description: 'به پروفایل شخصی خود مراجعه کنید تا اطلاعات خود را مشاهده و ویرایش کنید.',
+            side: 'right',
+            align: 'start',
+        },
+        waitForElement: 1500,
+        onNextClick: () => completeTour(),
+    },
+];
+
+// Landing tour steps
+const landingSteps = [
+    {
+        id: 1,
+        element: '.nav-login, a[href="/chat"], [href="/chat"]',
+        popover: {
+            title: 'گام ۱ — شروع',
+            description: 'برای دسترسی به داشبورد و چت، روی دکمه «ورود» در ناوبر کلیک کنید.',
+            side: 'bottom',
+            align: 'start',
+        },
+        waitForElement: 1500,
+        onNextClick: () => completeTour(),
+    },
+];
+
+const sectionTours = {
+    '/hr/dashboard': dashboardSteps,
+    '/dashboard': dashboardSteps,
+    '/chat': chatSteps,
+    '/profile': profileSteps,
+    '/': landingSteps,
+};
 
 let driverInstance = null;
 let tourFinished = false;
@@ -104,35 +181,27 @@ function completeTour() {
     }
 }
 
-function startTour(fromStep = 1) {
+function startTour(steps, fromStep = 1) {
     if (isCompleted()) return;
-    if (!window.SIMA_IS_HR) return;
 
     const startIndex = Math.max(0, fromStep - 1);
     const tourSteps = steps.slice(startIndex);
 
     driverInstance = driver({
-        showProgress: true,
-        allowClose: true,
-        overlayClickNext: false,
-        keyboardControl: true,
-        skipMissingElement: true,
-        doneBtnText: 'بستن',
-        nextBtnText: 'بعدی',
-        prevBtnText: 'قبلی',
-        closeBtnLabel: 'بستن',
-        buttons: [
-            { class: 'driver-btn-back', type: 'back', text: 'قبلی' },
-            { class: 'driver-btn-next', type: 'next', text: 'بعدی' },
-            { class: 'driver-btn-close', type: 'close', text: 'بستن' },
-        ],
-        onDestroyed() {
-            driverInstance = null;
-        },
+        ...driverOptions,
     });
 
     driverInstance.setSteps(tourSteps);
     driverInstance.drive();
+}
+
+function getStepsForPath(path) {
+    for (const [key, steps] of Object.entries(sectionTours)) {
+        if (path === key || path.startsWith(key + '/')) {
+            return steps;
+        }
+    }
+    return null;
 }
 
 function startHrTour() {
@@ -142,36 +211,42 @@ function startHrTour() {
     u.searchParams.delete(TOUR_PARAM);
     u.searchParams.delete(STEP_PARAM);
     window.history.replaceState({}, '', u.toString());
-    startTour(1);
+    const steps = getStepsForPath(window.location.pathname);
+    if (steps) {
+        startTour(steps, 1);
+    }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
     const step = getStepFromUrl();
     if (step && !isCompleted()) {
-        startTour(step);
-    } else if (!step && !isCompleted() && window.SIMA_IS_HR) {
-        const path = window.location.pathname;
-        if (path === '/hr/dashboard' || path === '/dashboard') {
-            startTour(1);
+        const steps = getStepsForPath(window.location.pathname);
+        if (steps) {
+            startTour(steps, step);
+        }
+    } else if (!step && !isCompleted()) {
+        const steps = getStepsForPath(window.location.pathname);
+        if (steps) {
+            startTour(steps, 1);
         }
     }
 });
 
 window.startHrTour = startHrTour;
 
-// Floating question-mark help button on every HR-eligible page
+// Floating question-mark help button on every page
 function ensureHrTourButton() {
-    if (!window.SIMA_IS_HR) return;
     if (document.getElementById('simaHrTourHelpBtn')) return;
     const btn = document.createElement('button');
     btn.id = 'simaHrTourHelpBtn';
     btn.type = 'button';
-    btn.title = 'راهنما HR';
-    btn.setAttribute('aria-label', 'راهنما HR');
+    btn.title = 'راهنما';
+    btn.setAttribute('aria-label', 'راهنما');
     btn.innerHTML = '<span style="display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;border:2px solid #4f46e5;background:#fff;color:#4f46e5;font-weight:bold;font-size:20px;box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:pointer;">?</span>';
     btn.style.position = 'fixed';
-    btn.style.top = '1rem';
+    btn.style.top = '50%';
     btn.style.right = '1.5rem';
+    btn.style.transform = 'translateY(-50%)';
     btn.style.zIndex = '1000';
     btn.addEventListener('click', () => startHrTour());
     document.body.appendChild(btn);

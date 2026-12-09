@@ -1546,6 +1546,9 @@
             await checkAuth();
             showToast('ورود با موفقیت انجام شد.');
 
+            // Redirect all users (including admin) to dashboard after login
+            window.location.href = '/hr/dashboard';
+
             // Welcome message
             addMessage('assistant', 'سلام! به دستیار هوش مصنوعی ســـیــمـا خوش آمدید. چطور می‌توانم کمکتان کنم؟');
         } catch (e) {

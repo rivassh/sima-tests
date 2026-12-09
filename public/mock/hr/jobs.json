@@ -1,0 +1,7 @@
+{
+  "data": [
+    { "id": 1, "title": "مهندس مکانیک مسلط به CAD", "status": "active", "candidate_count": 42, "candidates_by_board_status": { "applied": 18, "reviewed": 10, "shortlisted": 8, "rejected": 4, "hired": 2 } },
+    { "id": 2, "title": "توسعه‌دهنده ارشد وب", "status": "active", "candidate_count": 27, "candidates_by_board_status": { "applied": 12, "reviewed": 6, "shortlisted": 5, "rejected": 3, "hired": 1 } },
+    { "id": 3, "title": "کارشناس منابع انسانی", "status": "inactive", "candidate_count": 9, "candidates_by_board_status": { "applied": 4, "reviewed": 2, "shortlisted": 2, "rejected": 1 } }
+  ]
+}

@@ -65,6 +65,14 @@
         })();
     </script>
 
+    <script>
+        // Toggleable frontend mock layer. Opt-in via SIMA_USE_MOCKS and forced off
+        // in production (see config/app.php frontend_mocks_enabled) so fixtures are
+        // never served to real users by accident.
+        window.SIMA_USE_MOCKS = @json((bool) config('app.frontend_mocks_enabled'));
+    </script>
+    <script src="{{ rtrim((string) parse_url((string) config('app.url'), PHP_URL_PATH), '/') }}/js/mockApi.js"></script>
+
     @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
         @vite(['resources/css/app.css', 'resources/js/main.js'])
         @vite(['resources/js/hr-tour.js'])

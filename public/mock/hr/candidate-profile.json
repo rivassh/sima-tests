@@ -1,0 +1,23 @@
+{
+  "id": 5001,
+  "full_name": "محمد توکلی",
+  "email": "mohammad.t@email.com",
+  "phone": "0912-111-2233",
+  "location": "تهران",
+  "source": "linkedin",
+  "employment_type": "تمام‌وقت",
+  "education_level": "کارشناسی",
+  "experience_years": 8,
+  "skills": ["SolidWorks", "AutoCAD", "تحلیل تنش", "CATIA"],
+  "status": "shortlisted",
+  "board_status": "shortlisted",
+  "summary": "مهندس مکانیک با ۸ سال تجربه در طراحی و تحلیل قطعات صنعتی.",
+  "timeline": [
+    { "date": "2025-11-25", "event": "به شورت‌لیست منتقل شد", "by": "سارا محمدی" },
+    { "date": "2025-11-24", "event": "رزومه بررسی شد", "by": "علی رضایی" },
+    { "date": "2025-11-23", "event": "درخواست ثبت شد", "by": "سیستم" }
+  ],
+  "documents": [
+    { "id": 1, "title": "رزومه.pdf", "uploaded_at": "2025-11-23" }
+  ]
+}
