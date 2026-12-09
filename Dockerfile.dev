@@ -1,12 +1,12 @@
 FROM php:8.4-fpm
 
-ENV HTTP_PROXY=http://localhost:8888
-ENV HTTPS_PROXY=http://localhost:8888
-ENV ALL_PROXY=http://localhost:8888
+ENV HTTP_PROXY=http://localhost:8889
+ENV HTTPS_PROXY=http://localhost:8889
+ENV ALL_PROXY=http://localhost:8889
 ENV NO_PROXY=localhost,127.0.0.1
 
-RUN echo 'Acquire::http::Proxy "http://localhost:8888";' > /etc/apt/apt.conf.d/01proxy && \
-    echo 'Acquire::https::Proxy "http://localhost:8888";' >> /etc/apt/apt.conf.d/01proxy
+RUN echo 'Acquire::http::Proxy "http://localhost:8889";' > /etc/apt/apt.conf.d/01proxy && \
+    echo 'Acquire::https::Proxy "http://localhost:8889";' >> /etc/apt/apt.conf.d/01proxy
 
 # Install system dependencies and PHP extensions
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -23,9 +23,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libsodium-dev \
         unzip \
         zip \
-        supervisor \
-        vim \
-        nano
+        supervisor
 
 # Install Composer
 RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
@@ -82,28 +80,10 @@ RUN mkdir -p /usr/src/php/ext/redis && \
     rm /tmp/redis.tar.gz && \
     docker-php-ext-install redis
 
-# Install Xdebug for development
-RUN pecl install xdebug && \
-    docker-php-ext-enable xdebug
-
-# Configure Xdebug
-RUN echo 'zend_extension=xdebug.so' >> /usr/local/etc/php/conf.d/xdebug.ini && \
-    echo 'xdebug.mode=develop,debug,profile' >> /usr/local/etc/php/conf.d/xdebug.ini && \
-    echo 'xdebug.start_with_request=yes' >> /usr/local/etc/php/conf.d/xdebug.ini && \
-    echo 'xdebug.client_host=host.docker.internal' >> /usr/local/etc/php/conf.d/xdebug.ini && \
-    echo 'xdebug.client_port=9003' >> /usr/local/etc/php/conf.d/xdebug.ini && \
-    echo 'xdebug.log=/var/www/websites/sima/storage/logs/xdebug.log' >> /usr/local/etc/php/conf.d/xdebug.ini
-
 WORKDIR /var/www/websites/sima
 
 # Allow long-running requests (LLM chat + JobVision collection can take 60-180s)
 RUN echo 'max_execution_time = 180' >> /usr/local/etc/php.ini
-RUN echo 'memory_limit = 512M' >> /usr/local/etc/php.ini
-RUN echo 'display_errors = On' >> /usr/local/etc/php.ini
-RUN echo 'error_reporting = E_ALL' >> /usr/local/etc/php.ini
-
-# Copy supervisor configuration for development
-COPY docker/supervisor/ /etc/supervisor/conf.d/
 
 # Copy application files (excluding vendor and git)
 COPY . .
@@ -114,10 +94,5 @@ RUN rm -rf vendor && composer update --optimize-autoloader \
 # Build frontend assets (if needed)
 # RUN npm install && npm run build
 
-# Create log directory for supervisor
-RUN mkdir -p /var/log/supervisor
-
 EXPOSE 9000
-
-# Start supervisor which will run PHP-FPM, horizon, and schedule runner for development
-CMD ["sh", "-c", "supervisord -n -c /etc/supervisor/supervisord.conf"]
+CMD ["php-fpm"]

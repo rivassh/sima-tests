@@ -9,6 +9,7 @@ use App\Modules\HR\Http\Controllers\CandidateProfileController;
 use App\Modules\Chat\Services\TopicRegistry;
 
 if (config('auth.admin_login.enabled')) {
+    Route::redirect('/login', '/admin/login')->name('login');
     Route::get('/admin/login', [AdminLoginController::class, 'show'])->name('admin.login');
     Route::post('/admin/login', [AdminLoginController::class, 'login'])->name('admin.login.submit');
 }

@@ -48,6 +48,11 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\ForceAppUrl::class,
         ]);
 
+        // Force URL generation to use APP_URL (for SSH tunnel without X-Forwarded headers)
+        $middleware->web(prepend: [
+            \App\Http\Middleware\ForceAppUrl::class,
+        ]);
+
         // The SPA (kanban board, chat) calls /api/v1/* with `credentials:
         // 'same-origin'` and relies on the web session cookie. Laravel's
         // default `api` group only contains `throttle` + `SubstituteBindings`
