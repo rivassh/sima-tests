@@ -1,4 +1,12 @@
-FROM php:8.3-fpm
+FROM php:8.4-fpm
+
+ENV HTTP_PROXY=http://localhost:8889
+ENV HTTPS_PROXY=http://localhost:8889
+ENV ALL_PROXY=http://localhost:8889
+ENV NO_PROXY=localhost,127.0.0.1
+
+RUN echo 'Acquire::http::Proxy "http://localhost:8889";' > /etc/apt/apt.conf.d/01proxy && \
+    echo 'Acquire::https::Proxy "http://localhost:8889";' >> /etc/apt/apt.conf.d/01proxy
 
 # Install system dependencies and PHP extensions
 RUN apt-get update && apt-get install -y --no-install-recommends \

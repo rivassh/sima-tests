@@ -1,0 +1,33 @@
+FROM python:3.12-slim
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV VNC_PASSWORD=jobvision123
+
+# Install LXDE, VNC, Firefox, and dependencies
+RUN apt-get update && apt-get install -y \
+    lxde \
+    tightvncserver \
+    novnc \
+    websockify \
+    firefox-esr \
+    dbus-x11 \
+    x11-xserver-utils \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+# Configure VNC
+RUN mkdir -p ~/.vnc && \
+    echo "jobvision123" | vncpasswd -f > ~/.vnc/passwd && \
+    chmod 600 ~/.vnc/passwd
+
+# Create VNC startup script
+RUN echo '#!/bin/bash\n\
+export DISPLAY=:1\n\
+export HOME=/root\n\
+vncserver :1 -geometry 1920x1080 -depth 24\n\
+websockify --web /usr/share/novnc 6080 localhost:5901\n\
+' > /start-vnc.sh && chmod +x /start-vnc.sh
+
+EXPOSE 5901 6080
+
+CMD ["/start-vnc.sh"]
