@@ -21,5 +21,11 @@ class TalentScheduleRegistrar
         $schedule->command('talent:ingest jobvision --limit=100')
             ->everyFifteenMinutes()
             ->runInBackground();
+
+        // Crawl talent pool (folder 126099) - ~33,000 candidates
+        // Run every 30 minutes to avoid rate limits
+        $schedule->command('talent:crawl-pool')
+            ->everyThirtyMinutes()
+            ->runInBackground();
     }
 }

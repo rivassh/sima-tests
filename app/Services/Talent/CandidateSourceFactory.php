@@ -24,6 +24,7 @@ class CandidateSourceFactory
      */
     protected array $sources = [
         'jobvision' => JobVisionSource::class,
+        'jobvision_talent_pool' => JobVisionSource::class,
         'linkedin' => PublicProfileSource::class,
         'public_profile' => PublicProfileSource::class,
     ];
