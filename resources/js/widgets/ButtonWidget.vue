@@ -46,6 +46,7 @@ const loading = computed(() => !!props.schema.props?.loading)
 
 <style scoped>
 .btn {
+    font-family: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -56,11 +57,11 @@ const loading = computed(() => !!props.schema.props?.loading)
     transition: all 0.15s ease-in-out;
 }
 
-.btn--primary { background: #ef4444; color: white; }
-.btn--primary:hover:not(.btn--disabled) { background: #dc2626; }
+.btn--primary { background: var(--sima-brand); color: #ffffff; }
+.btn--primary:hover:not(.btn--disabled) { background: color-mix(in srgb, var(--sima-brand), transparent 20%); }
 
-.btn--secondary { background: #6b7280; color: white; }
-.btn--secondary:hover:not(.btn--disabled) { background: #4b5563; }
+.btn--secondary { background: var(--sima-muted); color: #ffffff; }
+.btn--secondary:hover:not(.btn--disabled) { background: color-mix(in srgb, var(--sima-muted), transparent 20%); }
 
 .btn--medium { padding: 0.5rem 1rem; font-size: 0.875rem; }
 .btn--large { padding: 0.75rem 1.5rem; font-size: 1rem; }

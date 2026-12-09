@@ -5,16 +5,16 @@
 @push('styles')
 <style>
     :root {
-        --bg: #f8fafc;
-        --surface: #ffffff;
-        --border: #e2e8f0;
-        --text: #0f172a;
-        --muted: #64748b;
-        --brand: #4f46e5;
-        --brand-soft: #eef2ff;
-        --success: #059669;
-        --warning: #d97706;
-        --danger: #dc2626;
+        --bg: var(--sima-bg, #F7F9F6);
+        --surface: var(--sima-surface, #FFFFFF);
+        --border: var(--sima-border, #DFE5D9);
+        --text: var(--sima-text, #293E34);
+        --muted: var(--sima-muted, #62705C);
+        --brand: var(--sima-brand, {{ config('theme.brand') }});
+        --brand-soft: var(--sima-brand-soft, #EAF1E3);
+        --success: var(--sima-success, #2E7D5C);
+        --warning: var(--sima-warning, #C08A3C);
+        --danger: var(--sima-error, #B91C1C);
     }
 
     * { box-sizing: border-box; }
@@ -23,7 +23,7 @@
         margin: 0;
         background: var(--bg);
         color: var(--text);
-        font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+        font-family: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
         font-size: 15px;
         line-height: 1.7;
     }
@@ -43,7 +43,7 @@
     .header h1 img { width: 36px; height: 36px; }
     .header-nav { display: flex; gap: 8px; }
     .header-nav a { padding: 8px 12px; border-radius: 6px; color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 500; transition: all 0.2s; }
-    .header-nav a:hover, .header-nav a.active { background: var(--brand-soft); color: var(--brand); }
+    .header-nav a:hover, .header-nav a.active { background: var(--sima-brand-soft); color: var(--sima-brand); }
 
     .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
 
@@ -55,49 +55,50 @@
     .controls { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
     .search-box { flex: 1; min-width: 240px; position: relative; }
     .search-box input { width: 100%; padding: 10px 14px 10px 40px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; outline: none; transition: border-color 0.2s, box-shadow 0.2s; }
-    .search-box input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
-    .search-box svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
+    .search-box input:focus { border-color: var(--sima-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sima-brand), transparent 80%); }
+    .search-box svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--sima-muted); pointer-events: none; }
 
     .filter-group { display: flex; gap: 8px; }
-    select { padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-size: 14px; cursor: pointer; outline: none; }
-    select:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+    select { padding: 10px 12px; border: 1px solid var(--sima-border); border-radius: 8px; background: var(--sima-surface); font-size: 14px; cursor: pointer; outline: none; }
+    select:focus { border-color: var(--sima-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sima-brand), transparent 80%); }
 
-    .table-wrapper { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    .table-wrapper { background: var(--sima-surface); border: 1px solid var(--sima-border); border-radius: 12px; overflow: hidden; }
     table { width: 100%; border-collapse: collapse; }
-    thead { background: #f8fafc; }
-    th { padding: 12px 16px; text-align: right; font-weight: 600; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-    td { padding: 14px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; font-size: 14px; }
+    thead { background: var(--sima-brand-soft); position: sticky; top: 0; z-index: 5; }
+    th { padding: 12px 16px; text-align: right; font-weight: 600; font-size: 12px; color: var(--sima-muted); text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--sima-border); white-space: nowrap; }
+    td { padding: 14px 16px; border-bottom: 1px solid var(--sima-border); vertical-align: middle; font-size: 14px; }
     tbody tr:last-child td { border-bottom: none; }
-    tbody tr:hover { background: #f8fafc; }
+    tbody tr:nth-child(even) { background: color-mix(in srgb, var(--sima-brand), transparent 94%); }
+    tbody tr:hover { background: color-mix(in srgb, var(--sima-brand), transparent 90%); }
 
-    .candidate-name { font-weight: 500; color: var(--text); text-decoration: none; }
-    .candidate-name:hover { color: var(--brand); text-decoration: underline; }
-    .candidate-email { color: var(--muted); font-size: 13px; margin-top: 2px; }
+    .candidate-name { font-weight: 500; color: var(--sima-text); text-decoration: none; }
+    .candidate-name:hover { color: var(--sima-brand); text-decoration: underline; }
+    .candidate-email { color: var(--sima-muted); font-size: 13px; margin-top: 2px; }
     .candidate-skills { display: flex; flex-wrap: wrap; gap: 4px; max-width: 280px; }
-    .skill-badge { font-size: 11px; padding: 2px 8px; background: var(--brand-soft); color: var(--brand); border-radius: 999px; font-weight: 500; }
+    .skill-badge { font-size: 11px; padding: 2px 8px; background: var(--sima-brand-soft); color: var(--sima-brand); border-radius: 999px; font-weight: 500; }
 
     .status-badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; text-transform: capitalize; }
-    .status-applied { background: #dbeafe; color: #1e40af; }
-    .status-reviewed { background: #e0e7ff; color: #3730a3; }
-    .status-shortlisted { background: #dcfce7; color: #166534; }
-    .status-rejected { background: #fee2e2; color: #991b1b; }
-    .status-hired { background: #fef3c7; color: #92400e; }
-    .status-archived { background: #f1f5f9; color: #475569; }
+    .status-applied { background: color-mix(in srgb, var(--sima-brand), transparent 88%); color: var(--sima-brand); }
+    .status-reviewed { background: color-mix(in srgb, var(--sima-brand), transparent 84%); color: var(--sima-brand); }
+    .status-shortlisted { background: color-mix(in srgb, var(--sima-success), transparent 88%); color: var(--sima-success); }
+    .status-rejected { background: color-mix(in srgb, var(--sima-error), transparent 88%); color: var(--sima-error); }
+    .status-hired { background: color-mix(in srgb, var(--sima-warning), transparent 88%); color: var(--sima-warning); }
+    .status-archived { background: color-mix(in srgb, var(--sima-muted), transparent 88%); color: var(--sima-muted); }
 
-    .exp-badge { font-size: 12px; color: var(--muted); background: #f1f5f9; padding: 2px 8px; border-radius: 6px; font-weight: 500; }
+    .exp-badge { font-size: 12px; color: var(--sima-muted); background: color-mix(in srgb, var(--sima-surface), transparent 60%); padding: 2px 8px; border-radius: 6px; font-weight: 500; }
 
     .pagination { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 16px; padding: 16px; }
-    .pagination button { padding: 8px 14px; border: 1px solid var(--border); background: var(--surface); border-radius: 8px; font-size: 14px; cursor: pointer; transition: all 0.2s; }
-    .pagination button:hover:not(:disabled) { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
+    .pagination button { padding: 8px 14px; border: 1px solid var(--sima-border); background: var(--sima-surface); border-radius: 8px; font-size: 14px; cursor: pointer; transition: all 0.2s; }
+    .pagination button:hover:not(:disabled) { background: var(--sima-brand-soft); border-color: var(--sima-brand); color: var(--sima-brand); }
     .pagination button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .pagination .page-info { color: var(--muted); font-size: 13px; }
+    .pagination .page-info { color: var(--sima-muted); font-size: 13px; }
 
-    .empty-state { text-align: center; padding: 60px 24px; color: var(--muted); }
+    .empty-state { text-align: center; padding: 60px 24px; color: var(--sima-muted); }
     .empty-state svg { width: 64px; height: 64px; margin-bottom: 16px; opacity: 0.5; }
-    .empty-state h3 { margin: 0 0 8px; font-size: 18px; color: var(--text); }
+    .empty-state h3 { margin: 0 0 8px; font-size: 18px; color: var(--sima-text); }
     .empty-state p { margin: 0; font-size: 14px; }
 
-    .loading { text-align: center; padding: 40px; color: var(--muted); }
+    .loading { text-align: center; padding: 40px; color: var(--sima-muted); }
 
     @media (max-width: 768px) {
         .container { padding: 16px; }
@@ -108,13 +109,22 @@
         th, td { padding: 10px 12px; }
         .candidate-skills { max-width: 180px; }
     }
+
+    @media (prefers-reduced-motion: reduce) {
+        * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+
+    a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible {
+        outline: 3px solid color-mix(in srgb, var(--sima-brand), transparent 50%);
+        outline-offset: 2px;
+    }
 </style>
 @endpush
 
 @section('content')
 <header class="header" role="banner">
     <div class="header-inner">
-        <h1><img src="/images/brand/mark.svg" alt=""> <span>ســـیــمـا — مدیریت کاندیدها</span></h1>
+        <h1><img src="/images/brand/logo-icon.png" alt=""> <span>ســـیــمـا — مدیریت کاندیدها</span></h1>
         <nav class="header-nav" aria-label="HR Navigation">
             <a href="/hr/dashboard">داشبورد</a>
             <a href="/hr/departments">دپارتمان‌ها</a>
@@ -170,7 +180,7 @@
                     <option :value="src" x-text="src"></option>
                 </template>
             </select>
-            <button @click="fetchCandidates()" class="btn-primary" style="padding: 10px 16px; border: none; background: var(--brand); color: white; border-radius: 8px; cursor: pointer;">اعمال</button>
+            <button @click="fetchCandidates()" class="btn-primary" style="padding: 10px 16px; border: none; background: var(--sima-brand); color: #ffffff; border-radius: 8px; cursor: pointer;">اعمال</button>
         </div>
     </div>
 
@@ -205,7 +215,7 @@
                                     <span class="skill-badge" x-text="skill"></span>
                                 </template>
                                 <template x-if="(c.skills || []).length > 4">
-                                    <span class="skill-badge" style="background:#f1f5f9;color:var(--muted);" x-text="'+ ' + ((c.skills || []).length - 4)"></span>
+                                    <span class="skill-badge" style="background:color-mix(in srgb, var(--sima-surface), transparent 70%);color:var(--sima-muted);" x-text="'+ ' + ((c.skills || []).length - 4)"></span>
                                 </template>
                             </div>
                         </td>
@@ -234,7 +244,7 @@
 
     <!-- Loading -->
     <div class="loading" x-show="loading" x-cloak>
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="32" height="32" style="animation:spin 1s linear infinite;color:var(--brand);" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" fill="none" stroke-dasharray="31.4 31.4" stroke-linecap="round"/></svg>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="32" height="32" style="animation:spin 1s linear infinite;color:var(--sima-brand);" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" fill="none" stroke-dasharray="31.4 31.4" stroke-linecap="round"/></svg>
         <p style="margin-top:12px;">در حال بارگذاری...</p>
     </div>
 

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+title>ســـیــمـا — Timeline و نقشه راه</title>
+<style>
+  :root{
+    --bg:#0f172a;
+    --card:#1e293b;
+    --accent:#38bdf8;
+    --done:#22c55e;
+    --pending:#f59e0b;
+    --blocked:#ef4444;
+    --text:#f1f5f9;
+    --muted:#94a3b8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Vazirmatn','Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);padding:24px}
+  header{margin-bottom:32px;border-bottom:1px solid #334155;padding-bottom:16px}
+  h1{font-size:2rem;font-weight:700;letter-spacing:-0.02em}
+  .subtitle{color:var(--muted);margin-top:8px}
+  .milestones{display:flex;gap:12px;overflow-x:auto;margin-bottom:32px;padding-bottom:12px}
+  .mile{flex:0 0 auto;background:var(--card);border:1px solid #334155;border-radius:10px;padding:10px 14px;min-width:170px}
+  .mile .date{font-size:0.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em}
+  .mile .title{font-weight:600;margin-top:4px}
+  .mile pct{float:left;font-weight:700;color:var(--accent)}
+  section{margin-bottom:48px}
+  h2{font-size:1.25rem;margin-bottom:16px;color:var(--accent)}
+  .week{border:1px solid #334155;border-radius:12px;overflow:hidden;margin-bottom:16px;background:var(--card)}
+  .week-header{background:#0f172a;padding:12px 16px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;user-select:none}
+  .week-header:hover{background:#1e293b}
+  .week-title{font-weight:600;display:flex;align-items:center;gap:10px}
+  .chevron{transition:transform .2s}
+  .week-body{padding:0;max-height:0;overflow:hidden;transition:max-height .3s ease}
+  .week-body.open{max-height:2000px}
+  table{width:100%;border-collapse:collapse;font-size:0.9rem}
+  th,td{padding:8px 12px;text-align:right;border-bottom:1px solid #334155}
+  th{background:#0f172a;color:var(--muted);font-size:0.75rem;text-transform:uppercase}
+  tr:last-child td{border-bottom:none}
+  .tag{font-size:0.7rem;padding:2px 8px;border-radius:6px;font-weight:600}
+  .tag.p1{background:#1e3a8a;color:#bfdbfe}
+  .tag.p2{background:#451a03;color:#fef3c7}
+  .tag.p3{background:#1f2937;color:#e5e7eb}
+  .tag.p4{background:#334155;color:#cbd5e1}
+  .status{font-size:0.75rem;font-weight:700}
+  .s-done{color:var(--done)}
+  .s-pending{color:var(--pending)}
+  .s-rd{color:var(--accent)}
+  .s-qa{color:#a78bfa}
+  .s-review{color:#f472b6}
+  .deliver{color:var(--muted);font-size:0.85rem;font-family:monospace}
+  .greg{font-size:0.7rem;color:var(--muted);font-family:monospace}
+  .cta{margin-top:8px;padding:6px 10px;background:#334155;border:1px solid #475569;border-radius:6px;color:var(--accent);text-decoration:none;font-size:0.85rem;display:inline-block}
+  .cta:hover{background:#475569}
+  @media(max-width:640px){body{padding:12px}table{font-size:0.8rem}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>ســـیــمـا — Timeline و نقشه راه</h1>
+  <div class="subtitle">پلتفرم مدیریت Humans و digging · Laravel 13 / PHP 8.3 · اساس ۱۴۰۵/۰۹/۰۲</div>
+</header>
+
+<div class="milestones">
+  <div class="mile"><div class="date">M1 · ۱۴۰۵/۰۹/۲۰</div><div class="title">فاز ۲ کامل — Province‌ها</div><pct>۱۰۰٪</pct></div>
+  <div class="mile"><div class="date">M2 · ۱۴۰۵/۱۲/۰۷</div><div class="title">فاز ۳ کامل — امکانات میانی</div><pct>۱۰۰٪</pct></div>
+  <div class="mile"><div class="date">M3 · ۱۴۰۶/۰۱/۲۰</div><div class="title">فاز ۴ کامل — پلتفرم ۱۰۰٪</div><pct>۱۰۰٪</pct></div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PHASE 1 — CRITICAL (FINISH) -->
+<!-- ============================================================ -->
+<section>
+  <h2>فاز ۱ — حیاتی (رفع فوری)</h2>
+  <div class="week">
+    <div class="week-header" onclick="toggle(this)">
+      <div class="week-title">هفته ۱ · ۱۴۰۵/۰۹/۰۲ تا ۱۴۰۵/۰۹/۰۶ <span class="chevron">▼</span></div>
+      <span class="tag p1">پ۱</span>
+    </div>
+    <div class="week-body">
+      <table>
+        <thead><tr><th>روز</th><th>وظيفه (بیش‌تر ۲ ساعت)</th><th>تحویل (انتهای روز)</th><th>وضعیت</th></tr></thead>
+        <tbody>
+          <tr><td>۲ آذر</td><td>بررسی موارد باقی‌مانده پایت۱ از <code>TODO.md:19-32</code></td><td><code>P1_audit.md</code> لیست</td><td class="status s-done">انجام‌شده</td></tr>
+          <tr><td>۲ آذر</td><td>رفع تکرار متدهای <code>hasRole()</code>/<code>hasPermission()</code> در <code>User.php</code></td><td><code>app/Models/User.php</code> تمیز</td><td class="status s-done">انجام‌شده</td></tr>
+          <tr><td>۳ آذر</td><td>رفع نقطه ورود artisan — حذف Bootstrapهای ناموجود</td><td><code>artisan</code> بارگذاری خالی‌خطا (<code>php -l</code>)</td><td class="status s-done">انجام‌شده</td></tr>
+          <tr><td>۳ آذر</td><td>رفع مسیر SSE Handler در <code>SseStreamingController.php</code></td><td>مسیر SSE کلاس صحیح</td><td class="status s-done">انجام‌شده</td></tr>
+          <tr><td>۴ آذر</td><td>تأیید بارگذاری خودکار فایل‌های مسیر از طریق <code>bootstrap/app.php</code></td><td><code>php artisan route:list</code> بدون خطا</td><td class="status s-pending">در انتظار</td></tr>
+          <tr><td>۴ آذر</td><td>اجرای بررسی cú همگی فایل‌های PHP تغییر کرده</td><td><code>php -l</code> کد خروجی ۰</td><td class="status s-pending">در انتظار</td></tr>
+          <tr><td>۵ آذر</td><td><b>بررسی/.QA:</b> بررسی دیفرencias فاز۱، اجرای لیت (<code>pint</code>)، تست‌های موجود</td><td>یادداشت بررسی + تست‌های سبز</td><td class="status s-review">بررسی</td></tr>
+          <tr><td>۶ آذر</td><td><b>خلاصه هفتگی:</b> فاز۱ ۱۰۰٪، به‌روزرسانی مستندات</td><td>مستنداتкомیت‌شده</td><td class="status s-qa">QA</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- PHASE 2 — HIGH (COST/BUDGET + STRUCTURED VALIDATION) -->
+<!-- ============================================================ -->
+<section>
+  <h2>فاز ۲ — بالا (امنیت و ثبات)</h2>
+  <div class="week">
+    <div class="week-header" onclick="toggle(this)">
+      <div class="week-title">هفته ۲–۳ · ۱۴۰۵/۰۹/۰۶ تا ۱۴۰۵/۰۹/۱۳ <span class="chevron">▼</span></div>
+      <span class="tag p2">پ۲</span>
+    </div>
+    <div class="week-body">
+      <table>
+        <thead><tr><th>روز</th><th>وظيفه (بیش‌تر ۲ ساعت)</th><th>تحویل</th><th>وضعیت</th></tr></thead>
+        <tbody>
+          <tr><td>۶ آذر</td><td>طراحی مدل <code>TokenBudget</code> + migration</td><td>فایل migration</td><td class="status s-done">انجام‌شده</td></tr>
+          <tr><td>۹ آذر</td><td>ایجاد <code>TokenBudgetService</code> (ترسیب، بررسی، بازنشانی روزانه)</td><td><code>app/Services/TokenBudgetService.php</code></td><td class="status s-pending">در انتظار</td></tr>
+          <tr><td>۹ آذر</td><td>اتصال بررسی بودجه به <code>ChatQueryService</code> قبل از استریم</td><td>استریم رد شود وقتی بودگی تمام شده</td><td class="status s-pending">در انتظار</td></tr>
+          <tr><td>۱۰ آذر</td><td>اضافه کردن <code>chat.budget.daily_limit</code> به تنظیمات</td><td><code>config/chat.php</code> + نمونه <code>.env</code></td><td class="status s-pending">در انتظار</td></tr>
+          <tr><td>۱۰ آذر</td><td>ایجاد ناظر/میان‌بر برای افزایش بودجه در هر دور</td><td>بودجه در هر دور افزایش می‌یابد</td><td class="status s-pending">در انتظار</td></tr>
+          <tr><td>۱۱ آذر</td><td>اضافه کردن نقطه پایانی <code>GET /api/v1/chat/budget</code></td><td>مسیر + کنترلر</td><td class="status s-pending">در انتظار</td></tr>
+          <tr><td>۱۱ آذر</td><td><b>بررسی/.QA:</b> تست واحد برای <code>TokenBudgetService</code> (بودگی تمام/نinished)</td><td><code>tests/Unit/TokenBudgetTest.php</code></td><td class="status s-review">بررسی</td></tr>
+          <tr><td>۱۲ آذر</td><td><b>ر&nbsp;D:</b> بررسی بازنشانی بودجه در شب (مدیریت منطقه زمانی)</td><td>منطق بازنشانی تأیید‌شده</td><td class="status s-rd">ر&nbsp;D</td></tr>
+          <tr><td>۱۳ آذر</td><td><b>خلاصه هفتگی:</b> پ۲ بودجه ۱۰۰٪، به‌روزرسانی مستندات</td><td>مستنداتкомیت‌شده</td><td class="status s-qa">QA</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="week">
+    <div class="week-header" onclick="toggle(this)">
+      <div class="week-title">هفته ۴–۵ · ۱۴۰۵/۰۹/۱۳ تا ۱۴۰۵/۰۹/۲۰ <span class="chevron">▼</span></div>
+      <span class="tag p2">پ۲</span>
+    </div>
+    <div class="week-body">
+      <table>
+        <thead><tr><th>روز</th><th>وظيفه (بیش‌تر ۲ ساعت)</th><th>تحویل</th><th>وضعیت</th></tr></thead>
+        <tbody>
+          <tr><td>۱۳ آذر</td><td>ایجاد <code>StructuredOutputValidator</code> (اعتبارسنجی schéma JSON)</td><td><code>app/Services/StructuredOutputValidator.php</code></td><td class="status s-pending">در انتظار</td></tr>
+          <tr><td>۱۶ آذر</td><td>اتصال اعتبارسنجنده به <code>ChatQueryService</code> پس از پاسخ LLM</td><td>اعتبارسنجی قبل از کلاینت</td><td class="status s-pending">در انتظار</td></tr>
+          <tr><td>۱۶ آذر</td><td>اضافه کردن بخش <code>chat.tools.schema.*</code> به تنظیمات</td><td><code>config/chat.php</code></td><td class="status s-pending">در انتظار</td></tr>
+          <tr><td>۱۷ آذر</td><td>ارسال رویداد <code>error</code> وقتی ساختار نامطابق (استریم + غیراستریم)</td><td>رویداد <code>error</code> SSE</td><td class="status s-pending">در انتظار</td></tr>
+          <tr><td>۱۷ آذر</td><td><b>بررسی/.QA:</b> تست واحد برای اعتبارسنجنده (مطابق/نامطابق/کلید گمشده)</td><td><code>tests/Unit/StructuredOutputValidatorTest.php</code></td><td class="status s-review">بررسی</td></tr>
+          <tr><td>۱۸ آذر</td><td><b>ر&nbsp;D:</b> بررسی عملکرد opis/json-schema v2.3</td><td>یادداشتirescent</td><td class="status s-rd">ر&nbsp;D</td></tr>
+          <tr><td>۱۹ آذر</td><td>تست پای‌تایی: ساختار نامطابق → رویداد <code>error</code>، مطابق → عبور</td><td>تست ویژگی</td><td class="status s-qa">QA</td></tr>
+          <tr><td>۲۰ آذر</td><td><b>خلاصه هفتگی:</b> پ۲ ساختار خروجی ۱۰۰٪، M1 पहुंच، به‌روزرسانی مستندات</td><td>مستنداتкомیت‌شده</td><td class="status s-qa">QA</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- PHASE 3 — MEDIUM -->
+<!-- ============================================================ -->
+<section>
+  <h2>فاز ۳ — میانی (عملکرد)</h2>
+  <div class="week">
+    <div class="week-header" onclick="toggle(this)">
+      <div class="week-title">هفته ۶ · ۱۴۰۵/۰۹/۲۰ تا ۱۴۰۵/۰۹/۲۷ <span class="chevron">▼</span></div>
+      <span class="tag p3">پ۳</span>
+    </div>
+    <div class="week-body">
+      <table>
+        <thead><tr><th>روز</th><th>وظيفه (بیش‌تر ۲ ساعت)</th><th>تحویل</th><th>وضعیت</th></tr></thead>
+        <tbody>
+          <tr><td>۲۳ آذر</td><td>ایجاد <code>HealthCheckService</code> (دیتابیس، Elasticness، adaptor LLM)</td><td><code>app/Services/HealthCheckService.php</code></td><td class="status s-pending">در انتظار</td></tr>
+          <tr><td>۲۳ آذر</td><td>اضافه کردن مسیر <code>GET /api/v1/health</code> (عمومی)</td><td>مسیر + کنترلر</td><td class="status s-pending">در انتظار</td></tr>
+          <tr><td>۲۴ آذر</td><td>بازگشت ۲۰۰ وقتی همه سالم، ۵۰۳ وقتی دچار.sql</td><td>منطق کنترلر</td><td class="status s-pending">در انتظار</td></tr>
+          <tr><td>۲۴ آذر</td><td><b>بررسی/.QA:</b> examine نقطه پایانی salute با دیتابیس down (simulate)</td><td><code>tests/Feature/HealthTest.php</code></td><td class="status s-review">بررسی</td></tr>
+          <tr><td>۲۵ آذر</td><td><b>ر&nbsp;D:</b> تعیین چ\alphaکم Pulsemitric برای نمایش از طریق health</td><td>یادداشت</td><td class="status s-rd">ر&nbsp;D</td></tr>
+          <tr><td>۲۶ آذر</td><td>اتصال health به داشبورد Pulse اگر قابل به'</td><td>اتصال Pulse</td><td class="status s-pending">در انتظار</td></tr>
+          <tr><td>۲۷ آذر</td><td><b>خلاصه هفتگی:</b> نقاط salute ۱۰۰٪، به‌روزرسانی مستندات</td><td>مستنداتкомیت‌شده</td><td class="status s-qa">QA</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="week">
+    <div class="week-header" onclick="toggle(this)">
+      <div class="week-title">هفته ۷–۱۰ · ۱۴۰۵/۰۹/۲۷ تا ۱۴۰۵/۱۰/۱۸ <span class="chevron">▼</span></div>
+      <span class="tag p3">پ۳</span>
+    </div>
+    <div class="week-body">
+      <table>
+        <thead><tr><th>روز</th><th>وظيفه (بیش‌تر ۲ ساعت)</th><th>تحویل</th><th>وضعیت</th></tr></thead>
+        <tbody>
+          <tr><td>۳۰ آذر</td><td>ایجاد کنترلر پایه <code>CrawlerController</code> + کنترلر JobVision</td><td><code>app/Http/Controllers/Crawler/</code></td><td class="status s-pending">در انتظار</td></tr>
+          <tr><td>۳۰ آذر</td><td>نقطه پایانی <code>collect</code> JobVision + منطق تلاش مجدد</td><td>کنترلر</td><td class="status s-pending">در انتظار</td></tr>
+          <tr><td>۱ دی</td><td>کنترلر Jobinja + نقطه پایانی</td><td>کنترلر</td><td class="status s-pending">در انتظار</td></tr>
+          <tr><td>۱ دی</td><td><b>بررسی/.QA:</b> تست مدیریت خطای crawler ( شکست شبکه)</td><td><code>tests/Feature/CrawlerTest.php</code></td><td class="status s-review">بررسی</td></tr>
+          <tr><td>۲ دی</td><td>کنترلر LinkedIn + نقطه پایانی</td><td>کنترلر</td><td class="status s-pending">در انتظار</td></tr>
+          <tr><td>۲ دی</td><td><b>ر&nbsp;D:</b> مقایسه محدودیت‌های تردد API برای ۳爬虫</td><td>یادداشت محدودیت تردد</td><td class="status s-rd">ر&nbsp;D</td></tr>
+          <tr><td>۳ دی</td><td>اضافه کردن دستورات زمان‌بندی (JobVision ۵ دقیقه، کاندیدا ۱۰ دقیقه)</td><td><code>Kernel.php</code></td><td class="status s-pending">در انتظار</td></tr>
+          <tr><td>۴ دی</td><td><b>خلاصه هفتگی:</b>爬虫‌ها ۵۰٪، به‌روزرسانی مستندات</td><td>مستنداتкомیت‌شده</td><td class="status s-qa">QA</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- PHASE 4 — LOW -->
+<!-- ============================================================ -->
+<section>
+  <h2>فاز ۴ — پایین (بهینه‌سازی و تمیزکاری)</h2>
+  <div class="week">
+    <div class="week-header" onclick="toggle(this)">
+      <div class="week-title">هفته ۱۸–۱۹ · ۱۴۰۵/۱۲/۰۷ تا ۱۴۰۵/۱۲/۱۴ <span class="chevron">▼</span></div>
+      <span class="tag p4">پ۴</span>
+    </div>
+    <div class="week-body">
+      <table>
+        <thead><tr><th>روز</th><th>وظيفه (بیش‌تر ۲ ساعت)</th><th>تحویل</th><th>وضعیت</th></tr></thead>
+        <tbody>
+          <tr><td>۱۰ اسفند</td><td>کش Redis برای داده‌های متداول (تنظیمات)</td><td><code>config/cache.php</code></td><td class="status s-pending">در انتظار</td></tr>
+          <tr><td>۱۰ اسفند</td><td>کش نتایج جستجو TTL ۵–۱۵ دقیقه</td><td>کش جستجو</td><td class="status s-pending">در انتظار</td></tr>
+          <tr><td>۱۱ اسفند</td><td>کش مجوزهای RBAC TTL ۱ ساعت</td><td>کش مجوز</td><td class="status s-pending">در انتظار</td></tr>
+          <tr><td>۱۱ اسفند</td><td><b>بررسی/.QA:</b> تست رفتار کش-hit/miss</td><td><code>tests/Unit/CacheTest.php</code></td><td class="status s-review">بررسی</td></tr>
+          <tr><td>۱۲ اسفند</td><td>کش ساختار سازمانی HR</td><td>کش سازمانی</td><td class="status s-pending">در انتظار</td></tr>
+          <tr><td>۱۲ اسفند</td><td><b>ر&nbsp;D:</b> بررسی سیاست اخراج کش Redis (LRU) اندازه‌گیری</td><td>یادداشت اندازه‌گیری</td><td class="status s-rd">ر&nbsp;D</td></tr>
+          <tr><td>۱۳ اسفند</td><td>pentikhe کش در هنگام تغییر داده</td><td>منطق pentikhe</td><td class="status s-pending">در انتظار</td></tr>
+          <tr><td>۱۴ اسفند</td><td><b>خلاصه هفتگی:</b> کش Redis ۱۰۰٪، به‌روزرسانی مستندات</td><td>مستنداتкомیت‌شده</td><td class="status s-qa">QA</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<footer style="margin-top:48px;padding-top:16px;border-top:1px solid #334155;color:var(--muted);font-size:0.85rem">
+  پروژه ســـیــمـا · Timeline تولید از <code>PERFORMANCE_AND_ROADMAP.md</code> · به‌روزرسانی این فایل در هر سنک پیش‌كومیت
+</footer>
+
+<script>
+function toggle(el){
+  const body=el.parentElement.nextElementSibling;
+  const chev=el.querySelector('.chevron');
+  const open=body.classList.toggle('open');
+  chev.textContent=open?'▲':'▼';
+  body.style.maxHeight=open?'2000px':0;
+}
+</script>
+</body>
+</html>

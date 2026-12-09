@@ -74,6 +74,7 @@ function handleFocus(e) {
 
 <style scoped>
 .input-wrapper {
+    font-family: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
@@ -82,7 +83,7 @@ function handleFocus(e) {
 .input-label {
     font-weight: 500;
     font-size: 0.875rem;
-    color: #374151;
+    color: var(--sima-muted);
 }
 
 .input-container {
@@ -92,16 +93,18 @@ function handleFocus(e) {
 .input {
     width: 100%;
     padding: 0.5rem 0.75rem;
-    border: 1px solid #d1d5db;
+    border: 1px solid var(--sima-border);
     border-radius: 6px;
     font-size: 0.875rem;
+    background: var(--sima-surface);
+    color: var(--sima-text);
     transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
 }
 
 .input:focus {
     outline: none;
-    border-color: #ef4444;
-    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1);
+    border-color: var(--sima-brand);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--sima-brand), transparent 80%);
 }
 
 .input--medium { padding: 0.5rem 0.75rem; font-size: 0.875rem; }
@@ -110,12 +113,12 @@ function handleFocus(e) {
 
 .input--required::after {
     content: '*';
-    color: #ef4444;
+    color: var(--sima-error);
     margin-left: 0.25rem;
 }
 
 .input--disabled {
-    background-color: #f9fafb;
+    background-color: color-mix(in srgb, var(--sima-surface), transparent 60%);
     opacity: 0.7;
     cursor: not-allowed;
 }
@@ -123,7 +126,7 @@ function handleFocus(e) {
 .input-help {
     margin-top: 0.25rem;
     font-size: 0.75rem;
-    color: #6b7280;
+    color: var(--sima-muted);
 }
 
 .input-container input[type="checkbox"],

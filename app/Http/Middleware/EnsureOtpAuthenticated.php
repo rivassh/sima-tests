@@ -31,6 +31,8 @@ class EnsureOtpAuthenticated
         '/api/health',
         '/api/mobile-auth/send-otp',
         '/api/mobile-auth/verify-otp',
+        '/api/v1/hr/form-assignments',
+        '/api/v1/hr/form-assignments/',
     ];
 
     /**

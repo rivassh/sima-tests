@@ -5,14 +5,14 @@
 @push('styles')
 <style>
     :root {
-        --bg: #f8fafc;
-        --surface: #fff;
-        --border: #e2e8f0;
-        --text: #0f172a;
-        --muted: #64748b;
-        --brand: #4f46e5;
-        --brand-soft: #eef2ff;
-        --error: #b91c1c;
+        --bg: var(--sima-bg, #F7F9F6);
+        --surface: var(--sima-surface, #FFFFFF);
+        --border: var(--sima-border, #DFE5D9);
+        --text: var(--sima-text, #293E34);
+        --muted: var(--sima-muted, #62705C);
+        --brand: var(--sima-brand, {{ config('theme.brand') }});
+        --brand-soft: var(--sima-brand-soft, #EAF1E3);
+        --error: var(--sima-error, #B91C1C);
     }
 
     * { box-sizing: border-box; }
@@ -22,7 +22,7 @@
         min-height: 100vh;
         background: var(--bg);
         color: var(--text);
-        font: 15px/1.7 system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+        font: 15px/1.7 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
     }
 
     a { color: inherit; }
@@ -54,9 +54,12 @@
         font-size: .85rem;
         text-decoration: none;
         cursor: pointer;
+        font-family: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
     }
 
     .button:hover { border-color: var(--brand); color: var(--brand); background: var(--brand-soft); }
+    .button:focus-visible { outline: 3px solid color-mix(in srgb, var(--sima-brand), transparent 50%); outline-offset: 2px; }
+
     .layout { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 1rem; }
     .panel { min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
     .list-panel { overflow: hidden; }
@@ -75,10 +78,12 @@
         font: inherit;
         text-align: start;
         cursor: pointer;
+        font-family: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
     }
 
-    .conversation-item:hover, .conversation-item[aria-current="true"] { border-color: #c7d2fe; background: var(--brand-soft); }
-    .conversation-title { display: block; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+    .conversation-item:hover, .conversation-item[aria-current="true"] { border-color: color-mix(in srgb, var(--sima-brand), transparent 60%); background: var(--brand-soft); }
+    .conversation-item:focus-visible { outline: 3px solid color-mix(in srgb, var(--sima-brand), transparent 50%); outline-offset: 2px; }
+    .conversation-title { display: block; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; max-width: 45ch; }
     .conversation-meta { display: block; margin-top: .2rem; color: var(--muted); font-size: .75rem; }
     .conversation-panel { display: flex; min-height: 65vh; flex-direction: column; }
     .conversation-header { padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); }
@@ -89,7 +94,7 @@
     .message-role { display: block; margin-bottom: .2rem; color: var(--muted); font-size: .75rem; }
     .bubble { padding: .7rem .9rem; border: 1px solid var(--border); border-radius: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
     .user .bubble { border-color: var(--brand); background: var(--brand); color: #fff; }
-    .assistant .bubble { background: #f1f5f9; white-space: normal; }
+    .assistant .bubble { background: var(--sima-brand-soft, #EAF1E3); white-space: normal; }
     .assistant .bubble p:first-child { margin-top: 0; }
     .assistant .bubble p:last-child { margin-bottom: 0; }
     .state { margin: auto; padding: 2rem; color: var(--muted); text-align: center; }
@@ -102,6 +107,15 @@
         .conversation-list { max-height: 220px; }
         .conversation-panel { min-height: 55vh; }
         .message { max-width: 95%; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+
+    a:focus-visible, button:focus-visible {
+        outline: 3px solid color-mix(in srgb, var(--sima-brand), transparent 50%);
+        outline-offset: 2px;
     }
 </style>
 @endpush
@@ -159,7 +173,7 @@
         if (includeLoginLink) {
             const link = document.createElement('a');
             link.className = 'button';
-            link.href = '/chat?auth=1';
+            link.href = (window.SIMA_PREFIX || '') + '/chat?auth=1';
             link.textContent = 'ورود به دستیار';
             state.append(document.createElement('br'), link);
         }

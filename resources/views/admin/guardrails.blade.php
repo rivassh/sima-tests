@@ -228,16 +228,7 @@
 </head>
 <body>
 
-<div class="header">
-    <div class="logo">
-        <img src="/images/brand/mark.svg" alt="">
-        <span>مدیریت نگه‌بان‌های چت</span>
-    </div>
-    <nav class="nav">
-        <a href="/chat">گفتگو</a>
-        <a href="/">داشبورد</a>
-    </nav>
-</div>
+@include('admin.partials.nav', ['title' => __('menu.admin_guardrails', [], 'fa')])
 
 <div class="main">
     @if (session('status'))
@@ -338,7 +329,7 @@
         const btnStatus = document.querySelector(`[data-key="${key}"]`);
 
         try {
-            const resp = await fetch(`/admin/guardrails/${key}`, {
+            const resp = await fetch((window.SIMA_PREFIX || '') + `/admin/guardrails/${encodeURIComponent(key)}`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',

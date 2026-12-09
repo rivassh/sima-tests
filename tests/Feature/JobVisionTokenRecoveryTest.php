@@ -9,9 +9,9 @@ use App\Services\Talent\Crawlers\JobVisionClient;
 use App\Services\Talent\Crawlers\JobVisionTokenRefresher;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use Tests\UnitTestCase;
+use Tests\TestCase;
 
-class JobVisionTokenRecoveryTest extends UnitTestCase
+class JobVisionTokenRecoveryTest extends TestCase
 {
     protected function setUp(): void
     {
@@ -94,6 +94,48 @@ class JobVisionTokenRecoveryTest extends UnitTestCase
         } catch (JobVisionTokenExpiredException $exception) {
             $this->assertStringNotContainsString($oldToken, $exception->getMessage());
         }
+
+    public function test_rejected_cached_token_is_cleared_and_environment_token_is_retried_once(): void
+    {
+        $oldToken = $this->jwt(time() + 600);
+        $newToken = $this->jwt(time() + 3600);
+        config(['services.jobvision.auth_token' => $newToken]);
+
+        $repository = new CacheJobVisionTokenRepository;
+        $repository->setToken($oldToken);
+        Http::fakeSequence('employerapi.jobvision.ir/*')
+            ->push(['message' => 'unauthorized'], 401)
+            ->push(['data' => ['listOfJobPostSummaries' => []]], 200);
+
+        $client = new JobVisionClient(tokenRepository: $repository);
+        $response = $client->getJobPosts(1, 20);
+
+        $this->assertSame([], $response['data']['listOfJobPostSummaries']);
+        $this->assertCount(2, Http::recorded());
+        Http::assertSent(fn ($request) => $request->hasHeader('Authorization', 'Bearer '.$oldToken));
+        Http::assertSent(fn ($request) => $request->hasHeader('Authorization', 'Bearer '.$newToken));
+        $this->assertFalse(Cache::has('jobvision.auth_token'));
+    }
+
+    public function test_application_api_client_also_retries_with_replacement_environment_token(): void
+    {
+        $oldToken = $this->jwt(time() + 600);
+        $newToken = $this->jwt(time() + 3600);
+        config(['services.jobvision.auth_token' => $newToken]);
+
+        $repository = new CacheJobVisionTokenRepository;
+        $repository->setToken($oldToken);
+        Http::fakeSequence('employerapi.jobvision.ir/*')
+            ->push(['message' => 'unauthorized'], 401)
+            ->push(['data' => [7777]], 200);
+
+        $client = new JobVisionApiClient($repository);
+        $ids = $client->getFilteredApplicationIds(42);
+
+        $this->assertSame([7777], $ids);
+        $this->assertCount(2, Http::recorded());
+        Http::assertSent(fn ($request) => $request->hasHeader('Authorization', 'Bearer '.$oldToken));
+        Http::assertSent(fn ($request) => $request->hasHeader('Authorization', 'Bearer '.$newToken));
     }
 
     public function test_rejected_environment_token_fails_without_exposing_its_value(): void
@@ -188,4 +230,4 @@ class JobVisionTokenRecoveryTest extends UnitTestCase
 
         return $encode(['alg' => 'none']).'.'.$encode(['exp' => $expiresAt]).'.signature';
     }
-}
+    }

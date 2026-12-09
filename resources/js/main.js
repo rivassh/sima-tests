@@ -11,6 +11,7 @@ import DesignSystemPlugin from '@/plugins/DesignSystemPlugin.js'
 import KanbanColumnWidget from '@/widgets/KanbanColumnWidget.vue'
 import ChatTableWidget from '@/widgets/ChatTableWidget.vue'
 import ChatCardWidget from '@/widgets/ChatCardWidget.vue'
+import PersonnelDocumentsWidget from '@/widgets/PersonnelDocumentsWidget.vue'
 
 const app = createApp(App)
 
@@ -21,6 +22,7 @@ app.use(DesignSystemPlugin)
 app.component('KanbanColumnWidget', KanbanColumnWidget)
 app.component('ChatTableWidget', ChatTableWidget)
 app.component('ChatCardWidget', ChatCardWidget)
+app.component('PersonnelDocumentsWidget', PersonnelDocumentsWidget)
 
 // The Vue bundle is loaded on every Blade page via @vite, but only pages that
 // render `<div id="app">` (e.g. the kanban shell) should mount the SPA. Guard

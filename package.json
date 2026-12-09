@@ -3,7 +3,7 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "build": "vite build",
+        "build": "php scripts/sima-design-tokens.php && vite build",
         "dev": "vite"
     },
     "devDependencies": {
@@ -19,6 +19,7 @@
     "dependencies": {
         "@vitejs/plugin-vue": "^6.0.10",
         "@vitejs/plugin-vue-jsx": "^5.1.6",
+        "driver.js": "^1.14.0",
         "pinia": "^4.1.0"
     }
 }

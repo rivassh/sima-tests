@@ -77,26 +77,27 @@ function formatDate(dateStr) {
 
 <style scoped>
 .kanban-card {
-    background: var(--surface, #ffffff);
-    border: 1px solid var(--border, #e2e8f0);
+    font-family: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
+    background: var(--sima-surface);
+    border: 1px solid var(--sima-border);
     border-radius: 10px;
     padding: 12px;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--sima-text), transparent 96%);
     transition: box-shadow .2s, transform .2s;
     cursor: pointer;
 }
 .kanban-card:hover {
-    box-shadow: 0 4px 12px rgba(15, 23, 42, .08);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--sima-text), transparent 92%);
     transform: translateY(-1px);
 }
 .card-name {
     font-weight: 600;
-    color: var(--text, #0f172a);
+    color: var(--sima-text);
     font-size: 14px;
     line-height: 1.4;
 }
 .card-sub {
-    color: var(--muted, #64748b);
+    color: var(--sima-muted);
     font-size: 12px;
     margin-top: 3px;
     word-break: break-word;
@@ -111,14 +112,14 @@ function formatDate(dateStr) {
 .skill-badge {
     font-size: 11px;
     padding: 2px 8px;
-    background: var(--brand-soft, #eef2ff);
-    color: var(--brand, #4f46e5);
+    background: var(--sima-brand-soft);
+    color: var(--sima-brand);
     border-radius: 999px;
     font-weight: 500;
 }
 .skill-badge.more {
-    background: #f1f5f9;
-    color: var(--muted, #64748b);
+    background: color-mix(in srgb, var(--sima-surface), transparent 60%);
+    color: var(--sima-muted);
 }
 .card-meta {
     display: flex;
@@ -131,8 +132,8 @@ function formatDate(dateStr) {
     align-items: center;
     gap: 4px;
     font-size: 12px;
-    color: var(--muted, #64748b);
-    background: #f1f5f9;
+    color: var(--sima-muted);
+    background: color-mix(in srgb, var(--sima-surface), transparent 60%);
     padding: 2px 8px;
     border-radius: 6px;
 }
@@ -144,10 +145,10 @@ function formatDate(dateStr) {
 .card-foot {
     margin-top: 10px;
     padding-top: 8px;
-    border-top: 1px dashed var(--border, #e2e8f0);
+    border-top: 1px dashed var(--sima-border);
 }
 .card-date {
     font-size: 11px;
-    color: var(--muted, #64748b);
+    color: var(--sima-muted);
 }
 </style>

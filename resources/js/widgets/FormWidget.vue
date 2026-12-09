@@ -54,9 +54,9 @@ function getFieldType(field) {
                 :type="getFieldType(field)"
                 :placeholder="field.placeholder || ''"
                 :required="field.required || false"
-                class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-sima-500"
+                class="w-full px-3 py-2 border border-sima-border rounded focus:outline-none focus:ring-2 focus:ring-sima-brand"
             />
-            <span v-if="field.description" class="text-xs text-gray-500 mt-1 block">
+            <span v-if="field.description" class="text-xs text-sima-muted mt-1 block">
                 {{ field.description }}
             </span>
         </div>
@@ -65,14 +65,14 @@ function getFieldType(field) {
             <button
                 v-if="formProps.submit_label"
                 type="submit"
-                class="px-4 py-2 bg-sima-600 text-white rounded hover:bg-sima-700 transition"
+                class="px-4 py-2 bg-sima-brand text-white rounded hover:opacity-90 transition"
             >
                 {{ formProps.submit_label }}
             </button>
             <button
                 v-if="formProps.reset_label"
                 type="reset"
-                class="px-4 py-2 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 transition"
+                class="px-4 py-2 bg-sima-brand-soft text-sima-brand rounded hover:bg-sima-brand/10 transition"
             >
                 {{ formProps.reset_label }}
             </button>

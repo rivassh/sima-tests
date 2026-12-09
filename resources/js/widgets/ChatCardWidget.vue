@@ -53,10 +53,11 @@ function cardSub(row) {
 
 <style scoped>
 .gui-widget {
-    border: 1px solid var(--border, #e2e8f0);
+    font-family: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
+    border: 1px solid var(--sima-border);
     border-radius: 12px;
     overflow: hidden;
-    background: var(--surface, #ffffff);
+    background: var(--sima-surface);
 }
 .gui-widget-header {
     display: flex;
@@ -64,35 +65,35 @@ function cardSub(row) {
     justify-content: space-between;
     gap: 8px;
     padding: 10px 14px;
-    border-bottom: 1px solid var(--border, #e2e8f0);
-    background: #f8fafc;
+    border-bottom: 1px solid var(--sima-border);
+    background: var(--sima-brand-soft);
 }
 .gui-widget-title {
     font-weight: 700;
     font-size: 13px;
-    color: var(--text, #0f172a);
+    color: var(--sima-text);
     letter-spacing: .3px;
 }
 .gui-badge {
     font-size: 10px;
     padding: 1px 7px;
     border-radius: 999px;
-    background: var(--brand-soft, #eef2ff);
-    color: var(--brand, #4f46e5);
+    background: var(--sima-brand-soft);
+    color: var(--sima-brand);
     font-weight: 700;
-    border: 1px solid var(--brand, #4f46e5);
+    border: 1px solid var(--sima-brand);
 }
 .gui-widget-body { padding: 12px 14px; }
 .gui-empty {
     text-align: center;
-    color: var(--muted, #64748b);
+    color: var(--sima-muted);
     font-size: 13px;
     padding: 24px 8px;
 }
 .gui-cards { display: flex; flex-wrap: wrap; gap: 10px; }
 .gui-card {
-    background: var(--surface, #ffffff);
-    border: 1px solid var(--border, #e2e8f0);
+    background: var(--sima-surface);
+    border: 1px solid var(--sima-border);
     border-radius: 10px;
     padding: 11px;
     width: calc(50% - 5px);
@@ -103,24 +104,24 @@ function cardSub(row) {
 .gui-card-name {
     font-weight: 700;
     font-size: 14px;
-    color: var(--text, #0f172a);
+    color: var(--sima-text);
     margin-bottom: 5px;
 }
 .gui-card-sub {
     font-size: 12px;
-    color: var(--muted, #64748b);
+    color: var(--sima-muted);
     margin-bottom: 7px;
     word-break: break-word;
     flex-shrink: 0;
 }
 .gui-card-meta {
     margin-top: auto;
-    border-top: 1px dashed var(--border, #e2e8f0);
+    border-top: 1px dashed var(--sima-border);
     padding-top: 7px;
     display: flex;
     gap: 8px;
     font-size: 11px;
-    color: var(--muted, #64748b);
+    color: var(--sima-muted);
     flex-wrap: wrap;
 }
 @media (max-width: 640px) {

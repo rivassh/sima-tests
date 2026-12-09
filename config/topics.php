@@ -11,7 +11,8 @@ return [
             'collections' => ['jobvision-chat', 'candidates'],
             'prompt_base_slug' => 'base.persona',
             'prompt_classifier_slug' => 'classifier.intent',
-            'allowed_tools' => ['retrieve_context', 'vector_search', 'hybrid_search', 'candidates', 'screen_candidate', 'render_dynamic_ui'],
+            'allowed_tools' => ['retrieve_context', 'vector_search', 'hybrid_search', 'candidates', 'screen_candidate', 'render_dynamic_ui', 'search_net', 'city_lookup', 'sort_by', 'final_answer'],
+            'tool_chain' => ['search_net', 'city_lookup', 'sort_by', 'final_answer'],
             'examples' => [
                 'چه شغل‌های فعالی داریم؟',
                 'تعداد متقاضیان آگهی X چقدر است؟',
@@ -90,7 +91,8 @@ return [
             'collections' => ['test'],
             'prompt_base_slug' => 'base.persona',
             'prompt_classifier_slug' => 'classifier.intent',
-            'allowed_tools' => ['retrieve_context', 'vector_search', 'hybrid_search'],
+            'allowed_tools' => ['retrieve_context', 'vector_search', 'hybrid_search', 'search_net', 'city_lookup', 'sort_by', 'final_answer'],
+            'tool_chain' => ['search_net', 'city_lookup', 'sort_by', 'final_answer'],
             'examples' => [
                 'What is in the test collection?',
                 'Show me test documents.',
@@ -125,7 +127,8 @@ return [
             'collections' => ['health'],
             'prompt_base_slug' => 'base.persona',
             'prompt_classifier_slug' => 'classifier.intent',
-            'allowed_tools' => ['retrieve_context', 'vector_search', 'hybrid_search'],
+            'allowed_tools' => ['retrieve_context', 'vector_search', 'hybrid_search', 'search_net', 'city_lookup', 'sort_by', 'final_answer'],
+            'tool_chain' => ['search_net', 'city_lookup', 'sort_by', 'final_answer'],
             'examples' => [
                 'Reach more health articles',
                 'نمایش اسناد مرتبط با درمان',
@@ -178,7 +181,8 @@ return [
             'collections' => ['company-profile'],
             'prompt_base_slug' => 'base.persona',
             'prompt_classifier_slug' => 'classifier.intent',
-            'allowed_tools' => ['retrieve_context', 'vector_search', 'hybrid_search'],
+            'allowed_tools' => ['retrieve_context', 'vector_search', 'hybrid_search', 'search_net', 'city_lookup', 'sort_by', 'final_answer'],
+            'tool_chain' => ['search_net', 'city_lookup', 'sort_by', 'final_answer'],
             'examples' => [
                 'شرکت چه خدمات‌ای ارائه می‌دهد؟',
                 'آدرس و تماس شرکت چیست؟',

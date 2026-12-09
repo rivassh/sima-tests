@@ -103,20 +103,21 @@ function formatNumber(num) {
 
 <style scoped>
 .widget-paginator {
+    font-family: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
     padding: 1rem;
-    background: #fff;
+    background: var(--sima-surface);
     border-radius: 12px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 1px 3px color-mix(in srgb, var(--sima-text), transparent 96%);
 }
 .loading-indicator {
     text-align: center;
     padding: 2rem;
-    color: #6b7280;
+    color: var(--sima-muted);
 }
 .no-widgets {
     text-align: center;
     padding: 2rem;
-    color: #9ca3af;
+    color: var(--sima-muted);
 }
 .widget-list {
     display: grid;
@@ -129,15 +130,17 @@ function formatNumber(num) {
     align-items: center;
     margin-top: 1.5rem;
     padding-top: 1rem;
-    border-top: 1px solid #eee;
+    border-top: 1px solid var(--sima-border);
 }
 .btn {
     padding: 0.5rem 1rem;
-    background: #ef4444;
-    color: white;
+    background: var(--sima-brand);
+    color: #ffffff;
     border: none;
     border-radius: 4px;
     cursor: pointer;
+    font-family: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
+    font-size: 0.875rem;
 }
 .btn:disabled {
     opacity: 0.5;
@@ -145,27 +148,29 @@ function formatNumber(num) {
 }
 .page-info {
     font-size: 0.875rem;
-    color: #6b7280;
+    color: var(--sima-muted);
 }
 .error-retry {
     padding: 2rem;
     text-align: center;
-    color: #dc2626;
-    background: #fef3f3;
+    color: var(--sima-error);
+    background: color-mix(in srgb, var(--sima-error), transparent 90%);
     border-radius: 12px;
     margin-top: 1rem;
+    border: 1px solid var(--sima-error);
 }
 .error-retry button {
     margin-top: 0.5rem;
     padding: 0.5rem 1.5rem;
-    background: #3b82f6;
-    color: white;
+    background: var(--sima-brand);
+    color: #ffffff;
     border: none;
     border-radius: 6px;
     cursor: pointer;
+    font-family: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
     font-size: 0.9rem;
 }
 .error-retry button:hover {
-    background: #2563eb;
+    opacity: 0.9;
 }
 </style>

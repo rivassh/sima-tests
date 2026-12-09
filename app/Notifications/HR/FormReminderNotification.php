@@ -58,7 +58,7 @@ class FormReminderNotification extends BaseNotification
             'form_assignment_id' => $this->assignment->id,
             'title' => $this->assignment->title,
             'due_date' => optional($this->assignment->due_date)->toDateString(),
-            'action_url' => '/my-forms/'.$this->assignment->id,
+            'action_url' => '/hr/my-forms/'.$this->assignment->id,
             'priority' => 'medium',
         ];
     }

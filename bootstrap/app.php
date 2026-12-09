@@ -40,6 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'api.version' => ApiVersion::class,
             'securityHeaders' => SecurityHeadersMiddleware::class,
             'ensureOtp' => EnsureOtpAuthenticated::class,
+            'form.session' => \App\Http\Middleware\FormSessionMiddleware::class,
         ]);
 
         // Force URL generation to use APP_URL (for SSH tunnel without X-Forwarded headers)

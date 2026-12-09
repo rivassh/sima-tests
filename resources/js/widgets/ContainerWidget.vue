@@ -67,6 +67,7 @@ const children = computed(() => props.schema.children || [])
 
 <style scoped>
 .ui-container {
+    font-family: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
     display: flex;
     flex-direction: column;
     min-width: 0;
