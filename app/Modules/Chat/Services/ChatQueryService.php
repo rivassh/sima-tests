@@ -4,6 +4,7 @@ namespace App\Modules\Chat\Services;
 
 use App\Jobs\LearningEvent;
 use App\Modules\Chat\Contracts\ChatProviderInterface;
+use App\Modules\Chat\Contracts\StructuredResponse;
 use App\Modules\Chat\Contracts\RagRetrieverInterface;
 use App\Modules\Chat\Models\ChatConversation;
 use App\Modules\Chat\Tools\ToolAuthorizationException;
@@ -774,7 +775,7 @@ class ChatQueryService
         // model content.
         $response['choices'][0]['message']['content'] = $sanitizedAnswer;
 
-        return $this->formatResponse($response, $model, (int) $conversation->id, $executedToolCalls, $traceId, $answerSources ?? $this->grounding, $answerLinks ?? []);
+        return $this->formatResponse($response, $model, (int) $conversation->id, $executedToolCalls, $traceId, $answerSources ?? $this->grounding, $answerLinks ?? [], $answerStructured ?? null);
     }
 
     /**
@@ -1822,8 +1823,15 @@ class ChatQueryService
                 // overriding the model content so formatResponse emits the tool text.
                 if ($finalAnswerResult !== null && is_array($finalAnswerResult)) {
                     $finalAnswerText = (string) ($finalAnswerResult['final_answer'] ?? '');
-                    $answerSources = $finalAnswerResult['sources'] ?? $this->grounding;
-                    $answerLinks = $finalAnswerResult['links'] ?? [];
+            $answerSources = $finalAnswerResult['sources'] ?? $this->grounding;
+            $answerLinks = $finalAnswerResult['links'] ?? [];
+            $answerStructured = StructuredResponse::fromFinalAnswer(
+                $finalAnswerText,
+                is_array($answerSources) ? $answerSources : [],
+                is_array($answerLinks) ? $answerLinks : [],
+                isset($finalAnswerResult['summary']) && is_string($finalAnswerResult['summary']) ? $finalAnswerResult['summary'] : null,
+                isset($finalAnswerResult['sections']) && is_array($finalAnswerResult['sections']) ? $finalAnswerResult['sections'] : null,
+            );
                     $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($finalAnswerText, $intentName, $topicSlug);
                 }
                 if ($sanitizedAnswer === '') {
@@ -3034,7 +3042,7 @@ class ChatQueryService
         }
     }
 
-    protected function formatResponse(array $response, string $model, ?int $conversationId = null, array $executedToolCalls = [], ?string $traceId = null, ?array $sources = null, ?array $links = null): JsonResponse
+    protected function formatResponse(array $response, string $model, ?int $conversationId = null, array $executedToolCalls = [], ?string $traceId = null, ?array $sources = null, ?array $links = null, ?array $structured = null): JsonResponse
     {
         $content = $this->sanitizeAssistantContent((string) ($response['choices'][0]['message']['content'] ?? $response['content'] ?? ''));
         if ($content === '') {
@@ -3070,6 +3078,10 @@ class ChatQueryService
                 'conversation_id' => $conversationId,
                 'sources' => $sources ?? $this->grounding,
                 'links' => $links ?? [],
+                // Structured response contract (task-wbs-010/011): derived
+                // from the emitted content when the caller did not supply
+                // the explicit final_answer tool payload.
+                'structured' => $structured ?? StructuredResponse::fromFinalAnswer($content, $sources ?? $this->grounding, $links ?? []),
                 'choices' => [
                     [
                         'index' => 0,
