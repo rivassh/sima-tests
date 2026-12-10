@@ -16,6 +16,37 @@ class CandidatesTool implements ToolInterface
 {
     use ToolTrait;
 
+    /**
+     * Approved requirement fields (task-wbs-016). Any other key supplied by
+     * the model/user (e.g. email, phone, status, source, external_id,
+     * raw_profile) is stripped before filtering so collection filters stay
+     * limited to the approved field set.
+     *
+     * @var array<int,string>
+     */
+    public const APPROVED_FIELDS = ['skill', 'evidence_terms', 'weight', 'priority', 'category', 'min_experience'];
+
+    /**
+     * Keep only approved fields from each requirement; string requirements
+     * become a bare `skill` requirement.
+     *
+     * @param  array<int,mixed>  $requirements
+     * @return array<int,array<string,mixed>>
+     */
+    public static function filterApprovedRequirements(array $requirements): array
+    {
+        $normalized = [];
+        foreach ($requirements as $req) {
+            if (! is_array($req) && ! is_object($req)) {
+                $req = ['skill' => (string) $req];
+            }
+            $req = is_object($req) ? (array) $req : $req;
+            $normalized[] = array_intersect_key($req, array_flip(self::APPROVED_FIELDS));
+        }
+
+        return $normalized;
+    }
+
     public function name(): string
     {
         return 'candidates';
@@ -56,6 +87,7 @@ class CandidatesTool implements ToolInterface
                                 'min_experience' => ['type' => ['number', 'string', 'integer', 'null']],
                             ],
                             'required' => ['skill'],
+                            'additionalProperties' => false,
                         ],
                     ],
                     'limit' => [
@@ -79,6 +111,8 @@ class CandidatesTool implements ToolInterface
         if (! is_array($requirements)) {
             $requirements = [];
         }
+        // Approved-fields allowlist (task-wbs-016): strip unapproved keys.
+        $requirements = self::filterApprovedRequirements($requirements);
         $normalized = [];
         foreach ($requirements as $req) {
             if (! is_array($req) && ! is_object($req)) {
