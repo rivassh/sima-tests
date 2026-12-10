@@ -1,0 +1,17 @@
+{
+  "summary": "۲ نامزد برای موقعیت توسعه‌دهنده بک‌اند یافت شد؛ هر دو تجربهٔ مرتبط دارند.",
+  "sections": [
+    {
+      "title": "نامزدها",
+      "content": "نامزدهای برتر بر اساس تطابق مهارت:",
+      "items": ["علی رضایی — ۵ سال PHP/Laravel", "سارا محمدی — ۴ سال PHP/Laravel"]
+    },
+    {
+      "title": "گام بعدی",
+      "content": "برای مشاهدهٔ جزئیات هر نامزد، روی نام او کلیک کنید.",
+      "items": []
+    }
+  ],
+  "sources": [{"collection": "candidates", "title": "نتایج جستجو", "url": "", "chunks": 2}],
+  "links": [{"url": "/chat/candidates", "internal": true, "label": "همه نامزدها"}]
+}

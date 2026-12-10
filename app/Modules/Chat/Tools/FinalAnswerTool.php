@@ -2,6 +2,7 @@
 
 namespace App\Modules\Chat\Tools;
 
+use App\Modules\Chat\Contracts\StructuredResponse;
 use App\Modules\Chat\Contracts\ToolInterface;
 
 /**
@@ -50,6 +51,23 @@ class FinalAnswerTool implements ToolInterface
                     'final_answer' => [
                         'type' => 'string',
                         'description' => 'The final answer text in markdown format.',
+                    ],
+                    'summary' => [
+                        'type' => 'string',
+                        'description' => 'One-paragraph executive summary of the answer (structured response contract, task-wbs-010). Derived from the first paragraph of final_answer when omitted.',
+                    ],
+                    'sections' => [
+                        'type' => 'array',
+                        'description' => 'Answer sections as [{title, content, items}] (structured response contract). Derived by splitting final_answer on ## headings when omitted.',
+                        'items' => [
+                            'type' => 'object',
+                            'properties' => [
+                                'title' => ['type' => 'string'],
+                                'content' => ['type' => 'string'],
+                                'items' => ['type' => 'array', 'items' => ['type' => 'string']],
+                            ],
+                            'required' => ['title'],
+                        ],
                     ],
                     'sources' => [
                         'type' => 'array',
@@ -104,9 +122,19 @@ class FinalAnswerTool implements ToolInterface
             $links = [];
         }
 
+        $structured = StructuredResponse::fromFinalAnswer(
+            $finalAnswer,
+            $sources,
+            $links,
+            isset($arguments['summary']) && is_string($arguments['summary']) ? $arguments['summary'] : null,
+            isset($arguments['sections']) && is_array($arguments['sections']) ? $arguments['sections'] : null,
+        );
+
         return [
             'success' => true,
             'final_answer' => $finalAnswer,
+            'summary' => $structured['summary'],
+            'sections' => $structured['sections'],
             'sources' => $sources,
             'links' => $links,
         ];
