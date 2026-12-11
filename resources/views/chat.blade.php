@@ -17,7 +17,7 @@
         --error-bg: var(--color-danger-bg);
         --error-border: var(--color-danger-soft);
         --error-text: var(--color-danger);
-        --widget-bg: #fff;
+        --widget-bg: var(--color-white);
         --widget-border: var(--color-border);
         --widget-shadow: 0 1px 3px rgba(0,0,0,0.06);
     }
@@ -147,7 +147,7 @@
         border: 1px solid var(--border);
     }
 
-    .msg.user .bubble { background: var(--user); color: #fff; border-color: var(--user); }
+    .msg.user .bubble { background: var(--user); color: var(--color-white); border-color: var(--user); }
     .msg.assistant .bubble { background: var(--assistant); }
     .msg.error .bubble { background: var(--error-bg); border-color: var(--error-border); color: var(--error-text); position: relative; }
     .msg.progress .bubble {
@@ -725,7 +725,7 @@
 
     .send {
         background: var(--brand);
-        color: #fff;
+        color: var(--color-white);
         border: none;
         border-radius: 14px;
         padding: 0 1.4rem;
