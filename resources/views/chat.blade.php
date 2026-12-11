@@ -5,20 +5,20 @@
 @push('styles')
 <style>
     :root {
-        --bg: #f8fafc;
-        --surface: #ffffff;
-        --border: #e2e8f0;
-        --text: #0f172a;
-        --muted: #64748b;
-        --brand: #4f46e5;
-        --brand-soft: #eef2ff;
-        --user: #4f46e5;
-        --assistant: #f1f5f9;
-        --error-bg: #fef2f2;
-        --error-border: #fecaca;
-        --error-text: #b91c1c;
+        --bg: var(--color-surface);
+        --surface: var(--color-white);
+        --border: var(--color-border);
+        --text: var(--color-ink);
+        --muted: var(--color-muted);
+        --brand: var(--color-primary);
+        --brand-soft: var(--color-primary-bg);
+        --user: var(--color-primary);
+        --assistant: var(--color-surface-alt);
+        --error-bg: var(--color-danger-bg);
+        --error-border: var(--color-danger-soft);
+        --error-text: var(--color-danger);
         --widget-bg: #fff;
-        --widget-border: #e2e8f0;
+        --widget-border: var(--color-border);
         --widget-shadow: 0 1px 3px rgba(0,0,0,0.06);
     }
 
@@ -602,10 +602,10 @@
         font-size: 0.8rem;
         color: var(--text);
     }
-    .msg .bubble.widget .screening-scores .score.technical { border-color: #3b82f6; color: #3b82f6; }
-    .msg .bubble.widget .screening-scores .score.cultural { border-color: #8b5cf6; color: #8b5cf6; }
-    .msg .bubble.widget .screening-scores .score.overall { border-color: #10b981; color: #10b981; font-weight: 600; }
-    .msg .bubble.widget .screening-scores .score.shortlisted { border-color: #f59e0b; color: #f59e0b; }
+    .msg .bubble.widget .screening-scores .score.technical { border-color: var(--color-info); color: var(--color-info); }
+    .msg .bubble.widget .screening-scores .score.cultural { border-color: var(--color-accent); color: var(--color-accent); }
+    .msg .bubble.widget .screening-scores .score.overall { border-color: var(--color-success); color: var(--color-success); font-weight: 600; }
+    .msg .bubble.widget .screening-scores .score.shortlisted { border-color: var(--color-warning); color: var(--color-warning); }
     .msg .bubble.widget .screening-reasoning-wrapper {
         padding: 1rem;
     }
@@ -702,8 +702,8 @@
     }
     .stat-chip .stat-value { font-weight: 700; color: var(--brand); }
     .stat-chip .stat-label { opacity: .8; }
-    .stat-chip.is-stale { border-color: #d97706; }
-    .stat-chip.is-stale .stat-label::after { content: ' •'; color: #d97706; }
+    .stat-chip.is-stale { border-color: var(--color-warning-dark); }
+    .stat-chip.is-stale .stat-label::after { content: ' •'; color: var(--color-warning-dark); }
     .sync-button { border-color: var(--brand) !important; font-weight: 600; }
 
     .composer { display: flex; gap: .75rem; align-items: flex-end; }
@@ -797,9 +797,9 @@
         align-items: center;
         gap: .5rem;
         padding: .75rem 1rem;
-        background: #ecfdf5;
-        color: #166534;
-        border: 1px solid #bbf7d0;
+        background: var(--color-success-bg);
+        color: var(--color-success-dark);
+        border: 1px solid var(--color-success-soft);
         border-radius: 12px;
         box-shadow: 0 8px 24px rgba(15,23,42,.12);
         font-size: .9rem;
@@ -1535,7 +1535,7 @@
         let secondsLeft = 60;
         const timerEl = document.getElementById('otp-timer');
         timerEl.textContent = 'کد بین ۶۰ ثانیه دیگر منقضی می‌شود...';
-        timerEl.style.color = '#4f46e5';
+        timerEl.style.color = 'var(--color-primary)';
 
         const interval = setInterval(() => {
             secondsLeft--;
@@ -1543,7 +1543,7 @@
             if (secondsLeft <= 0) {
                 clearInterval(interval);
                 timerEl.textContent = 'کد منقضی شد. لطفاً دوباره ارسال کنید.';
-                timerEl.style.color = '#b91c1c';
+                timerEl.style.color = 'var(--color-danger)';
             }
         }, 1000);
     }
