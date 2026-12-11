@@ -20,7 +20,7 @@ class DesignTokensTest extends TestCase
     {
         foreach (['chat.blade.php', 'dashboard.blade.php'] as $file) {
             $content = (string) file_get_contents(__DIR__.'/../../resources/views/'.$file);
-            $this->assertDoesNotMatchRegularExpression('/#[0-9a-fA-F]{6}\b/', $content, $file);
+            $this->assertDoesNotMatchRegularExpression('/#[0-9a-fA-F]{3,8}\b/', $content, $file);
         }
     }
 }
