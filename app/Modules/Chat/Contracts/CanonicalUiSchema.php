@@ -36,7 +36,7 @@ final class CanonicalUiSchema
 
         $props = [
             'component' => $component,
-            'title' => (string) ($toolPayload['title'] ?? 'Result'),
+            'title' => trim((string) ($toolPayload['title'] ?? '')) !== '' ? (string) $toolPayload['title'] : 'Result',
         ];
         if (isset($toolPayload['fields'])) {
             $props['fields'] = $toolPayload['fields'];

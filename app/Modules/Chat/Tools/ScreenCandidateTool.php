@@ -164,8 +164,22 @@ class ScreenCandidateTool implements ToolInterface
                     'status' => ScreeningResult::STATUS_PENDING,
                 ]);
 
-                ScreenCandidateJob::dispatch($payload, $screeningResult->id)
-                    ->onQueue((string) config('llm.screening.queue', 'default'));
+                try {
+                    ScreenCandidateJob::dispatch($payload, $screeningResult->id)
+                        ->onQueue((string) config('llm.screening.queue', 'default'));
+                } catch (\Throwable $dispatchError) {
+                    $screeningResult->update([
+                        'status' => ScreeningResult::STATUS_FAILED,
+                        'error_message' => $dispatchError->getMessage(),
+                    ]);
+
+                    return [
+                        'success' => false,
+                        'error' => 'Screening job dispatch failed: '.$dispatchError->getMessage(),
+                        'candidate_id' => $candidateId,
+                        'job_id' => $screeningResult->id,
+                    ];
+                }
 
                 return [
                     'success' => true,

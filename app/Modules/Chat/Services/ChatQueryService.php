@@ -685,6 +685,14 @@ class ChatQueryService
             $answerSources = $finalAnswerResult['sources'] ?? $this->grounding;
             $answerLinks = $finalAnswerResult['links'] ?? [];
             $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($finalAnswerText, $intentName, $topicSlug);
+            // Structured payload MUST be built from sanitized text so the
+            // sanitizer's candidate-name redaction cannot be bypassed via
+            // summary/sections (task-wbs-011 review fix).
+            $answerStructured = StructuredResponse::fromFinalAnswer(
+                $sanitizedAnswer,
+                is_array($answerSources) ? $answerSources : [],
+                is_array($answerLinks) ? $answerLinks : [],
+            );
         }
 
         // Recovery: the model produced reasoning-only content (no usable answer)
@@ -1823,15 +1831,8 @@ class ChatQueryService
                 // overriding the model content so formatResponse emits the tool text.
                 if ($finalAnswerResult !== null && is_array($finalAnswerResult)) {
                     $finalAnswerText = (string) ($finalAnswerResult['final_answer'] ?? '');
-            $answerSources = $finalAnswerResult['sources'] ?? $this->grounding;
-            $answerLinks = $finalAnswerResult['links'] ?? [];
-            $answerStructured = StructuredResponse::fromFinalAnswer(
-                $finalAnswerText,
-                is_array($answerSources) ? $answerSources : [],
-                is_array($answerLinks) ? $answerLinks : [],
-                isset($finalAnswerResult['summary']) && is_string($finalAnswerResult['summary']) ? $finalAnswerResult['summary'] : null,
-                isset($finalAnswerResult['sections']) && is_array($finalAnswerResult['sections']) ? $finalAnswerResult['sections'] : null,
-            );
+                    $answerSources = $finalAnswerResult['sources'] ?? $this->grounding;
+                    $answerLinks = $finalAnswerResult['links'] ?? [];
                     $sanitizedAnswer = $this->sanitizer->sanitizeForDisplay($finalAnswerText, $intentName, $topicSlug);
                 }
                 if ($sanitizedAnswer === '') {

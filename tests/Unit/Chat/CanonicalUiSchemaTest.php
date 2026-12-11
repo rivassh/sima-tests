@@ -35,9 +35,10 @@ class CanonicalUiSchemaTest extends TestCase
         $this->assertNotSame([], CanonicalUiSchema::validate([
             'schema_version' => '9.9', 'type' => 'nope', 'props' => [], 'children' => 'x',
         ]));
-        $this->assertNotSame([], CanonicalUiSchema::validate(
-            CanonicalUiSchema::build(['component' => 'card', 'title' => '', 'data' => null])
-        ));
+        // Empty title falls back to 'Result' in build() (review fix).
+        $node = CanonicalUiSchema::build(['component' => 'card', 'title' => '', 'data' => null]);
+        $this->assertSame('Result', $node['props']['title']);
+        $this->assertSame([], CanonicalUiSchema::validate($node));
     }
 
     public function test_nested_children_validated(): void
