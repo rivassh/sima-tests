@@ -3082,7 +3082,9 @@ class ChatQueryService
                 // Structured response contract (task-wbs-010/011): derived
                 // from the emitted content when the caller did not supply
                 // the explicit final_answer tool payload.
-                'structured' => $structured ?? StructuredResponse::fromFinalAnswer($content, $sources ?? $this->grounding, $links ?? []),
+                'structured' => ($structured !== null && trim((string) ($structured['summary'] ?? '')) !== '')
+                    ? $structured
+                    : StructuredResponse::fromFinalAnswer($content, $sources ?? $this->grounding, $links ?? []),
                 'choices' => [
                     [
                         'index' => 0,
