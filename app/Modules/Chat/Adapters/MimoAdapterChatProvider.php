@@ -24,7 +24,7 @@ class MimoAdapterChatProvider implements ChatProviderInterface
         $this->apiKey = $apiKey;
     }
 
-    public function complete(array $messages, string $model = '', float $temperature = 0.7, ?int $maxTokens = null, ?array $tools = null): array
+    public function complete(array $messages, string $model = '', float $temperature = 0.7, ?int $maxTokens = null, ?array $tools = null, ?string $responseFormat = null): array
     {
         if (empty($tools)) {
             $model = $model ?: config('llm.default_model', 'youse');
@@ -40,6 +40,10 @@ class MimoAdapterChatProvider implements ChatProviderInterface
                 $payload['max_tokens'] = $maxTokens;
             }
 
+            if ($responseFormat !== null) {
+                $payload['response_format'] = $this->mapResponseFormat($responseFormat);
+            }
+
             $response = $this->postChatCompletions($payload);
 
             if ($response->failed()) {
@@ -49,10 +53,10 @@ class MimoAdapterChatProvider implements ChatProviderInterface
             return $response->json();
         }
 
-        return $this->completeWithTools($messages, $tools, $model, $temperature, $maxTokens);
+        return $this->completeWithTools($messages, $tools, $model, $temperature, $maxTokens, null, $responseFormat);
     }
 
-    public function completeWithTools(array $messages, array $tools, string $model = '', float $temperature = 0.7, ?int $maxTokens = null, ?string $toolChoice = null): array
+    public function completeWithTools(array $messages, array $tools, string $model = '', float $temperature = 0.7, ?int $maxTokens = null, ?string $toolChoice = null, ?string $responseFormat = null): array
     {
         $model = $model ?: config('llm.default_model', 'youse');
 
@@ -67,6 +71,10 @@ class MimoAdapterChatProvider implements ChatProviderInterface
 
         if ($toolChoice !== null) {
             $payload['tool_choice'] = $toolChoice;
+        }
+
+        if ($responseFormat !== null) {
+            $payload['response_format'] = $this->mapResponseFormat($responseFormat);
         }
 
         $response = $this->postChatCompletions($payload);
@@ -118,6 +126,15 @@ class MimoAdapterChatProvider implements ChatProviderInterface
         } catch (\Throwable $e) {
             throw new Exception('Chat upstream request failed: ' . $e->getMessage(), 0, $e);
         }
+    }
+
+    protected function mapResponseFormat(string $format): array
+    {
+        return match ($format) {
+            'json' => ['type' => 'json_object'],
+            'text' => ['type' => 'text'],
+            default => ['type' => 'text'],
+        };
     }
 
     protected function formatHttpError($response): string
