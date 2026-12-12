@@ -7,6 +7,7 @@ use App\Jobs\JobVisionCrawlJob;
 use App\Models\Candidate;
 use App\Models\JobPost;
 use App\Modules\Chat\Contracts\CollectionRegistryInterface;
+use App\Modules\Chat\Contracts\StructuredResponse;
 use App\Modules\Chat\Http\Middleware\StreamGuardMiddleware;
 use App\Modules\Chat\Models\ChatConversation;
 use App\Modules\Chat\Models\ChatError;
@@ -770,7 +771,10 @@ class ChatController extends Controller
     {
         return response()->stream(function () use ($answer) {
             echo "event: assistant_message\n";
-            echo 'data: '.json_encode(['content' => $answer], JSON_UNESCAPED_UNICODE)."\n\n";
+            echo 'data: '.json_encode([
+                'content' => $answer,
+                'structured' => StructuredResponse::fromFinalAnswer($answer),
+            ], JSON_UNESCAPED_UNICODE)."\n\n";
             echo "event: done\n";
             echo "data: [DONE]\n\n";
         }, 200, [
