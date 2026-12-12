@@ -1,4 +1,4 @@
-.PHONY: art test shell logs up down index topic collection collections
+.PHONY: art test shell logs up down index topic collection collections deploy
 
 COMPOSE := docker compose -f docker-compose.dev.yml --profile app --profile test --profile db --profile cache
 exec-app = $(COMPOSE) exec sima-test
@@ -61,6 +61,10 @@ clear-views:
 # Production commands
 COMPOSE_PROD := docker compose -f docker-compose.prod.yml
 exec-prod = $(COMPOSE_PROD) exec sima-app
+
+# Deploy the current commit to the live clone and verify it.
+deploy:
+	./scripts/deploy.sh
 
 # Start production stack
 up-prod:

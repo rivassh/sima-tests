@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `scripts/deploy.sh` and `make deploy`: repeatable production deployment that ships the current commit to the live clone as an incremental git bundle (the server has no GitHub credentials), fast-forwards only, clears Laravel caches, health-checks `/`, `/chat`, and `/hr/dashboard`, scans for new log errors, and rolls back on failure.
 - Internal WBS `docs/WBS.md` synced with client-provided WBS `docs/WBS_CLIENT.md`.
 - Project timeline `docs/TIMELINE.md` (18-week schedule).
 - AGENTS.md updated to reference WBS_CLIENT and TIMELINE.
