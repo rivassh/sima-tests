@@ -67,4 +67,39 @@ class StructuredResponseContractTest extends TestCase
         $schema = StructuredResponse::schema();
         $this->assertSame(['summary', 'sections'], $schema['required']);
     }
+
+    public function test_schema_file_matches_contract_schema(): void
+    {
+        $fileSchema = json_decode((string) file_get_contents(__DIR__.'/../../../docs/chat/structured-response.schema.json'), true);
+        $this->assertIsArray($fileSchema);
+        $this->assertSame(StructuredResponse::schema()['required'], $fileSchema['required']);
+        $this->assertSame(
+            StructuredResponse::schema()['properties']['sections']['items']['properties'],
+            $fileSchema['properties']['sections']['items']['properties']
+        );
+    }
+
+    public function test_section_items_must_be_strings(): void
+    {
+        $errors = StructuredResponse::validate([
+            'summary' => 'x',
+            'sections' => [['title' => 't', 'items' => [123]]],
+        ]);
+        $this->assertNotSame([], $errors);
+    }
+
+    public function test_derived_summary_preserves_internal_hyphens(): void
+    {
+        $payload = StructuredResponse::fromFinalAnswer("well-known results for 2024-01-01.\n\n## بخش\n- یک");
+        $this->assertSame('well-known results for 2024-01-01.', $payload['summary']);
+    }
+
+    public function test_explicit_sections_are_normalized_to_canonical_shape(): void
+    {
+        $payload = StructuredResponse::fromFinalAnswer('متن خلاصه.', [], [], null, [
+            ['title' => 't', 'content' => 'body'],
+        ]);
+        $this->assertSame([['title' => 't', 'content' => 'body', 'items' => []]], $payload['sections']);
+        $this->assertTrue(StructuredResponse::isValid($payload));
+    }
 }

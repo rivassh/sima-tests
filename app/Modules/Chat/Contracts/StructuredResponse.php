@@ -31,6 +31,8 @@ final class StructuredResponse
     {
         if ($sections === null) {
             $sections = self::splitSections($markdown);
+        } else {
+            $sections = self::normalizeSections($sections);
         }
 
         if ($summary === null || trim($summary) === '') {
@@ -85,6 +87,13 @@ final class StructuredResponse
             }
             if ($items !== null && ! is_array($items)) {
                 $errors[] = "sections[$i].items must be an array";
+            }
+            if (is_array($items)) {
+                foreach ($items as $j => $item) {
+                    if (! is_string($item)) {
+                        $errors[] = "sections[$i].items[$j] must be a string";
+                    }
+                }
             }
         }
 
@@ -156,13 +165,46 @@ final class StructuredResponse
         $withoutHeadings = preg_replace('/^#{1,6}\s+.*$/m', '', $markdown) ?? $markdown;
         $paragraphs = preg_split("/\n\s*\n/", trim($withoutHeadings)) ?: [];
         foreach ($paragraphs as $paragraph) {
-            $line = trim(str_replace(['-', '*'], '', explode("\n", trim($paragraph))[0] ?? ''));
+            $firstLine = explode("\n", trim($paragraph))[0] ?? '';
+            $line = trim(preg_replace('/^\s*[-*•]\s+/', '', $firstLine) ?? $firstLine);
             if ($line !== '') {
                 return mb_strlen($line) > 300 ? mb_substr($line, 0, 297).'...' : $line;
             }
         }
 
         return '';
+    }
+
+    /**
+     * Normalize caller-supplied sections to the canonical
+     * {title, content, items} shape promised by the contract.
+     *
+     * @param  array<int,mixed>  $sections
+     * @return array<int,array{title:string,content:string,items:array<int,string>}>
+     */
+    private static function normalizeSections(array $sections): array
+    {
+        $normalized = [];
+        foreach ($sections as $section) {
+            if (! is_array($section)) {
+                continue;
+            }
+            $title = $section['title'] ?? '';
+            $content = $section['content'] ?? '';
+            $items = $section['items'] ?? [];
+            $normalized[] = [
+                'title' => is_scalar($title) ? (string) $title : '',
+                'content' => is_scalar($content) ? (string) $content : '',
+                'items' => is_array($items)
+                    ? array_values(array_map(
+                        static fn ($item): string => (string) $item,
+                        array_filter($items, static fn ($item): bool => is_scalar($item))
+                    ))
+                    : [],
+            ];
+        }
+
+        return $normalized;
     }
 
     /**
