@@ -26,20 +26,20 @@ use App\Modules\Chat\Services\ConversationHistoryService;
 use App\Modules\Chat\Services\DomainRegistry;
 use App\Modules\Chat\Services\Embedding\HashingEmbeddingProvider;
 use App\Modules\Chat\Services\GuardrailSettingsManager;
-use App\Modules\Chat\Services\TopicAwareGuardrailManager;
 use App\Modules\Chat\Services\IntentParser;
 use App\Modules\Chat\Services\JobProfileRegistry;
 use App\Modules\Chat\Services\LLMClassifier;
 use App\Modules\Chat\Services\PromptBuilder;
 use App\Modules\Chat\Services\ToolSanitizer;
+use App\Modules\Chat\Services\TopicAwareGuardrailManager;
 use App\Modules\Chat\Services\TopicRegistry;
-use App\Modules\Chat\Tools\CandidatesTool;
 use App\Modules\Chat\Tools\FinalAnswerTool;
 use App\Modules\Chat\Tools\HybridSearchTool;
-use App\Modules\Chat\Tools\JobAnalysisTool;
+use App\Modules\Chat\Tools\MissingTool;
 use App\Modules\Chat\Tools\RenderDynamicUiTool;
 use App\Modules\Chat\Tools\RetrieveContextTool;
-use App\Modules\Chat\Tools\ScreenCandidateTool;
+use App\Modules\Chat\Tools\SearchNetTool;
+use App\Modules\Chat\Tools\SortByTool;
 use App\Modules\Chat\Tools\ToolRegistry;
 use App\Modules\Chat\Tools\ToolSchemaValidator;
 use App\Modules\Chat\Tools\VectorSearchTool;
@@ -189,6 +189,11 @@ class ChatServiceProvider extends ServiceProvider
                 $app->make(HybridRetrieval::class),
                 $app->make(CollectionRegistryInterface::class),
             ));
+
+            // General-purpose tools that ship with the chat module (task-wbs-015).
+            $registry->registerTool(new SortByTool);
+            $registry->registerTool(new SearchNetTool($app->make(ChatProviderInterface::class)));
+            $registry->registerTool(new MissingTool);
 
             // Talent tools (candidates, screen_candidate, job_analysis) are registered
             // via TalentDomainProvider::registerTools() in the booted callback above.
