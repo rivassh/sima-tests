@@ -1888,6 +1888,7 @@ class ChatQueryService
                     'content' => $sanitizedAnswer,
                     'content_format' => 'markdown',
                     'sources' => $this->grounding,
+                    'structured' => $this->structuredEventPayload($sanitizedAnswer),
                     'tool_calls' => [],
                 ]];
                 yield ['event' => 'done', 'data' => ['message' => '[DONE]']];
@@ -1955,6 +1956,7 @@ class ChatQueryService
                         'content' => $sanitizedAnswer,
                         'content_format' => 'markdown',
                         'sources' => $this->grounding,
+                        'structured' => $this->structuredEventPayload($sanitizedAnswer),
                         'tool_calls' => [[
                             'id' => $toolCall['name'].'-'.$conversation->id,
                             'type' => 'function',
@@ -1991,6 +1993,7 @@ class ChatQueryService
                     'content' => $sanitizedAnswer,
                     'content_format' => 'markdown',
                     'sources' => $this->grounding,
+                    'structured' => $this->structuredEventPayload($sanitizedAnswer),
                     'tool_calls' => [],
                 ]];
                 yield ['event' => 'done', 'data' => ['message' => '[DONE]']];
@@ -2482,6 +2485,7 @@ class ChatQueryService
             'content_format' => 'markdown',
             'sources' => $answerSources,
             'links' => $answerLinks,
+            'structured' => $this->structuredEventPayload($sanitizedAnswer, $answerSources, $answerLinks),
             'tool_calls' => $executedToolCalls,
             'trace' => $this->getTrace(),
         ]];
@@ -2564,6 +2568,7 @@ class ChatQueryService
                 'content' => $sanitizedAnswer,
                 'content_format' => 'markdown',
                 'sources' => $this->grounding,
+                'structured' => $this->structuredEventPayload($sanitizedAnswer),
             ]];
             yield ['event' => 'done', 'data' => ['message' => '[DONE]']];
 
@@ -2623,6 +2628,7 @@ class ChatQueryService
             'content' => $sanitizedAnswer,
             'content_format' => 'markdown',
             'sources' => $this->grounding,
+            'structured' => $this->structuredEventPayload($sanitizedAnswer),
         ]];
         yield ['event' => 'done', 'data' => ['message' => '[DONE]']];
     }
@@ -2925,6 +2931,7 @@ class ChatQueryService
             'content' => $sanitizedAnswer,
             'content_format' => 'markdown',
             'sources' => $this->grounding,
+            'structured' => $this->structuredEventPayload($sanitizedAnswer),
             'tool_calls' => [],
         ]];
         yield ['event' => 'done', 'data' => ['message' => '[DONE]']];
@@ -3041,6 +3048,19 @@ class ChatQueryService
         } catch (\Throwable $e) {
             Log::debug('Failed to dispatch learning event', ['error_type' => get_class($e)]);
         }
+    }
+
+    /**
+     * Build the structured response payload (summary + sections) for SSE
+     * assistant_message events from already-sanitized content.
+     *
+     * @param  array<int|string,mixed>|null  $sources
+     * @param  array<int,mixed>|null  $links
+     * @return array<string,mixed>
+     */
+    private function structuredEventPayload(string $content, ?array $sources = null, ?array $links = null): array
+    {
+        return StructuredResponse::fromFinalAnswer($content, $sources ?? $this->grounding, $links ?? []);
     }
 
     protected function formatResponse(array $response, string $model, ?int $conversationId = null, array $executedToolCalls = [], ?string $traceId = null, ?array $sources = null, ?array $links = null, ?array $structured = null): JsonResponse
