@@ -289,6 +289,18 @@ class ToolRegistry
             );
         }
 
+        if (array_key_exists('job_requirements', $arguments)) {
+            $requirements = $arguments['job_requirements'];
+            if (is_object($requirements)) {
+                $requirements = (array) $requirements;
+            }
+            if (is_array($requirements)) {
+                // Nested unapproved keys would otherwise be rejected by the
+                // schema's additionalProperties before the tool can strip them.
+                $arguments['job_requirements'] = CandidatesTool::filterApprovedRequirements($requirements);
+            }
+        }
+
         return $arguments;
     }
 
