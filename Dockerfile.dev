@@ -1,12 +1,12 @@
 FROM php:8.4-fpm
 
-ENV HTTP_PROXY=http://localhost:8889
-ENV HTTPS_PROXY=http://localhost:8889
-ENV ALL_PROXY=http://localhost:8889
-ENV NO_PROXY=localhost,127.0.0.1
-
-RUN echo 'Acquire::http::Proxy "http://localhost:8889";' > /etc/apt/apt.conf.d/01proxy && \
-    echo 'Acquire::https::Proxy "http://localhost:8889";' >> /etc/apt/apt.conf.d/01proxy
+# Build-time proxy is intentionally NOT baked into the image. Pass BuildKit's
+# predefined proxy args during a build when needed (they are not persisted):
+#   docker build --network host \
+#     --build-arg HTTP_PROXY=http://127.0.0.1:8889 \
+#     --build-arg HTTPS_PROXY=http://127.0.0.1:8889 \
+#     --build-arg NO_PROXY=localhost,127.0.0.1 -t sima-app:latest .
+# Runtime egress is configured per service in docker-compose.yml from .env.
 
 # Install system dependencies and PHP extensions
 RUN apt-get update && apt-get install -y --no-install-recommends \

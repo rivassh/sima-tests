@@ -837,7 +837,7 @@ class ChatController extends Controller
             echo "event: assistant_message\n";
             echo 'data: '.json_encode(['content' => $answer], JSON_UNESCAPED_UNICODE)."\n\n";
             echo "event: done\n";
-            echo "data: [DONE]\n\n";
+            echo 'data: '.json_encode(['message' => '[DONE]'])."\n\n";
         }, 200, [
             'Content-Type' => 'text/event-stream',
             'Cache-Control' => 'no-cache',

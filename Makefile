@@ -1,4 +1,4 @@
-.PHONY: art test shell logs up down index topic collection collections deploy
+.PHONY: art test shell logs up down index topic collection collections deploy e2e e2e-build
 
 COMPOSE := docker compose -f docker-compose.dev.yml --profile app --profile test --profile db --profile cache
 exec-app = $(COMPOSE) exec sima-test
@@ -17,6 +17,16 @@ artisan: art
 # Usage: make test tests/Unit/PromptBuilderTest.php
 test:
 	$(exec-app) php vendor/bin/phpunit --configuration phpunit.xml $(filter-out $@,$(MAKECMDGOALS))
+
+# Build the Playwright blackbox-test image (uses host SOCKS proxy 127.0.0.1:1080).
+e2e-build:
+	docker build --allow network.host --network host -t sima-blackbox-tests:local blackbox-tests/sima-blackbox-tests
+
+# Run Playwright blackbox tests against BASE_URL (default http://127.0.0.1:8089).
+# Usage: make e2e
+#        make e2e BASE_URL=http://127.0.0.1:8089
+e2e: e2e-build
+	docker compose -f blackbox-tests/sima-blackbox-tests/docker-compose.yml run --rm e2e
 
 # Open a shell in the app container.
 shell:
