@@ -117,7 +117,7 @@ JOBVISION_PAGE_SIZE=100
 - Images must never bake proxy settings. Build-time proxies go only through BuildKit build args (see `Dockerfile.dev`), never `ENV`.
 - Runtime egress is per service and opt-in via `.env`: `APP_*_PROXY`, `WORKER_*_PROXY`, `SCHEDULER_*_PROXY`, `TEST_*_PROXY`, `ADAPTER_*_PROXY` (`HTTP`/`HTTPS`/`ALL`). Empty = direct.
 - `INTERNAL_NO_PROXY` always excludes Docker-internal hostnames so a proxy never intercepts service-to-service calls.
-- Optional gateway: `docker compose --profile egress up -d egress` (`docker/egress/`, reachable as `http://egress:3128`). Configure `EGRESS_UPSTREAM` (`http`/`socks5`/`socks5h`) and optional `EGRESS_ALLOW` host allowlist. Services may use different proxies/gateways (e.g. Telegram proxy, company VPN) by changing their `*_PROXY` values.
+- Optional egress layer: tracked `docker-compose.egress.yml` adds per-service proxy env and an `egress` gateway (`docker/egress/`, reachable as `http://egress:3128`). Layer it with `docker compose -f docker-compose.yml -f docker-compose.egress.yml --profile egress up -d egress`, or set `COMPOSE_FILE=docker-compose.yml:docker-compose.egress.yml` in `.env`. Configure `EGRESS_UPSTREAM` (`http`/`socks5`/`socks5h`) and optional `EGRESS_ALLOW` host allowlist. Services may use different proxies/gateways (e.g. Telegram proxy, company VPN) by changing their `*_PROXY` values.
 - Cross the host-loopback boundary only in egress/gateway configuration, never in app images or ad-hoc bridge-IP bindings. Containers have no direct external DNS; use `socks5h` so the upstream proxy resolves hostnames.
 
 ## Agent Response Style (always)
