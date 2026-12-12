@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Graceful 401/empty handling added to `fetchStats`, `fetchDepartments`, and `fetchEmployees` in `resources/views/dashboard.blade.php`.
 
 ### Fixed
+- Restored the release-side `ChatQueryService` (`app/Modules/Chat/Services/ChatQueryService.php:98`): an earlier merge paired the 6-argument develop constructor with an 11-argument service-provider binding and controller calls (`resolveTools()`, `topicSlug`, `guestUuid`), so `/chat` failed with `Unknown named parameter $llmClassifier` after the provider interface fatal was cleared. The constructor, provider binding, and controller now come from the same branch.
 - Fatal `Declaration of App\Modules\Chat\Adapters\MimoAdapterChatProvider::complete() ... must be compatible with ChatProviderInterface::complete()` on every request: the adapter was not updated when the interface added `?string $responseFormat = null` to `complete()` and `completeWithTools()`, so PHP aborted class loading. Both methods now accept the parameter and forward it as `response_format` using the same mapping as `MimoAdapterClient` (`app/Modules/Chat/Adapters/MimoAdapterChatProvider.php:27`). Regression coverage in `tests/Unit/ChatProviderContractTest.php` asserts all adapters keep the interface parameter list.
 - Dashboard sections no longer show bare "بارگذاری می‌شود…" text; skeleton loaders display during data fetch.
 - Dashboard fetch functions now check `resp.ok` and show 401-aware empty states instead of silent failures.
