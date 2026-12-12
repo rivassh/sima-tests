@@ -134,4 +134,12 @@ else
     log "no new ERROR lines in the app log"
 fi
 
+PENDING_MIGRATIONS=$(ssh_run "docker exec -w /var/www/websites/sima '$DEPLOY_CONTAINER' php artisan migrate:status 2>/dev/null | grep -c Pending || true" | tr -dc '0-9')
+PENDING_MIGRATIONS=${PENDING_MIGRATIONS:-0}
+if [ "$PENDING_MIGRATIONS" -gt 0 ]; then
+    log "warning: ${PENDING_MIGRATIONS} pending migration(s); review and run 'php artisan migrate --force' when approved"
+else
+    log "no pending migrations"
+fi
+
 log "deploy OK: ${LOCAL_BRANCH} @ ${LOCAL_HEAD} is live"
