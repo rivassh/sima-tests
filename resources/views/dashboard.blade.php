@@ -5,13 +5,13 @@
 @push('styles')
 <style>
     :root {
-        --bg: #f8fafc;
-        --surface: #ffffff;
-        --border: #e2e8f0;
-        --text: #0f172a;
-        --muted: #64748b;
-        --brand: #4f46e5;
-        --brand-soft: #eef2ff;
+        --bg: var(--color-surface);
+        --surface: var(--color-white);
+        --border: var(--color-border);
+        --text: var(--color-ink);
+        --muted: var(--color-muted);
+        --brand: var(--color-primary);
+        --brand-soft: var(--color-primary-bg);
     }
 
     * { box-sizing: border-box; }
@@ -129,7 +129,7 @@
         text-decoration: none;
         color: inherit;
     }
-    .conversation-item:hover { border-color: #c7d2fe; background: var(--brand-soft); }
+    .conversation-item:hover { border-color: var(--color-primary-soft); background: var(--brand-soft); }
     .conversation-item .title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .conversation-item .meta { color: var(--muted); font-size: .8rem; white-space: nowrap; }
 
