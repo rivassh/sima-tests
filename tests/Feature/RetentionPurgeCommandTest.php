@@ -88,6 +88,40 @@ class RetentionPurgeCommandTest extends TestCase
         $this->assertDatabaseHas('chat_messages', ['conversation_id' => $recent['id']]);
     }
 
+    public function test_execute_with_missing_screening_config_skips_screenings_and_purges_the_rest(): void
+    {
+        config(['retention.screening_results.days' => null]);
+
+        $archived = $this->candidate(['status' => 'archived'], 400);
+        $chat = $this->conversation(400);
+        $screening = $this->screeningResult(400);
+
+        $this->artisan('candidates:purge-expired', ['--execute' => true])
+            ->assertExitCode(0);
+
+        $this->assertDatabaseMissing('candidates', ['id' => $archived['id']]);
+        $this->assertDatabaseMissing('chat_conversations', ['id' => $chat['id']]);
+        $this->assertDatabaseMissing('chat_messages', ['conversation_id' => $chat['id']]);
+        $this->assertDatabaseHas('screening_results', ['id' => $screening]);
+    }
+
+    public function test_execute_with_non_numeric_chat_config_skips_chat_and_purges_the_rest(): void
+    {
+        config(['retention.chat_history.days' => 'abc']);
+
+        $archived = $this->candidate(['status' => 'archived'], 400);
+        $chat = $this->conversation(400);
+        $screening = $this->screeningResult(400);
+
+        $this->artisan('candidates:purge-expired', ['--execute' => true])
+            ->assertExitCode(0);
+
+        $this->assertDatabaseMissing('candidates', ['id' => $archived['id']]);
+        $this->assertDatabaseMissing('screening_results', ['id' => $screening]);
+        $this->assertDatabaseHas('chat_conversations', ['id' => $chat['id']]);
+        $this->assertDatabaseHas('chat_messages', ['conversation_id' => $chat['id']]);
+    }
+
     /**
      * @param  array<string, mixed>  $overrides
      * @return array{id: string}

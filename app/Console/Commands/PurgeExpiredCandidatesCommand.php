@@ -43,24 +43,32 @@ class PurgeExpiredCandidatesCommand extends Command
             ->get(['id', 'external_id']);
 
         $screeningDays = config('retention.screening_results.days');
-        $expiredScreenings = is_numeric($screeningDays)
+        if (! is_numeric($screeningDays)) {
+            $this->warn('retention.screening_results.days is not numeric; screening purge skipped.');
+        }
+        $expiredScreeningIds = is_numeric($screeningDays)
             ? ScreeningResult::query()
                 ->where('updated_at', '<=', now()->subDays((int) $screeningDays))
-                ->get(['id'])
-            : collect();
+                ->pluck('id')
+                ->all()
+            : [];
 
         $chatDays = config('retention.chat_history.days');
-        $expiredConversations = is_numeric($chatDays)
+        if (! is_numeric($chatDays)) {
+            $this->warn('retention.chat_history.days is not numeric; chat history purge skipped.');
+        }
+        $expiredConversationIds = is_numeric($chatDays)
             ? ChatConversation::query()
                 ->where('updated_at', '<=', now()->subDays((int) $chatDays))
-                ->get(['id'])
-            : collect();
+                ->pluck('id')
+                ->all()
+            : [];
 
         $this->info($execute ? 'Executing purge:' : 'Dry-run (pass --execute to apply):');
         $this->line(sprintf('Expired archived/rejected candidates: %d', $expired->count()));
         $this->line(sprintf('Stale raw profiles: %d', $staleRaw->count()));
-        $this->line(sprintf('Expired screening results: %d', $expiredScreenings->count()));
-        $this->line(sprintf('Expired chat conversations: %d', $expiredConversations->count()));
+        $this->line(sprintf('Expired screening results: %d', count($expiredScreeningIds)));
+        $this->line(sprintf('Expired chat conversations: %d', count($expiredConversationIds)));
 
         if (! $execute) {
             return self::SUCCESS;
@@ -73,15 +81,13 @@ class PurgeExpiredCandidatesCommand extends Command
             $candidate->forceFill(['raw_profile' => null])->saveQuietly();
         }
 
-        $screeningIds = $expiredScreenings->modelKeys();
-        if ($screeningIds !== []) {
-            ScreeningResult::query()->whereKey($screeningIds)->delete();
+        if ($expiredScreeningIds !== []) {
+            ScreeningResult::query()->whereKey($expiredScreeningIds)->delete();
         }
 
-        $conversationIds = $expiredConversations->modelKeys();
-        if ($conversationIds !== []) {
-            ChatMessage::query()->whereIn('conversation_id', $conversationIds)->delete();
-            ChatConversation::query()->whereKey($conversationIds)->delete();
+        if ($expiredConversationIds !== []) {
+            ChatMessage::query()->whereIn('conversation_id', $expiredConversationIds)->delete();
+            ChatConversation::query()->whereKey($expiredConversationIds)->delete();
         }
 
         $this->info('Retention purge complete.');
