@@ -32,6 +32,21 @@ class CandidatesToolApprovedFieldsTest extends TestCase
         $this->assertSame([['skill' => 'Laravel']], CandidatesTool::filterApprovedRequirements(['Laravel']));
     }
 
+    public function test_requirement_with_only_unapproved_fields_is_dropped(): void
+    {
+        $result = CandidatesTool::filterApprovedRequirements([
+            ['email' => 'a@b.c', 'phone' => '0912'],
+            ['skill' => 'PHP'],
+        ]);
+
+        $this->assertSame([['skill' => 'PHP']], $result);
+    }
+
+    public function test_empty_requirement_is_dropped(): void
+    {
+        $this->assertSame([], CandidatesTool::filterApprovedRequirements([[]]));
+    }
+
     public function test_definition_rejects_additional_properties(): void
     {
         $tool = new CandidatesTool;

@@ -41,7 +41,10 @@ class CandidatesTool implements ToolInterface
                 $req = ['skill' => (string) $req];
             }
             $req = is_object($req) ? (array) $req : $req;
-            $normalized[] = array_intersect_key($req, array_flip(self::APPROVED_FIELDS));
+            $approved = array_intersect_key($req, array_flip(self::APPROVED_FIELDS));
+            if ($approved !== []) {
+                $normalized[] = $approved;
+            }
         }
 
         return $normalized;
