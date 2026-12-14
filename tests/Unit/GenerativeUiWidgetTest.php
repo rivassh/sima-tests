@@ -38,5 +38,4 @@ class GenerativeUiWidgetTest extends TestCase
         // Check for design token usage (CSS variables)
         $this->assertStringContainsString('--sima-', $contents);
     }
-
 }

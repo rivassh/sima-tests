@@ -21,16 +21,16 @@
         --widget-border: var(--color-border);
         --widget-shadow: 0 1px 3px rgba(0,0,0,0.06);
 
-        /* Design tokens (--sima-*) for generative UI widgets (task-wbs-042) */
-        --sima-color-primary: #4f46e5;
-        --sima-color-primary-soft: #eef2ff;
-        --sima-color-surface: #ffffff;
-        --sima-color-border: #e2e8f0;
-        --sima-color-text: #0f172a;
-        --sima-color-muted: #64748b;
-        --sima-color-success: #10b981;
-        --sima-color-warning: #f59e0b;
-        --sima-color-error: #ef4444;
+        /* Design tokens (--sima-*) for generative UI widgets (task-wbs-042), mapped to shared tokens */
+        --sima-color-primary: var(--color-primary);
+        --sima-color-primary-soft: var(--color-primary-bg);
+        --sima-color-surface: var(--color-white);
+        --sima-color-border: var(--color-border);
+        --sima-color-text: var(--color-ink);
+        --sima-color-muted: var(--color-muted);
+        --sima-color-success: var(--color-success);
+        --sima-color-warning: var(--color-warning);
+        --sima-color-error: var(--color-danger);
         --sima-radius-sm: 6px;
         --sima-radius-md: 10px;
         --sima-radius-lg: 14px;
