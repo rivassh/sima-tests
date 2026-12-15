@@ -120,6 +120,7 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::get('candidates', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'index']);
             Route::get('candidates/kanban', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'kanban'])->name('hr.candidates.kanban');
             Route::get('candidates/{id}', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'show']);
+            Route::get('candidates/{id}/stage-history', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'stageHistory'])->name('hr.candidates.stage-history');
             Route::get('candidates/{id}/card', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'card'])->name('hr.candidates.card');
 
             // Interview scheduling + slots (task-wbs-028, task-wbs-029)

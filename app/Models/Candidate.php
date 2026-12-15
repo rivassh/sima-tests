@@ -155,6 +155,7 @@ class Candidate extends Model
         }
 
         $this->status = $stage;
+        $this->save();
         $this->recordStageHistory($current, $stage, $changedBy, $reason);
 
         return true;
