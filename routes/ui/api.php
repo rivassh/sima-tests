@@ -122,6 +122,7 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::get('candidates/{id}', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'show']);
             Route::get('candidates/{id}/stage-history', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'stageHistory'])->name('hr.candidates.stage-history');
             Route::get('candidates/{id}/card', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'card'])->name('hr.candidates.card');
+            Route::get('dashboard', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'dashboard'])->name('hr.dashboard');
 
             // Interview scheduling + slots (task-wbs-028, task-wbs-029)
             Route::get('interviews', [App\Modules\HR\Http\Controllers\API\InterviewController::class, 'index']);
@@ -131,6 +132,22 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::put('interviews/{id}', [App\Modules\HR\Http\Controllers\API\InterviewController::class, 'update'])->name('hr.interviews.update');
             Route::delete('interviews/{id}', [App\Modules\HR\Http\Controllers\API\InterviewController::class, 'destroy'])->name('hr.interviews.destroy');
             Route::get('interviews/candidate/{candidateId}', [App\Modules\HR\Http\Controllers\API\InterviewController::class, 'forCandidate'])->name('hr.interviews.for-candidate');
+            Route::get('interviews/{id}/ics', [App\Modules\HR\Http\Controllers\API\InterviewController::class, 'ics'])->name('hr.interviews.ics');
+            Route::get('interviews/reminders/{offsetMinutes}', [App\Modules\HR\Http\Controllers\API\InterviewController::class, 'reminders'])->name('hr.interviews.reminders');
+
+            // Job offer workflow (task-wbs-034)
+            Route::get('job-offers', [App\Modules\HR\Http\Controllers\API\JobOfferController::class, 'index']);
+            Route::post('job-offers', [App\Modules\HR\Http\Controllers\API\JobOfferController::class, 'store'])->name('hr.job-offers.store');
+            Route::get('job-offers/{id}', [App\Modules\HR\Http\Controllers\API\JobOfferController::class, 'show'])->name('hr.job-offers.show');
+            Route::put('job-offers/{id}', [App\Modules\HR\Http\Controllers\API\JobOfferController::class, 'update'])->name('hr.job-offers.update');
+            Route::post('job-offers/{id}/accept', [App\Modules\HR\Http\Controllers\API\JobOfferController::class, 'accept'])->name('hr.job-offers.accept');
+            Route::post('job-offers/{id}/reject', [App\Modules\HR\Http\Controllers\API\JobOfferController::class, 'reject'])->name('hr.job-offers.reject');
+            Route::get('job-offers/candidate/{candidateId}', [App\Modules\HR\Http\Controllers\API\JobOfferController::class, 'forCandidate'])->name('hr.job-offers.for-candidate');
+
+            // Interviewer evaluation form (task-wbs-033)
+            Route::post('interviews/{interviewId}/evaluations', [App\Modules\HR\Http\Controllers\API\InterviewEvaluationController::class, 'store'])->name('hr.interviews.evaluations.store');
+            Route::get('interviews/{interviewId}/evaluations', [App\Modules\HR\Http\Controllers\API\InterviewEvaluationController::class, 'show'])->name('hr.interviews.evaluations.show');
+            Route::get('interviews/{interviewId}/evaluations/has-evaluated', [App\Modules\HR\Http\Controllers\API\InterviewEvaluationController::class, 'hasEvaluated'])->name('hr.interviews.evaluations.has-evaluated');
             // Per-job kanban: list jobs with candidate counts
             Route::get('jobs', [JobPostController::class, 'index'])->name('hr.jobs.index');
 

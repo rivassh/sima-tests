@@ -5,17 +5,24 @@ namespace App\Modules\HR\Http\Controllers\API;
 use App\Http\Controllers\Controller;
 use App\Models\Candidate;
 use App\Models\Interview;
+use App\Models\InterviewEvaluation;
+use App\Models\JobOffer;
 use App\Models\User;
+use App\Services\Talent\Scheduling\InterviewIcsService;
+use App\Services\Talent\Scheduling\InterviewReminderService;
 use App\Services\Talent\Scheduling\InterviewScheduler;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use OpenApi\Annotations as OA;
+use Symfony\Component\HttpFoundation\Response;
 
 class InterviewController extends Controller
 {
     public function __construct(
-        protected InterviewScheduler $scheduler
+        protected InterviewScheduler $scheduler,
+        protected InterviewIcsService $icsService,
+        protected InterviewReminderService $reminderService
     ) {}
 
     /**
@@ -224,6 +231,27 @@ class InterviewController extends Controller
     }
 
     /**
+     * Download ICS calendar invite for an interview (task-wbs-030).
+     *
+     * @param string $id
+     * @return Response
+     */
+    public function ics(string $id): Response
+    {
+        $interview = Interview::with(['candidate', 'interviewer'])->find($id);
+
+        if ($interview === null) {
+            return response()->json(['message' => 'Interview not found.'], 404);
+        }
+
+        $content = $this->icsService->generate($interview);
+
+        return response($content)
+            ->header('Content-Type', 'text/calendar; charset=utf-8')
+            ->header('Content-Disposition', 'attachment; filename="' . $this->icsService->filename($interview) . '"');
+    }
+
+    /**
      * Get interviews for a specific candidate.
      *
      * @param string $candidateId
@@ -244,6 +272,26 @@ class InterviewController extends Controller
 
         return response()->json([
             'data' => $interviews,
+        ]);
+    }
+
+    /**
+     * Send interview reminders due at the given offset (task-wbs-031).
+     *
+     * @param Request $request
+     * @param int     $offsetMinutes
+     * @return JsonResponse
+     */
+    public function reminders(Request $request, int $offsetMinutes): JsonResponse
+    {
+        $sent = $this->reminderService->sendAllDue($offsetMinutes);
+
+        return response()->json([
+            'message' => "Reminders dispatched for {$offsetMinutes}-minute offset.",
+            'data' => [
+                'offset_minutes' => $offsetMinutes,
+                'sent' => $sent,
+            ],
         ]);
     }
 }
