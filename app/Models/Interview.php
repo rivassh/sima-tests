@@ -40,6 +40,15 @@ class Interview extends Model
         'duration_minutes' => 'integer',
     ];
 
+    protected static function booted(): void
+    {
+        static::creating(function ($model) {
+            if (empty($model->id)) {
+                $model->id = (string) \Illuminate\Support\Str::uuid();
+            }
+        });
+    }
+
     public function candidate(): BelongsTo
     {
         return $this->belongsTo(Candidate::class);

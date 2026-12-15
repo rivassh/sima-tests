@@ -26,6 +26,15 @@ class InterviewParticipant extends Model
         'confirmed' => 'boolean',
     ];
 
+    protected static function booted(): void
+    {
+        static::creating(function ($model) {
+            if (empty($model->id)) {
+                $model->id = (string) \Illuminate\Support\Str::uuid();
+            }
+        });
+    }
+
     public function interview(): BelongsTo
     {
         return $this->belongsTo(Interview::class, 'interview_id');
