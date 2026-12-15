@@ -54,6 +54,16 @@ class Interview extends Model
         return $this->belongsTo(Candidate::class);
     }
 
+    public function reminders(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(InterviewReminder::class, 'interview_id');
+    }
+
+    public function evaluations(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(InterviewEvaluation::class, 'interview_id');
+    }
+
     public function jobPost(): BelongsTo
     {
         return $this->belongsTo(JobPost::class);
