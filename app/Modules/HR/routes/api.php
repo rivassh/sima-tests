@@ -60,6 +60,7 @@ Route::middleware(['auth:sanctum', 'api'])->prefix('hr')->group(function () {
     Route::get('candidates/filters', [CandidateController::class, 'filters']);
     Route::get('candidates-stats', [CandidateController::class, 'stats']);
     Route::get('candidates/{id}', [CandidateController::class, 'show']);
+    Route::get('candidates/{id}/stage-history', [CandidateController::class, 'stageHistory']);
     
     // Organizational chart routes
     Route::get('org-chart', [OrgChartController::class, 'generate']);
