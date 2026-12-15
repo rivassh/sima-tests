@@ -2,9 +2,13 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use App\Services\Talent\Pipeline\CandidatePipeline;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Notifications\Notifiable;
+use InvalidArgumentException;
+use Illuminate\Support\Str;
 
 class Candidate extends Model
 {
@@ -61,6 +65,16 @@ class Candidate extends Model
     }
 
     /**
+     * Pipeline stage change history, newest first (task-wbs-024).
+     */
+    public function stageHistories(): HasMany
+    {
+        return $this->hasMany(CandidateStageHistory::class, 'candidate_id')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+    }
+
+    /**
      * The job post this candidate applied to (nullable; seeded/legacy rows may
      * have no link).
      */
@@ -88,18 +102,75 @@ class Candidate extends Model
         return in_array($this->status, $statuses, true);
     }
 
+    /**
+     * Backwards-compatible status setter (legacy callers).
+     *
+     * Invalid stage values are silently ignored (previous behaviour);
+     * valid changes are delegated to {@see self::transitionTo()} so they
+     * are recorded in the stage history. Illegal transitions out of
+     * terminal stages are also ignored here — use transitionTo() when
+     * the caller needs strict validation.
+     */
     public function updateStatus(string $status): void
     {
-        if (in_array($status, [
-            self::STATUS_APPLIED,
-            self::STATUS_REVIEWED,
-            self::STATUS_SHORTLISTED,
-            self::STATUS_REJECTED,
-            self::STATUS_HIRED,
-            self::STATUS_ARCHIVED,
-        ], true)) {
-            $this->status = $status;
+        if (! CandidatePipeline::isValid($status)) {
+            return;
         }
+
+        $current = is_string($this->status) && $this->status !== '' ? $this->status : self::STATUS_APPLIED;
+
+        if ($current === $status || ! CandidatePipeline::canTransition($current, $status)) {
+            return;
+        }
+
+        $this->transitionTo($status);
+    }
+
+    /**
+     * Strictly transition the candidate to another pipeline stage and
+     * record the change in {@see self::stageHistories()}.
+     *
+     * @param  string|null  $changedBy  Acting user uuid, null for system moves.
+     * @return bool True when the stage actually changed; false for a no-op (same stage).
+     *
+     * @throws InvalidArgumentException For unknown stages or transitions out of terminal stages.
+     */
+    public function transitionTo(string $stage, ?string $changedBy = null, ?string $reason = null): bool
+    {
+        if (! CandidatePipeline::isValid($stage)) {
+            throw new InvalidArgumentException("Unknown candidate pipeline stage: {$stage}");
+        }
+
+        $current = is_string($this->status) && $this->status !== '' ? $this->status : null;
+
+        if ($current === $stage) {
+            return false;
+        }
+
+        if ($current !== null && ! CandidatePipeline::canTransition($current, $stage)) {
+            throw new InvalidArgumentException(
+                "Cannot transition candidate from terminal stage {$current} to {$stage}"
+            );
+        }
+
+        $this->status = $stage;
+        $this->recordStageHistory($current, $stage, $changedBy, $reason);
+
+        return true;
+    }
+
+    /**
+     * Append one stage-history row for this candidate.
+     */
+    public function recordStageHistory(?string $fromStage, string $toStage, ?string $changedBy = null, ?string $reason = null): CandidateStageHistory
+    {
+        return $this->stageHistories()->create([
+            'id' => (string) Str::uuid(),
+            'from_stage' => $fromStage,
+            'to_stage' => $toStage,
+            'changed_by' => $changedBy,
+            'reason' => $reason,
+        ]);
     }
 
     /**

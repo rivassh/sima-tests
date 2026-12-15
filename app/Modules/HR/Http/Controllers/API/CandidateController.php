@@ -5,6 +5,7 @@ namespace App\Modules\HR\Http\Controllers\API;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\IndexCandidatesRequest;
 use App\Models\Candidate;
+use App\Services\Talent\Pipeline\CandidatePipeline;
 use Illuminate\Http\JsonResponse;
 use OpenApi\Annotations as OA;
 
@@ -162,6 +163,65 @@ class CandidateController extends Controller
             'data' => [
                 'statuses' => $statuses,
                 'sources' => $sources,
+                'pipeline_stages' => CandidatePipeline::stages(),
+            ],
+        ]);
+    }
+
+    /**
+     * Get a candidate's pipeline stage history (task-wbs-024).
+     *
+     * @OA\Get(
+     *     path="/api/v1/hr/candidates/{id}/stage-history",
+     *     tags={"HR Candidates"},
+     *     summary="Candidate stage history",
+     *     description="Returns the canonical pipeline stages plus the candidate's stage change history, newest first.",
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(name="id", in="path", required=true, @OA\Schema(type="string", format="uuid")),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Stage history",
+     *         @OA\JsonContent(type="object")
+     *     ),
+     *     @OA\Response(response=404, description="Candidate not found")
+     * )
+     */
+    public function stageHistory(string $id): JsonResponse
+    {
+        $candidate = Candidate::find($id);
+
+        if ($candidate === null) {
+            return response()->json(['message' => 'Candidate not found'], 404);
+        }
+
+        $history = $candidate->stageHistories()
+            ->with('changedBy:id')
+            ->get()
+            ->map(static fn ($entry): array => [
+                'id' => $entry->id,
+                'from_stage' => $entry->from_stage,
+                'from_label' => $entry->from_stage !== null
+                    ? CandidatePipeline::labelFor($entry->from_stage)
+                    : null,
+                'to_stage' => $entry->to_stage,
+                'to_label' => CandidatePipeline::labelFor($entry->to_stage),
+                'changed_by' => $entry->changed_by,
+                'changed_by_name' => $entry->changedBy?->name,
+                'reason' => $entry->reason,
+                'created_at' => $entry->created_at?->toIso8601String(),
+            ])
+            ->values()
+            ->all();
+
+        return response()->json([
+            'data' => [
+                'candidate_id' => $candidate->id,
+                'current_stage' => $candidate->status,
+                'current_label' => $candidate->status !== null
+                    ? CandidatePipeline::labelFor($candidate->status)
+                    : null,
+                'pipeline_stages' => CandidatePipeline::stages(),
+                'history' => $history,
             ],
         ]);
     }
