@@ -23,8 +23,9 @@ class CandidateStageHistoryTest extends TestCase
 
     private function makeCandidate(string $status = Candidate::STATUS_APPLIED): Candidate
     {
-        $candidate = new Candidate();
+        $candidate = new Candidate;
         $candidate->id = (string) Str::uuid();
+        $candidate->external_id = 'ext-'.Str::uuid()->toString();
         $candidate->full_name = 'تست متقاضی';
         $candidate->source = 'manual';
         $candidate->status = $status;
@@ -38,7 +39,7 @@ class CandidateStageHistoryTest extends TestCase
         $admin = User::factory()->create();
         $candidate = $this->makeCandidate();
 
-        $changed = $candidate->transitionTo(Candidate::STATUS_REVIEWED, $admin->id, 'بررسی اولیه انجام شد');
+        $changed = $candidate->transitionTo(Candidate::STATUS_REVIEWED, (string) $admin->id, 'بررسی اولیه انجام شد');
 
         $this->assertTrue($changed);
         $this->assertSame(Candidate::STATUS_REVIEWED, $candidate->fresh()->status);
@@ -78,8 +79,8 @@ class CandidateStageHistoryTest extends TestCase
     {
         $admin = User::factory()->create();
         $candidate = $this->makeCandidate();
-        $candidate->transitionTo(Candidate::STATUS_REVIEWED, $admin->id);
-        $candidate->transitionTo(Candidate::STATUS_SHORTLISTED, $admin->id);
+        $candidate->transitionTo(Candidate::STATUS_REVIEWED, (string) $admin->id);
+        $candidate->transitionTo(Candidate::STATUS_SHORTLISTED, (string) $admin->id);
 
         $response = $this->actingAs($admin, 'sanctum')
             ->getJson("/api/v1/hr/candidates/{$candidate->id}/stage-history");
@@ -99,7 +100,7 @@ class CandidateStageHistoryTest extends TestCase
         $admin = User::factory()->create();
 
         $this->actingAs($admin, 'sanctum')
-            ->getJson('/api/v1/hr/candidates/' . Str::uuid() . '/stage-history')
+            ->getJson('/api/v1/hr/candidates/'.Str::uuid().'/stage-history')
             ->assertNotFound();
     }
 }

@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Candidate pipeline Kanban board endpoint `GET /api/v1/hr/candidates/kanban` (`app/Modules/HR/Http/Controllers/API/CandidateController.php:270`, route `routes/ui/api.php:121`): groups candidates by canonical `CandidatePipeline` stage with labels, order, counts, optional `job_post_id` filter and `include_rejected`; archived candidates excluded by default. Route registered before `candidates/{id}` so it is not shadowed (task-wbs-025).
+- Candidate stage-history endpoint `GET /api/v1/hr/candidates/{id}/stage-history` registered in `routes/ui/api.php` (previously only in the HR module route file, which is never loaded because `HRServiceProvider` is not registered), returning current stage, pipeline stages, and transition history (task-wbs-024 follow-up).
 - `scripts/deploy.sh` and `make deploy`: repeatable production deployment that ships the current commit to the live clone as an incremental git bundle (the server has no GitHub credentials), fast-forwards only, clears Laravel caches, health-checks `/`, `/chat`, and `/hr/dashboard`, scans for new log errors, warns about pending migrations, and rolls back on failure.
 - Internal WBS `docs/WBS.md` synced with client-provided WBS `docs/WBS_CLIENT.md`.
 - Project timeline `docs/TIMELINE.md` (18-week schedule).
@@ -27,6 +29,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Graceful 401/empty handling added to `fetchStats`, `fetchDepartments`, and `fetchEmployees` in `resources/views/dashboard.blade.php`.
 
 ### Fixed
+- `Candidate::transitionTo()` (`app/Models/Candidate.php:145`) set the new status in memory but never saved it, so pipeline transitions were lost on reload; now persists via `save()` before recording stage history. Was masked by the `Kernel::loadAll()` boot bug below.
+- Console kernel boot fatal: `app/Console/Kernel.php:53` called undefined `loadAll()`; `commands()` now uses `load()` + `parent::commands() ?? []`. This pre-existing bug blocked all Feature tests.
+- `CandidateKanbanTest` fixes: `sort()` returns bool (compare against sorted copy) and job-post filter test now creates real `JobPost` rows for the FK constraint; `CandidateStageHistoryTest` helper now sets required `external_id` and casts `changedBy` to string.
 - Restored the release-side `ChatQueryService` (`app/Modules/Chat/Services/ChatQueryService.php:98`): an earlier merge paired the 6-argument develop constructor with an 11-argument service-provider binding and controller calls (`resolveTools()`, `topicSlug`, `guestUuid`), so `/chat` failed with `Unknown named parameter $llmClassifier` after the provider interface fatal was cleared. The constructor, provider binding, and controller now come from the same branch.
 - Fatal `Declaration of App\Modules\Chat\Adapters\MimoAdapterChatProvider::complete() ... must be compatible with ChatProviderInterface::complete()` on every request: the adapter was not updated when the interface added `?string $responseFormat = null` to `complete()` and `completeWithTools()`, so PHP aborted class loading. Both methods now accept the parameter and forward it as `response_format` using the same mapping as `MimoAdapterClient` (`app/Modules/Chat/Adapters/MimoAdapterChatProvider.php:27`). Regression coverage in `tests/Unit/ChatProviderContractTest.php` asserts all adapters keep the interface parameter list.
 - Dashboard sections no longer show bare "بارگذاری می‌شود…" text; skeleton loaders display during data fetch.
