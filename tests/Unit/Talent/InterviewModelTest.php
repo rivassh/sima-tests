@@ -72,7 +72,7 @@ class InterviewModelTest extends TestCase
         ]);
 
         $this->assertNotNull($interview->id);
-        $this->assertStringMatchesFormat('%-%-%-%-%', $interview->id);
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/', $interview->id);
     }
 
     public function test_interview_relations(): void
@@ -128,6 +128,7 @@ class InterviewModelTest extends TestCase
 
         $existing = Interview::create([
             'id' => (string) Str::uuid(),
+            'candidate_id' => $this->makeCandidate()->id,
             'interviewer_id' => $interviewer->id,
             'title' => 'Existing Interview',
             'type' => 'video',
@@ -231,7 +232,7 @@ class InterviewModelTest extends TestCase
         $interviewer = User::factory()->create();
         $date = now()->addDays(5)->toDateString();
 
-        $slots = $scheduler->availableSlots($interviewer->id, $date);
+        $slots = $scheduler->availableSlots((string) $interviewer->id, $date);
 
         $this->assertNotEmpty($slots);
         $this->assertArrayHasKey('start', $slots[0]);

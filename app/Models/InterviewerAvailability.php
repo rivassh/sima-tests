@@ -14,6 +14,8 @@ class InterviewerAvailability extends Model
 
     protected $keyType = 'string';
 
+    protected $table = 'interviewer_availability';
+
     protected $fillable = [
         'id',
         'user_id',
