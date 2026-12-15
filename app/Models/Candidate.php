@@ -90,6 +90,11 @@ class Candidate extends Model
         return $this->belongsTo(JobPost::class, 'job_post_id');
     }
 
+    public function interviews()
+    {
+        return $this->hasMany(Interview::class, 'candidate_id');
+    }
+
     public function hasSkill(string $skill): bool
     {
         return in_array(strtolower($skill), array_map('strtolower', $this->skills ?? []), true);
