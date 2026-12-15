@@ -2310,9 +2310,21 @@
         const esc = escapeHtml;
         const items = links.map(link => {
             const label = esc(String(link.label || link.url));
-            const url = esc(String(link.url));
-            if (CHAT_GENERATIVE_UI_ENABLED) {
-                return `<a href="${url}">${label}</a>`;
+            // task-wbs-071: scheme-allowlist + quote-escape URLs before
+            // interpolating into href="…". escapeHtml (textContent-based)
+            // does not escape `"` and blocks no scheme, so a tool/LLM
+            // controlled `javascript:` URL or `x" onclick="…` payload
+            // would otherwise become a clickable XSS link. Browsers
+            // strip tabs/newlines/controls inside the scheme, so the
+            // detection probe removes them too (fail-closed to <span>).
+            const rawUrl = String(link.url || '');
+            const schemeProbe = rawUrl.replace(/[\u0000-\u0020]/g, '').toLowerCase();
+            const isDangerousScheme = schemeProbe.startsWith('javascript:')
+                || schemeProbe.startsWith('data:')
+                || schemeProbe.startsWith('vbscript:');
+            const safeUrl = esc(rawUrl.replace(/"/g, '%22'));
+            if (CHAT_GENERATIVE_UI_ENABLED && !isDangerousScheme) {
+                return `<a href="${safeUrl}">${label}</a>`;
             }
             return `<span>${label}</span>`;
         }).join(' ');
