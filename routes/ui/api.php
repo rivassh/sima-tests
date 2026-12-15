@@ -118,7 +118,18 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::get('candidates/search', [App\Modules\HR\Http\Controllers\API\CandidateKanbanSearchController::class, 'search'])
                 ->name('hr.candidates.search');
             Route::get('candidates', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'index']);
+            Route::get('candidates/kanban', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'kanban'])->name('hr.candidates.kanban');
             Route::get('candidates/{id}', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'show']);
+            Route::get('candidates/{id}/card', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'card'])->name('hr.candidates.card');
+
+            // Interview scheduling + slots (task-wbs-028, task-wbs-029)
+            Route::get('interviews', [App\Modules\HR\Http\Controllers\API\InterviewController::class, 'index']);
+            Route::get('interviews/slots/{interviewerId}', [App\Modules\HR\Http\Controllers\API\InterviewController::class, 'slots'])->name('hr.interviews.slots');
+            Route::post('interviews', [App\Modules\HR\Http\Controllers\API\InterviewController::class, 'store'])->name('hr.interviews.store');
+            Route::get('interviews/{id}', [App\Modules\HR\Http\Controllers\API\InterviewController::class, 'show'])->name('hr.interviews.show');
+            Route::put('interviews/{id}', [App\Modules\HR\Http\Controllers\API\InterviewController::class, 'update'])->name('hr.interviews.update');
+            Route::delete('interviews/{id}', [App\Modules\HR\Http\Controllers\API\InterviewController::class, 'destroy'])->name('hr.interviews.destroy');
+            Route::get('interviews/candidate/{candidateId}', [App\Modules\HR\Http\Controllers\API\InterviewController::class, 'forCandidate'])->name('hr.interviews.for-candidate');
             // Per-job kanban: list jobs with candidate counts
             Route::get('jobs', [JobPostController::class, 'index'])->name('hr.jobs.index');
 

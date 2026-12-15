@@ -260,4 +260,95 @@ class CandidateController extends Controller
             ],
         ]);
     }
+
+    /**
+     * Get kanban board: candidates grouped by pipeline stage.
+     *
+     * @param Request $request
+     * @return JsonResponse
+     */
+    public function kanban(\Illuminate\Http\Request $request): JsonResponse
+    {
+        $jobPostId = $request->query('job_post_id') !== null ? (int) $request->query('job_post_id') : null;
+        $includeRejected = $request->boolean('include_rejected');
+        $excludedStatuses = $includeRejected ? ['archived'] : ['archived', 'rejected'];
+
+        $query = Candidate::where(function ($query) use ($excludedStatuses) {
+            $query->whereNull('status')
+                ->orWhereNotIn('status', $excludedStatuses);
+        });
+
+        if ($jobPostId !== null) {
+            $query->where('job_post_id', $jobPostId);
+        }
+
+        $candidates = $query->orderBy('created_at', 'desc')->get();
+
+        $columns = [];
+        foreach (CandidatePipeline::stages() as $stage) {
+            $columns[$stage['key']] = [
+                'key' => $stage['key'],
+                'label' => $stage['label'],
+                'order' => $stage['order'],
+                'is_terminal' => $stage['is_terminal'],
+                'candidates' => [],
+                'count' => 0,
+            ];
+        }
+
+        foreach ($candidates as $candidate) {
+            $rawBoard = $candidate->board_status;
+            $effectiveBoard = (is_string($rawBoard) && trim($rawBoard) !== '')
+                ? trim($rawBoard)
+                : $candidate->resolvedBoardStatus();
+
+            $candidateData = $candidate->toArray();
+            $candidateData['board_status'] = $effectiveBoard;
+            $candidateData['board_status_label'] = (is_string($rawBoard) && trim($rawBoard) !== '')
+                ? trim($rawBoard)
+                : Candidate::boardLabelForStatus($effectiveBoard);
+            $candidateData['board_updated_at'] = $candidate->updated_at?->toIso8601String();
+
+            if (! isset($columns[$effectiveBoard])) {
+                $columns[$effectiveBoard] = [
+                    'key' => $effectiveBoard,
+                    'label' => Candidate::boardLabelForStatus($effectiveBoard),
+                    'order' => 99,
+                    'is_terminal' => false,
+                    'candidates' => [],
+                    'count' => 0,
+                ];
+            }
+
+            $columns[$effectiveBoard]['candidates'][] = $candidateData;
+            $columns[$effectiveBoard]['count']++;
+        }
+
+        // Sort columns by order
+        uasort($columns, static function ($a, $b) {
+            return $a['order'] <=> $b['order'];
+        });
+
+        return response()->json([
+            'data' => [
+                'columns' => array_values($columns),
+                'total_candidates' => $candidates->count(),
+            ],
+        ]);
+    }
+
+    /**
+     * Get candidate card fields for kanban board display (task-wbs-026).
+     *
+     * @param string $id
+     * @return JsonResponse
+     */
+    public function card(string $id): JsonResponse
+    {
+        $candidate = Candidate::findOrFail($id);
+
+        return response()->json([
+            'data' => $candidate->cardFields(),
+        ]);
+    }
 }
