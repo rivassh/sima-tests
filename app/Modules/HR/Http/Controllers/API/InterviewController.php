@@ -105,20 +105,20 @@ class InterviewController extends Controller
     {
         $validated = $request->validate([
             'candidate_id' => 'required|uuid|exists:candidates,id',
-            'job_post_id' => 'nullable|uuid|exists:job_posts,id',
+            'job_post_id' => 'nullable|integer|exists:job_posts,id',
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
             'type' => 'sometimes|string|in:phone,video,onsite,technical,culture',
             'scheduled_at' => 'required|date',
             'duration_minutes' => 'sometimes|integer|min:15|max:480',
-            'interviewer_id' => 'nullable|uuid|exists:users,id',
+            'interviewer_id' => 'nullable|integer|exists:users,id',
             'timezone' => 'sometimes|string|max:64',
             'location' => 'nullable|string|max:500',
             'video_link' => 'nullable|url|max:500',
             'agenda' => 'nullable|string',
         ]);
 
-        $interviewerId = $validated['interviewer_id'] ?? null;
+        $interviewerId = $validated['interviewer_id'] !== null ? (string) $validated['interviewer_id'] : null;
         $durationMinutes = $validated['duration_minutes'] ?? InterviewScheduler::SLOT_DURATION_MINUTES;
 
         if ($interviewerId !== null && $this->scheduler->detectConflict($interviewerId, $validated['scheduled_at'], $durationMinutes)) {
@@ -182,7 +182,7 @@ class InterviewController extends Controller
             'status' => 'sometimes|string|in:scheduled,in_progress,completed,cancelled,no_show',
             'scheduled_at' => 'sometimes|date',
             'duration_minutes' => 'sometimes|integer|min:15|max:480',
-            'interviewer_id' => 'sometimes|nullable|uuid|exists:users,id',
+            'interviewer_id' => 'sometimes|nullable|integer|exists:users,id',
             'timezone' => 'sometimes|string|max:64',
             'location' => 'sometimes|nullable|string|max:500',
             'video_link' => 'sometimes|nullable|url|max:500',
@@ -190,7 +190,7 @@ class InterviewController extends Controller
             'interviewer_notes' => 'sometimes|nullable|string',
         ]);
 
-        $newInterviewerId = $validated['interviewer_id'] ?? $interview->interviewer_id;
+        $newInterviewerId = $validated['interviewer_id'] !== null ? (string) $validated['interviewer_id'] : ($interview->interviewer_id !== null ? (string) $interview->interviewer_id : null);
         $newScheduledAt = $validated['scheduled_at'] ?? $interview->scheduled_at?->toIso8601String();
         $newDuration = $validated['duration_minutes'] ?? $interview->duration_minutes;
 
