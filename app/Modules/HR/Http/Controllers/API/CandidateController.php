@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\IndexCandidatesRequest;
 use App\Models\Candidate;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use OpenApi\Annotations as OA;
 
 /**
@@ -197,6 +199,56 @@ class CandidateController extends Controller
                 'applied' => $applied,
                 'shortlisted' => $shortlisted,
                 'hired' => $hired,
+            ],
+        ]);
+    }
+
+    /**
+     * Upload resume file for a candidate.
+     *
+     * @param Request $request
+     * @param string $id
+     * @return JsonResponse
+     */
+    public function resumeUpload(Request $request, string $id): JsonResponse
+    {
+        $candidate = Candidate::findOrFail($id);
+
+        $validated = $request->validate([
+            'file' => 'required|file|max:10240|mimes:pdf,doc,docx',
+        ]);
+
+        $path = $request->file('file')->store('resumes/' . $candidate->id, 'private');
+
+        $candidate->update(['resume_file' => $path]);
+
+        return response()->json([
+            'message' => 'Resume uploaded successfully.',
+            'data' => [
+                'candidate_id' => $candidate->id,
+                'resume_file' => $path,
+                'file_size' => $request->file('file')->getSize(),
+                'mime_type' => $request->file('file')->getMimeType(),
+            ],
+        ], 201);
+    }
+
+    /**
+     * Get resume upload status for a candidate.
+     *
+     * @param string $id
+     * @return JsonResponse
+     */
+    public function resumeStatus(string $id): JsonResponse
+    {
+        $candidate = Candidate::findOrFail($id);
+
+        return response()->json([
+            'data' => [
+                'candidate_id' => $candidate->id,
+                'has_resume' => ! is_null($candidate->resume_file),
+                'resume_file' => $candidate->resume_file,
+                'uploaded_at' => $candidate->resume_file ? $candidate->updated_at?->toIso8601String() : null,
             ],
         ]);
     }

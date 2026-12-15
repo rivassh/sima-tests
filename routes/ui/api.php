@@ -119,6 +119,8 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
                 ->name('hr.candidates.search');
             Route::get('candidates', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'index']);
             Route::get('candidates/{id}', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'show']);
+            Route::post('candidates/{id}/resume', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'resumeUpload'])->name('hr.candidates.resume');
+            Route::get('candidates/{id}/resume-status', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'resumeStatus'])->name('hr.candidates.resume-status');
             // Per-job kanban: list jobs with candidate counts
             Route::get('jobs', [JobPostController::class, 'index'])->name('hr.jobs.index');
 
