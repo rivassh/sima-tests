@@ -279,7 +279,10 @@ class InterviewController extends Controller
     }
 
     /**
-     * Send interview reminders due at the given offset (task-wbs-031).
+     * Queue interview reminders due at the given offset (task-wbs-031).
+     * One SendInterviewReminder job per due interview is pushed onto the
+     * queue (retrying on delivery failure); `sent` mirrors `dispatched`
+     * for backwards compatibility with the previous synchronous response.
      *
      * @param Request $request
      * @param int     $offsetMinutes
@@ -287,13 +290,20 @@ class InterviewController extends Controller
      */
     public function reminders(Request $request, int $offsetMinutes): JsonResponse
     {
-        $sent = $this->reminderService->sendAllDue($offsetMinutes);
+        if ($offsetMinutes <= 0) {
+            return response()->json([
+                'message' => 'The offset must be a positive number of minutes.',
+            ], 422);
+        }
+
+        $dispatched = $this->reminderService->queueDueReminders($offsetMinutes);
 
         return response()->json([
             'message' => "Reminders dispatched for {$offsetMinutes}-minute offset.",
             'data' => [
                 'offset_minutes' => $offsetMinutes,
-                'sent' => $sent,
+                'dispatched' => $dispatched,
+                'sent' => $dispatched,
             ],
         ]);
     }
