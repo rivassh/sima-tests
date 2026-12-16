@@ -361,8 +361,8 @@ class ChatController extends Controller
                 }
             }
 
-            try {
-                set_time_limit(180);
+                try {
+                    set_time_limit(180);
 
                 return $this->chatService->completeWithTools(
                     messages: $validated['messages'],
@@ -447,6 +447,11 @@ class ChatController extends Controller
             toolChoice: $validated['tool_choice'] ?? null,
             topicSlug: $topicSlug,
         );
+
+        // Record estimated token usage against the daily budget.
+        $costGuard->recordUsage($request, $costGuard->estimateTokens($request));
+
+        return $response;
     }
 
     /**
