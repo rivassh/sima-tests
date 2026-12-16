@@ -304,6 +304,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Cost/Budget Guard Configuration
+    |--------------------------------------------------------------------------
+    |
+    | Per-user/per-day token budget for chat completions. When daily token
+    * usage exceeds this limit, the stream is rejected before opening.
+    |
+    */
+
+    'cost_guard' => [
+        'daily_limit' => env('COST_GUARD_DAILY_LIMIT', 100000),
+        'cost_per_1k_tokens' => env('COST_GUARD_COST_PER_1K_TOKENS', 0.002),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Debug Trace
     |--------------------------------------------------------------------------
     |
