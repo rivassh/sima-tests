@@ -54,6 +54,7 @@ seed_*
 fix_*
 docker-compose.yml
 .ki*
+.qo*
 
 # Build-generated design tokens (substituted at npm run build time)
 resources/css/design-tokens.css
