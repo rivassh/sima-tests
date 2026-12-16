@@ -20,6 +20,38 @@
         --widget-bg: var(--color-white);
         --widget-border: var(--color-border);
         --widget-shadow: 0 1px 3px rgba(0,0,0,0.06);
+
+        /* Design tokens (--sima-*) for generative UI widgets (task-wbs-042), mapped to shared tokens */
+        --sima-color-primary: var(--color-primary);
+        --sima-color-primary-soft: var(--color-primary-bg);
+        --sima-color-surface: var(--color-white);
+        --sima-color-border: var(--color-border);
+        --sima-color-text: var(--color-ink);
+        --sima-color-muted: var(--color-muted);
+        --sima-color-success: var(--color-success);
+        --sima-color-warning: var(--color-warning);
+        --sima-color-error: var(--color-danger);
+        --sima-radius-sm: 6px;
+        --sima-radius-md: 10px;
+        --sima-radius-lg: 14px;
+        --sima-radius-xl: 18px;
+        --sima-shadow-sm: 0 1px 2px rgba(0,0,0,0.04);
+        --sima-shadow-md: 0 4px 6px rgba(0,0,0,0.05);
+        --sima-shadow-lg: 0 10px 15px rgba(0,0,0,0.06);
+        --sima-spacing-xs: 0.25rem;
+        --sima-spacing-sm: 0.5rem;
+        --sima-spacing-md: 1rem;
+        --sima-spacing-lg: 1.5rem;
+        --sima-spacing-xl: 2rem;
+        --sima-font-size-xs: 0.72rem;
+        --sima-font-size-sm: 0.85rem;
+        --sima-font-size-base: 1rem;
+        --sima-font-size-lg: 1.1rem;
+        --sima-font-size-xl: 1.25rem;
+        --sima-font-weight-normal: 400;
+        --sima-font-weight-medium: 500;
+        --sima-font-weight-semibold: 600;
+        --sima-font-weight-bold: 700;
     }
 
     * { box-sizing: border-box; }
@@ -1665,8 +1697,8 @@
             bubble.textContent = content;
         }
 
-        // Add copy button for assistant messages
-        if (role === 'assistant') {
+        // Add copy button for assistant messages (skip for widgets)
+        if (role === 'assistant' && format !== 'widget') {
             const copyBtn = document.createElement('button');
             copyBtn.className = 'copy-btn';
             copyBtn.title = 'Copy to clipboard';
@@ -2223,6 +2255,21 @@
                     return `<div class="detail-section"><div class="detail-section-title">${esc(String(label))}</div><div class="detail-text">${esc(String(value))}</div></div>`;
                 }).join('');
                 body = `<div class="screening-reasoning-wrapper">${inputsHtml}</div>`;
+                break;
+            }
+            case 'layout': {
+                // Layout: grid of child cards, one per data item (task-wbs-042).
+                const items = Array.isArray(data) ? data : [];
+                const cards = items.map(item => {
+                    const rowsHtml = fields.map(f => {
+                        const key = typeof f === 'string' ? f : (f.key || f.label || '');
+                        const label = typeof f === 'string' ? f : (f.label || f.key || '');
+                        const value = item && typeof item === 'object' ? (item[key] ?? '') : '';
+                        return `<div class="detail-row"><strong>${esc(String(label))}</strong>: <span>${esc(String(value))}</span></div>`;
+                    }).join('');
+                    return `<div class="detail-content">${rowsHtml}</div>`;
+                }).join('');
+                body = `<div class="detail-content">${cards}</div>`;
                 break;
             }
             case 'chart': {

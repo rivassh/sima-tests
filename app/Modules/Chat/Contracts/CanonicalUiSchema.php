@@ -8,7 +8,7 @@ namespace App\Modules\Chat\Contracts;
  * Envelope returned by render_dynamic_ui:
  * {
  *   "schema_version": "1.0",
- *   "type": "table|card|form|chart",
+ *   "type": "table|card|form|chart|layout",
  *   "props": {"component": string, "title": string, "fields": array, "action": string?},
  *   "children": [ <canonical node>, ... ],
  *   "actions": [ {"name": string, "target": string?}, ... ],
@@ -22,7 +22,7 @@ final class CanonicalUiSchema
     public const VERSION = '1.0';
 
     /** @var array<int,string> */
-    public const TYPES = ['table', 'card', 'form', 'chart'];
+    public const TYPES = ['table', 'card', 'form', 'chart', 'layout'];
 
     /**
      * @param  array<string,mixed>  $toolPayload  legacy render_dynamic_ui payload
