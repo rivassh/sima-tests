@@ -124,7 +124,7 @@
 <body>
     <div class="card">
         <div class="header">
-            <img src="/images/brand/mark.svg" alt="Sima">
+            <img src="/images/brand/logo-icon.png" alt="Sima">
             <div>
                 <p class="title">ورود مدیر</p>
                 <p class="subtitle">دسترسی به پنل مدیریت</p>

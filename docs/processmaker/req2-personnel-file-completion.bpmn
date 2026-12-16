@@ -1,0 +1,326 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:pm="http://www.processmaker.com/schema/1.0"
+                  id="Definitions_personnel_file_completion"
+                  targetNamespace="http://www.processmaker.com/schema/1.0"
+                  exporter="SIMA Process Specification"
+                  exporterVersion="1.0">
+
+  <bpmn:process id="personnel_file_completion" isExecutable="true" pm:processKey="personnel_file_completion" pm:category="HR">
+
+    <!-- Start Event -->
+    <bpmn:startEvent id="start_file_completion" name="Start Personnel File Completion">
+      <bpmn:extensionElements>
+        <pm:formFields/>
+      </bpmn:extensionElements>
+      <bpmn:outgoing>flow_start_to_validate</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <!-- Validate Document Checklist (Script Task) -->
+    <bpmn:scriptTask id="validate_checklist" name="Validate Document Checklist" scriptFormat="groovy">
+      <bpmn:extensionElements>
+        <pm:script><![CDATA[
+import groovy.json.JsonSlurper
+
+def documents = new JsonSlurper().parseText(execution.getVariable('documents') ?: '[]')
+def checklist = new JsonSlurper().parseText(execution.getVariable('document_checklist') ?: '[]')
+
+def requiredTypes = checklist.findAll { it.required == true }.collect { it.document_type }
+def optionalTypes = checklist.findAll { it.required != true }.collect { it.document_type }
+
+def uploadedTypes = documents.collect { it.document_type }
+
+def missingRequired = requiredTypes.findAll { !uploadedTypes.contains(it) }
+def missingOptional = optionalTypes.findAll { !uploadedTypes.contains(it) }
+
+def totalRequired = requiredTypes.size()
+def presentRequired = totalRequired - missingRequired.size()
+def completionPct = totalRequired > 0 ? (presentRequired * 100 / totalRequired) : 100
+
+execution.setVariable('missing_required', missingRequired)
+execution.setVariable('missing_optional', missingOptional)
+execution.setVariable('completion_pct', Math.round(completionPct))
+execution.setVariable('all_required_present', missingRequired.isEmpty())
+        ]]></pm:script>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow_start_to_validate</bpmn:incoming>
+      <bpmn:outgoing>flow_validate_to_parallel</bpmn:outgoing>
+    </bpmn:scriptTask>
+
+    <!-- Parallel Gateway: Split to parallel review tasks -->
+    <bpmn:parallelGateway id="gateway_parallel_split" name="Parallel Review">
+      <bpmn:incoming>flow_validate_to_parallel</bpmn:incoming>
+      <bpmn:outgoing>flow_to_clerk_review</bpmn:outgoing>
+      <bpmn:outgoing>flow_to_specialist_verification</bpmn:outgoing>
+      <bpmn:outgoing>flow_to_virus_scan</bpmn:outgoing>
+    </bpmn:parallelGateway>
+
+    <!-- Path 1: Document Review (HR Clerk) -->
+    <bpmn:userTask id="doc_review_clerk" name="Document Review (HR Clerk)" pm:assigneeGroup="hr_clerk" pm:dueDate="P2D">
+      <bpmn:extensionElements>
+        <pm:formFields>
+          <pm:formField id="documents" type="json" label="Documents" required="true" readOnly="true"/>
+          <pm:formField id="clerk_reviews" type="json" label="Review Results" required="true"/>
+          <pm:formField id="clerk_comments" type="textarea" label="Overall Comments" required="false"/>
+        </pm:formFields>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow_to_clerk_review</bpmn:incoming>
+      <bpmn:outgoing>flow_clerk_to_join</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <!-- Path 2: Document Verification (HR Specialist) - Conditional -->
+    <bpmn:userTask id="doc_verification_specialist" name="Document Verification (HR Specialist)" pm:assigneeGroup="hr_specialist" pm:dueDate="P3D">
+      <bpmn:extensionElements>
+        <pm:formFields>
+          <pm:formField id="documents" type="json" label="Documents" required="true" readOnly="true"/>
+          <pm:formField id="specialist_verifications" type="json" label="Verification Results" required="true"/>
+          <pm:formField id="specialist_comments" type="textarea" label="Overall Comments" required="false"/>
+        </pm:formFields>
+        <pm:condition>${completion_pct >= 80}</pm:condition>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow_to_specialist_verification</bpmn:incoming>
+      <bpmn:outgoing>flow_specialist_to_join</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <!-- Path 3: Virus Scan &amp; Format Validation (Service Task) -->
+    <bpmn:serviceTask id="virus_scan" name="Virus Scan &amp; Format Validation" pm:connector="rest">
+      <bpmn:extensionElements>
+        <pm:connectorConfig>
+          <pm:method>POST</pm:method>
+          <pm:url>${scan_api_base_url}/scan-batch</pm:url>
+          <pm:headers>
+            <pm:header key="Authorization" value="Bearer ${scan_api_token}"/>
+            <pm:header key="Content-Type" value="application/json"/>
+          </pm:headers>
+          <pm:body>
+{
+  "files": ${documents.collect { it.storage_path }}
+}
+          </pm:body>
+          <pm:responseMapping>
+            <pm:mapping source="$" target="scan_results"/>
+          </pm:responseMapping>
+        </pm:connectorConfig>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow_to_virus_scan</bpmn:incoming>
+      <bpmn:outgoing>flow_scan_to_join</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <!-- Parallel Gateway: Join (wait for all) -->
+    <bpmn:parallelGateway id="gateway_parallel_join" name="Join Parallel Results">
+      <bpmn:incoming>flow_clerk_to_join</bpmn:incoming>
+      <bpmn:incoming>flow_specialist_to_join</bpmn:incoming>
+      <bpmn:incoming>flow_scan_to_join</bpmn:incoming>
+      <bpmn:outgoing>flow_join_to_calc</bpmn:outgoing>
+    </bpmn:parallelGateway>
+
+    <!-- Calculate Final Completion (Script Task) -->
+    <bpmn:scriptTask id="calc_completion" name="Calculate Final Completion" scriptFormat="groovy">
+      <bpmn:extensionElements>
+        <pm:script><![CDATA[
+// Combine results from parallel tasks
+def clerkReviews = execution.getVariable('clerk_reviews') ?: [:]
+def specialistVerifications = execution.getVariable('specialist_verifications') ?: [:]
+def scanResults = execution.getVariable('scan_results') ?: [:]
+
+def allApproved = true
+def rejectionReasons = []
+
+// Check clerk reviews
+clerkReviews.each { docType, status ->
+    if (status != 'approved') {
+        allApproved = false
+        rejectionReasons.add("Clerk rejected $docType: ${clerkReviews[docType].comments}")
+    }
+}
+
+// Check specialist verifications
+specialistVerifications.each { docType, status ->
+    if (status != 'verified') {
+        allApproved = false
+        rejectionReasons.add("Specialist rejected $docType: ${specialistVerifications[docType].comments}")
+    }
+}
+
+// Check scan results
+scanResults.each { filePath, result ->
+    if (result.status != 'clean') {
+        allApproved = false
+        rejectionReasons.add("Scan failed for $filePath: ${result.status}")
+    }
+}
+
+// Calculate final completion
+def documents = new groovy.json.JsonSlurper().parseText(execution.getVariable('documents') ?: '[]')
+def checklist = new groovy.json.JsonSlurper().parseText(execution.getVariable('document_checklist') ?: '[]')
+
+def requiredTypes = checklist.findAll { it.required == true }.collect { it.document_type }
+def approvedTypes = clerkReviews.findAll { it.value == 'approved' }.keySet()
+def presentRequired = requiredTypes.findAll { approvedTypes.contains(it) }.size()
+def finalPct = requiredTypes.size() > 0 ? (presentRequired * 100 / requiredTypes.size()) : 100
+
+execution.setVariable('final_completion_pct', Math.round(finalPct))
+execution.setVariable('all_approved', allApproved)
+execution.setVariable('rejection_reasons', rejectionReasons)
+execution.setVariable('all_required_present', execution.getVariable('all_required_present') &amp;&amp; allApproved)
+        ]]></pm:script>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow_join_to_calc</bpmn:incoming>
+      <bpmn:outgoing>flow_calc_to_gateway</bpmn:outgoing>
+    </bpmn:scriptTask>
+
+    <!-- Exclusive Gateway: Completion Decision -->
+    <bpmn:exclusiveGateway id="gateway_completion_decision" name="File Complete?" default="flow_incomplete">
+      <bpmn:incoming>flow_calc_to_gateway</bpmn:incoming>
+      <bpmn:outgoing>flow_complete</bpmn:outgoing>
+      <bpmn:outgoing>flow_incomplete</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:sequenceFlow id="flow_complete" sourceRef="gateway_completion_decision" targetRef="hr_manager_approval">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+        <![CDATA[${all_required_present == true &amp;&amp; all_approved == true}]]>
+      </bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+
+    <bpmn:sequenceFlow id="flow_incomplete" sourceRef="gateway_completion_decision" targetRef="request_missing_docs">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+        <![CDATA[${all_required_present != true || all_approved != true}]]>
+      </bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+
+    <!-- HR Manager Final Approval (User Task) -->
+    <bpmn:userTask id="hr_manager_approval" name="HR Manager Final Approval" pm:assigneeGroup="hr_manager" pm:dueDate="P2D">
+      <bpmn:extensionElements>
+        <pm:formFields>
+          <pm:formField id="documents_summary" type="json" label="Documents Summary" required="true" readOnly="true"/>
+          <pm:formField id="manager_approved" type="boolean" label="Approved" required="true"/>
+          <pm:formField id="manager_comments" type="textarea" label="Comments" required="false"/>
+        </pm:formFields>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow_complete</bpmn:incoming>
+      <bpmn:outgoing>flow_manager_to_gateway</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <!-- Exclusive Gateway: Manager Decision -->
+    <bpmn:exclusiveGateway id="gateway_manager_final" name="Manager Approved?" default="flow_manager_rejected_final">
+      <bpmn:incoming>flow_manager_to_gateway</bpmn:incoming>
+      <bpmn:outgoing>flow_manager_approved_final</bpmn:outgoing>
+      <bpmn:outgoing>flow_manager_rejected_final</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:sequenceFlow id="flow_manager_approved_final" sourceRef="gateway_manager_final" targetRef="update_employee_status">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+        <![CDATA[${manager_approved == true}]]>
+      </bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+
+    <bpmn:sequenceFlow id="flow_manager_rejected_final" sourceRef="gateway_manager_final" targetRef="request_missing_docs">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+        <![CDATA[${manager_approved != true}]]>
+      </bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+
+    <!-- Update Employee Record Status (Service Task) -->
+    <bpmn:serviceTask id="update_employee_status" name="Update Employee Record Status" pm:connector="rest">
+      <bpmn:extensionElements>
+        <pm:connectorConfig>
+          <pm:method>PUT</pm:method>
+          <pm:url>${hris_api_base_url}/employees/${hris_employee_id}/file-status</pm:url>
+          <pm:headers>
+            <pm:header key="Authorization" value="Bearer ${hris_api_token}"/>
+            <pm:header key="Content-Type" value="application/json"/>
+          </pm:headers>
+          <pm:body>
+{
+  "file_status": "COMPLETE",
+  "completion_date": "${new Date().format('yyyy-MM-dd')}",
+  "verified_by": "${execution.getVariable('current_user_id')}"
+}
+          </pm:body>
+        </pm:connectorConfig>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow_manager_approved_final</bpmn:incoming>
+      <bpmn:outgoing>flow_update_to_archive</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <!-- Archive Documents to DMS (Service Task) -->
+    <bpmn:serviceTask id="archive_documents" name="Archive Documents to DMS" pm:connector="rest">
+      <bpmn:extensionElements>
+        <pm:connectorConfig>
+          <pm:method>POST</pm:method>
+          <pm:url>${dms_api_base_url}/archive/batch</pm:url>
+          <pm:headers>
+            <pm:header key="Authorization" value="Bearer ${dms_api_token}"/>
+            <pm:header key="Content-Type" value="application/json"/>
+          </pm:headers>
+          <pm:body>
+{
+  "employee_id": "${employee_id}",
+  "file_completion_date": "${new Date().format('yyyy-MM-dd')}",
+  "documents": ${documents}
+}
+          </pm:body>
+        </pm:connectorConfig>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow_update_to_archive</bpmn:incoming>
+      <bpmn:outgoing>flow_archive_to_end</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <!-- Request Missing Documents (User Task) -->
+    <bpmn:userTask id="request_missing_docs" name="Request Missing Documents" pm:assignee="${employee_user_id}" pm:dueDate="P10D">
+      <bpmn:extensionElements>
+        <pm:formFields>
+          <pm:formField id="missing_required" type="json" label="Missing Required Documents" required="true" readOnly="true"/>
+          <pm:formField id="missing_optional" type="json" label="Missing Optional Documents" required="false" readOnly="true"/>
+          <pm:formField id="rejection_reasons" type="json" label="Rejection Reasons" required="false" readOnly="true"/>
+          <pm:formField id="acknowledged" type="boolean" label="Acknowledged" required="true"/>
+          <pm:formField id="expected_submission_date" type="date" label="Expected Submission Date" required="false"/>
+        </pm:formFields>
+        <pm:escalation>
+          <pm:escalationRule after="P5D" assigneeGroup="hr_clerk"/>
+          <pm:escalationRule after="P10D" assigneeGroup="hr_manager"/>
+        </pm:escalation>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow_incomplete</bpmn:incoming>
+      <bpmn:incoming>flow_manager_rejected_final</bpmn:incoming>
+      <bpmn:outgoing>flow_missing_to_end</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <!-- End Events -->
+    <bpmn:endEvent id="end_complete" name="File Complete">
+      <bpmn:incoming>flow_archive_to_end</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:endEvent id="end_incomplete" name="Incomplete - Awaiting Documents">
+      <bpmn:incoming>flow_missing_to_end</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- Sequence Flows -->
+    <bpmn:sequenceFlow id="flow_start_to_validate" sourceRef="start_file_completion" targetRef="validate_checklist"/>
+    <bpmn:sequenceFlow id="flow_validate_to_parallel" sourceRef="validate_checklist" targetRef="gateway_parallel_split"/>
+    <bpmn:sequenceFlow id="flow_to_clerk_review" sourceRef="gateway_parallel_split" targetRef="doc_review_clerk"/>
+    <bpmn:sequenceFlow id="flow_to_specialist_verification" sourceRef="gateway_parallel_split" targetRef="doc_verification_specialist"/>
+    <bpmn:sequenceFlow id="flow_to_virus_scan" sourceRef="gateway_parallel_split" targetRef="virus_scan"/>
+    <bpmn:sequenceFlow id="flow_clerk_to_join" sourceRef="doc_review_clerk" targetRef="gateway_parallel_join"/>
+    <bpmn:sequenceFlow id="flow_specialist_to_join" sourceRef="doc_verification_specialist" targetRef="gateway_parallel_join"/>
+    <bpmn:sequenceFlow id="flow_scan_to_join" sourceRef="virus_scan" targetRef="gateway_parallel_join"/>
+    <bpmn:sequenceFlow id="flow_join_to_calc" sourceRef="gateway_parallel_join" targetRef="calc_completion"/>
+    <bpmn:sequenceFlow id="flow_calc_to_gateway" sourceRef="calc_completion" targetRef="gateway_completion_decision"/>
+    <bpmn:sequenceFlow id="flow_manager_to_gateway" sourceRef="hr_manager_approval" targetRef="gateway_manager_final"/>
+    <bpmn:sequenceFlow id="flow_update_to_archive" sourceRef="update_employee_status" targetRef="archive_documents"/>
+    <bpmn:sequenceFlow id="flow_archive_to_end" sourceRef="archive_documents" targetRef="end_complete"/>
+    <bpmn:sequenceFlow id="flow_missing_to_end" sourceRef="request_missing_docs" targetRef="end_incomplete"/>
+
+  </bpmn:process>
+
+  <!-- BPMN Diagram Interchange -->
+  <bpmndi:BPMNDiagram id="BPMNDiagram_personnel_file_completion">
+    <bpmndi:BPMNPlane id="BPMNPlane_personnel_file_completion" bpmnElement="personnel_file_completion">
+      <!-- Diagram layout omitted for brevity - ProcessMaker will auto-layout on import -->
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+
+</bpmn:definitions>

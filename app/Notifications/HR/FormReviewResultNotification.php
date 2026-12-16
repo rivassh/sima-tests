@@ -60,7 +60,7 @@ class FormReviewResultNotification extends BaseNotification
             'title' => $assignment?->title,
             'status' => $this->submission->status,
             'reviewed_at' => optional($this->submission->reviewed_at)->toISOString(),
-            'action_url' => $assignment ? '/my-forms/'.$assignment->id : null,
+            'action_url' => $assignment ? '/hr/my-forms/'.$assignment->id : null,
             'priority' => $this->submission->status === FormSubmission::STATUS_REJECTED ? 'high' : 'low',
         ];
     }

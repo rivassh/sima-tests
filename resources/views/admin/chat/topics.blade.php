@@ -304,17 +304,7 @@
 </head>
 <body>
 
-<div class="header">
-    <div class="logo">
-        <img src="/images/brand/mark.svg" alt="">
-        <span>مدیریت موضوعات چت</span>
-    </div>
-    <nav class="nav">
-        <a href="/chat">گفتگو</a>
-        <a href="/">داشبورد</a>
-        <a href="/admin/guardrails">نگه‌بان‌ها</a>
-    </nav>
-</div>
+@include('admin.partials.nav', ['title' => __('menu.admin_topics', [], 'fa')])
 
 <div class="main">
     @if (session('status'))

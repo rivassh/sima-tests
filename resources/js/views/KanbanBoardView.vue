@@ -380,7 +380,9 @@ async function apiHeaders(accept) {
 
 async function streamChat(text) {
     const headers = await apiHeaders('text/event-stream')
-    const messages = chatMessages.value.map((m) => ({ role: m.role, content: m.content }))
+    const messages = chatMessages.value
+        .map((m) => ({ role: m.role, content: m.content }))
+        .filter((m) => String(m.content || '').trim() !== '')
     const resp = await fetch('/api/v1/chat/completions?stream=true', {
         method: 'POST', headers, credentials: 'same-origin',
         body: JSON.stringify({ model: 'youse', stream: true, messages }),

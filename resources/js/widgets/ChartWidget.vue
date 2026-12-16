@@ -57,10 +57,11 @@ const maxValue = computed(() => Math.max(...chartValues.value, 1))
 
 <style scoped>
 .ui-chart {
-    background: #fff;
+    font-family: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
+    background: var(--sima-surface);
     border-radius: 12px;
     padding: 1rem;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 1px 3px color-mix(in srgb, var(--sima-text), transparent 96%);
     display: flex;
     flex-direction: column;
 }
@@ -83,12 +84,12 @@ const maxValue = computed(() => Math.max(...chartValues.value, 1))
 .chart-label {
     width: 60px;
     font-size: 0.75rem;
-    color: #6b7280;
+    color: var(--sima-muted);
     text-align: center;
 }
 .chart-bar {
     flex: 1;
-    background: #ef4444;
+    background: var(--sima-brand);
     border-radius: 4px 4px 0 0;
     min-height: 4px;
     position: relative;
@@ -99,14 +100,14 @@ const maxValue = computed(() => Math.max(...chartValues.value, 1))
     top: -1.25rem;
     right: 0.25rem;
     font-size: 0.75rem;
-    color: #6b7280;
-    background: rgba(239, 68, 68, 0.1);
+    color: var(--sima-muted);
+    background: color-mix(in srgb, var(--sima-brand), transparent 90%);
     padding: 0.125rem 0.25rem;
     border-radius: 3px;
 }
 .chart-empty {
     text-align: center;
-    color: #9ca3af;
+    color: var(--sima-muted);
     padding: 2rem;
     font-style: italic;
 }

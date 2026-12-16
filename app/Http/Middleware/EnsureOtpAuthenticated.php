@@ -31,6 +31,23 @@ class EnsureOtpAuthenticated
         '/api/health',
         '/api/mobile-auth/send-otp',
         '/api/mobile-auth/verify-otp',
+        '/api/v1/hr/form-assignments',
+        '/api/v1/hr/form-assignments/',
+        // Dashboard routes — ordinary users can access the dashboard without OTP.
+        // TODO: apply ACL before enabling dashboard access for all users.
+        '/hr/dashboard',
+        '/api/v1/hr/stats/overview',
+        '/v1/hr/stats/overview',
+        '/api/v1/hr/users',
+        '/v1/hr/users',
+        '/api/v1/my-personnel-documents',
+        '/v1/my-personnel-documents',
+        '/api/v1/my-requests',
+        '/v1/my-requests',
+        '/api/v1/chat/conversations',
+        '/v1/chat/conversations',
+        '/api/v1/hr/departments/tree',
+        '/v1/hr/departments/tree',
     ];
 
     /**

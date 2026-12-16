@@ -8,7 +8,7 @@ import jsx from '@vitejs/plugin-vue-jsx';
 export default defineConfig({
     plugins: [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/main.js'],
+            input: ['resources/css/app.css', 'resources/js/main.js', 'resources/js/hr-tour.js'],
             refresh: true,
             fonts: [
                 bunny('Instrument Sans', {

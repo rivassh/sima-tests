@@ -1,0 +1,10 @@
+{
+  "data": [
+    { "id": 5001, "full_name": "محمد توکلی", "email": "mohammad.t@email.com", "phone": "0912-111-2233", "location": "تهران", "source": "linkedin", "employment_type": "تمام‌وقت", "education_level": "کارشناسی", "experience_years": 8, "skills": ["SolidWorks", "AutoCAD", "تحلیل تنش"], "status": "shortlisted", "board_status": "shortlisted", "created_at": "2025-11-25" },
+    { "id": 5002, "full_name": "نگار موسوی", "email": "negar.m@email.com", "phone": "0912-222-3344", "location": "اصفهان", "source": "referral", "employment_type": "تمام‌وقت", "education_level": "کارشناسی ارشد", "experience_years": 6, "skills": ["Vue", "Laravel", "MySQL"], "status": "reviewed", "board_status": "reviewed", "created_at": "2025-11-24" },
+    { "id": 5003, "full_name": "امیر حسینی", "email": "amir.h@email.com", "phone": "0912-333-4455", "location": "شیراز", "source": "linkedin", "employment_type": "تمام‌وقت", "education_level": "کارشناسی", "experience_years": 4, "skills": ["Python", "Django", "PostgreSQL"], "status": "applied", "board_status": "applied", "created_at": "2025-11-23" },
+    { "id": 5004, "full_name": "الهام صادقی", "email": "elham.s@email.com", "phone": "0912-444-5566", "location": "تهران", "source": "job_portal", "employment_type": "پیمانی", "education_level": "کارشناسی ارشد", "experience_years": 9, "skills": ["React", "Node.js", "TypeScript"], "status": "hired", "board_status": "hired", "created_at": "2025-11-22" },
+    { "id": 5005, "full_name": "حسین نوری", "email": "hosein.n@email.com", "phone": "0912-555-6677", "location": "مشهد", "source": "linkedin", "employment_type": "تمام‌وقت", "education_level": "کارشناسی", "experience_years": 3, "skills": ["Java", "Spring", "Kafka"], "status": "rejected", "board_status": "rejected", "created_at": "2025-11-21" }
+  ],
+  "meta": { "current_page": 1, "last_page": 1, "total": 5, "per_page": 100 }
+}

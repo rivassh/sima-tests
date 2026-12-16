@@ -1,0 +1,11 @@
+{
+  "type": "container",
+  "props": { "class": "p-6" },
+  "children": [
+    { "type": "grid", "props": { "columns": 3 }, "children": [
+      { "type": "card", "id": "c1", "props": { "title": "کل کاندیدها", "value": 248 } },
+      { "type": "chart", "id": "ch1", "props": { "title": "روند استخدام", "chartType": "line" }, "data": { "labels": ["مهر", "آبان", "آذر"], "values": [12, 19, 24] } },
+      { "type": "card", "id": "c2", "props": { "title": "در انتظار مصاحبه", "value": 17 } }
+    ]}
+  ]
+}

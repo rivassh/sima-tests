@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-sima-50" :data-theme="theme">
+  <div class="min-h-screen bg-sima-bg">
     <KanbanBoardView />
   </div>
 </template>
@@ -27,5 +27,5 @@ if (storedTheme) {
 watch(theme, (val) => {
     document.documentElement.setAttribute('data-sima-theme', val)
     localStorage.setItem('sima-theme', val)
-})
+}, { immediate: true })
 </script>

@@ -1,0 +1,13 @@
+{
+  "schema": {
+    "widgets": [
+      {
+        "type": "chat_table",
+        "id": "gui-1",
+        "props": { "label": "جدول کاندیدها", "columns": ["name", "skills", "experience", "location", "relevance_score"] },
+        "data": { "candidates": [] }
+      }
+    ],
+    "layout": "grid"
+  }
+}

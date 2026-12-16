@@ -4,6 +4,7 @@ namespace App\Notifications\HR;
 
 use App\Modules\HR\Models\FormAssignment;
 use App\Notifications\BaseNotification;
+use Illuminate\Notifications\Messages\MailMessage;
 
 class FormAssignmentNotification extends BaseNotification
 {
@@ -17,7 +18,7 @@ class FormAssignmentNotification extends BaseNotification
 
     public function via(mixed $notifiable): array
     {
-        return ['database'];
+        return ['mail', 'database'];
     }
 
     public function shouldSend(mixed $notifiable, string $channel): bool
@@ -47,6 +48,47 @@ class FormAssignmentNotification extends BaseNotification
             (string) $this->assignment->due_date,
             (string) $notifiable->getKey(),
         ]));
+    }
+
+    public function toMail(mixed $notifiable): MailMessage
+    {
+        $url = rtrim((string) config('app.url'), '/').'/hr/my-forms/'.$this->assignment->id;
+        $dueDate = optional($this->assignment->due_date)->toDateString();
+        $webEntryUrl = null;
+
+        if ($this->assignment->type === 'processmaker' && $this->assignment->pm4_request_id) {
+            $webEntryPattern = config('processmaker.web_entry_url', '{base_url}/requests/{requestId}');
+            $baseUrl = rtrim((string) config('processmaker.base_url', ''), '/');
+            $webEntryUrl = str_replace(
+                ['{base_url}', '{requestId}'],
+                [$baseUrl, $this->assignment->pm4_request_id],
+                $webEntryPattern
+            );
+        }
+
+        $message = (new MailMessage)
+            ->subject('فرم جدید: '.$this->assignment->title)
+            ->greeting('با سلام '.($notifiable->name ?? 'همکار گرامی').'،')
+            ->line('یک فرم برای شما در سامانه سیما ثبت شده است که تکمیل آن الزامی است.')
+            ->line('عنوان فرم: '.$this->assignment->title);
+
+        if ($this->assignment->description) {
+            $message->line('توضیحات: '.$this->assignment->description);
+        }
+
+        if ($dueDate) {
+            $message->line('موعد تحویل: '.$dueDate);
+        }
+
+        if ($webEntryUrl) {
+            $message->line('لینک відкриه در فرآیندмеکر: '.$webEntryUrl);
+            $message->action('باز کردن در فرآیندмеکر', $webEntryUrl);
+        }
+
+        return $message
+            ->action('تکمیل فرم', $url)
+            ->line('در صورت مشاهده این پیام، لطفاً از طریق لینک بالا فرم را تکمیل کنید.')
+            ->salutation('مدیریت منابع انسانی');
     }
 
     public function toArray(mixed $notifiable): array

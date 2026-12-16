@@ -67,12 +67,49 @@ Boost replaces these bootstrap instructions with guidelines tailored to the appl
 - Format version sections as `## [X.Y.Z] - YYYY-MM-DD`.
 - Include an `[Unreleased]` section at the top for changes not yet released.
 - Changelog entries must describe both the "what" and the "why", including the root cause for fixes.
-## Project Roadmap
+## Project Roadmap & WBS
 
-**Before starting any AI-related work, read `ROADMAP.md`** (at project root) for the active plan, current phase, and completed tasks to avoid duplicating work.
+**Before starting any AI-related work, read `ROADMAP.md`** (at project root) and `docs/WBS.md` for the active plan, current phase, and completed tasks to avoid duplicating work.
 
 - Full plan: `.kilo/plans/1795263574905-hybrid-ai-migration-plan.md`
 - Roadmap: `ROADMAP.md`
+- Internal WBS: `docs/WBS.md` (synced with client WBS)
+- Client WBS: `docs/WBS_CLIENT.md`
+- Timeline: `docs/TIMELINE.md`
 - AI-related changes must follow the roadmap's phase status and avoid rework already specified in the plan.
+
+## Network Topology (Optional)
+
+This project supports a split deployment where the **application server** may not have direct internet access, while a **workstation/PC** does. Two optional `.env` variables configure this:
+
+| Variable | Purpose | Example |
+|----------|---------|---------|
+| `WORKSTATION_HOST` | Hostname/IP of the machine with internet access (used for reverse tunnels, browser automation, external API calls) | `WORKSTATION_HOST=workstation.local` |
+| `SERVER_HOST` | Hostname/IP of the application server (where Docker containers run) | `SERVER_HOST=server.local` |
+
+**Usage:**
+- When `WORKSTATION_HOST` is set, reverse tunnels and port forwards target that host
+- When `SERVER_HOST` is set, iptables rules and Docker networking bind to that interface
+- Both are **optional** — if unset, defaults to `localhost` / container networking
+- All IPs are resolved from these variables; **no hardcoded IPs in code or docs**
+
+**Example `.env`:**
+```env
+# Optional: Split deployment (server without internet + workstation with internet)
+WORKSTATION_HOST=workstation.local
+SERVER_HOST=server.local
+
+# JobVision token (set via: php artisan jobvision:set-token)
+JOBVISION_ACCESS_TOKEN=
+JOBVISION_REFRESH_TOKEN=
+JOBVISION_PAGE_SIZE=100
+```
+
+**Typical flow when server lacks internet:**
+1. Workstation runs browser/VNC for OAuth token retrieval
+2. Reverse tunnel: `WORKSTATION_HOST:8888` → `SERVER_HOST:8889`
+3. Port forward: `SERVER_HOST:8089` → `WORKSTATION_HOST:8080`
+4. Scheduler on workstation calls external APIs (JobVision) using its internet
+5. Results stored in shared Redis/DB accessible by server containers
 
 </laravel-boost-guidelines>

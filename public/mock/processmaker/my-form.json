@@ -1,0 +1,21 @@
+{
+  "assignment": {
+    "id": "asg-9001",
+    "title": "درخواست مرخصی استحقاقی",
+    "description": "تکمیل فرم درخواست مرخصی سالانه",
+    "checklist_items": [
+      { "key": "policy_read", "label": "مطالعه آیین‌نامه مرخصی", "required": true },
+      { "key": "manager_notified", "label": "اطلاع به مدیر مستقیم", "required": true }
+    ],
+    "form_schema": {
+      "from_date": { "label": "از تاریخ", "type": "date", "required": true },
+      "to_date": { "label": "تا تاریخ", "type": "date", "required": true },
+      "reason": { "label": "دلیل", "type": "textarea", "required": false }
+    }
+  },
+  "submission": {
+    "status": "draft",
+    "checklist_responses": {},
+    "form_data": {}
+  }
+}

@@ -97,6 +97,9 @@ class CandidatesController
 
         $id = $this->repository->save($candidate);
 
+        // Record the initial pipeline stage (task-wbs-024 history trail).
+        $candidate->recordStageHistory(null, $candidate->status);
+
         return [
             'success' => true,
             'candidate_id' => $id,

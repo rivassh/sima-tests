@@ -205,7 +205,7 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
         Route::get('app/version', [\App\Http\Controllers\AppInfoController::class, 'version'])
             ->name('app.version');
 
-        Route::middleware(['auth:sanctum'])->group(function () {
+        Route::middleware(["auth:sanctum"])->group(function () {
             // User profile
             Route::get('profile', [\App\Http\Controllers\ProfileController::class, 'show'])
                 ->name('profile.show');
@@ -264,7 +264,7 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             ->middleware('throttle:chat_conversations')
             ->name('chat.conversations.create');
 
-        Route::middleware(['auth:sanctum'])->group(function () {
+        Route::middleware(["auth:sanctum"])->group(function () {
             // Conversation history endpoints (require authenticated user for access control)
             Route::get('chat/conversations', [ChatController::class, 'conversations'])
                 ->name('chat.conversations');
