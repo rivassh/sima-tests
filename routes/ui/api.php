@@ -152,8 +152,8 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::delete('form-assignments/{assignmentId}/documents/{documentId}', [MyFormsController::class, 'deleteDocument']);
         });
 
-        // Audit log endpoints
-        Route::prefix('audit')->group(function () {
+        // Audit log endpoints (authenticated; task-wbs-071: was public)
+        Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->prefix('audit')->group(function () {
             Route::get('logs', [AuditController::class, 'index']);
             Route::get('stats', [AuditController::class, 'statistics']);
         });
