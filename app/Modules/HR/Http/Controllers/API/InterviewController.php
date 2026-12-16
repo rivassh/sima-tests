@@ -13,7 +13,6 @@ use App\Services\Talent\Scheduling\InterviewReminderService;
 use App\Services\Talent\Scheduling\InterviewScheduler;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use OpenApi\Annotations as OA;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -77,6 +76,7 @@ class InterviewController extends Controller
     {
         $validated = $request->validate([
             'date' => 'required|date_format:Y-m-d',
+            'duration_minutes' => 'sometimes|integer|min:15|max:480',
         ]);
 
         $user = User::find($interviewerId);
@@ -84,12 +84,14 @@ class InterviewController extends Controller
             return response()->json(['message' => 'Interviewer not found.'], 404);
         }
 
-        $slots = $this->scheduler->availableSlots($interviewerId, $validated['date']);
+        $durationMinutes = isset($validated['duration_minutes']) ? (int) $validated['duration_minutes'] : InterviewScheduler::SLOT_DURATION_MINUTES;
+        $slots = $this->scheduler->availableSlots($interviewerId, $validated['date'], $durationMinutes);
 
         return response()->json([
             'data' => [
                 'interviewer_id' => $interviewerId,
                 'date' => $validated['date'],
+                'duration_minutes' => $durationMinutes,
                 'slots' => $slots,
             ],
         ]);
@@ -118,21 +120,17 @@ class InterviewController extends Controller
             'agenda' => 'nullable|string',
         ]);
 
-        $rawInterviewerId = $validated['interviewer_id'] ?? null;
-        $interviewerId = $rawInterviewerId !== null ? (string) $rawInterviewerId : null;
-        $durationMinutes = $validated['duration_minutes'] ?? InterviewScheduler::SLOT_DURATION_MINUTES;
+        $durationMinutes = isset($validated['duration_minutes']) ? (int) $validated['duration_minutes'] : InterviewScheduler::SLOT_DURATION_MINUTES;
 
-        if ($interviewerId !== null && $this->scheduler->detectConflict($interviewerId, $validated['scheduled_at'], $durationMinutes)) {
+        $interview = $this->scheduler->bookSlot(array_merge($validated, [
+            'duration_minutes' => $durationMinutes,
+        ]));
+
+        if ($interview === null) {
             return response()->json([
                 'message' => 'Interviewer has a conflicting interview at this time.',
             ], 409);
         }
-
-        $interview = Interview::create(array_merge($validated, [
-            'id' => (string) Str::uuid(),
-            'status' => 'scheduled',
-            'duration_minutes' => $durationMinutes,
-        ]));
 
         $interview->load(['candidate', 'interviewer']);
 

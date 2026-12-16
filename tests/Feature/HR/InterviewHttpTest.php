@@ -141,6 +141,64 @@ class InterviewHttpTest extends TestCase
         $this->assertFalse($busyFound['available']);
     }
 
+    public function test_slots_unknown_interviewer_returns_404(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->getJson('/api/v1/hr/interviews/slots/999999?date=' . now()->addDays(5)->toDateString())
+            ->assertStatus(404)
+            ->assertJson(['message' => 'Interviewer not found.']);
+    }
+
+    public function test_slots_requires_valid_date(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $interviewer = User::factory()->create();
+
+        $this->getJson('/api/v1/hr/interviews/slots/' . $interviewer->id)
+            ->assertStatus(422);
+
+        $this->getJson('/api/v1/hr/interviews/slots/' . $interviewer->id . '?date=2026-13-40')
+            ->assertStatus(422);
+    }
+
+    public function test_slots_rejects_out_of_range_duration(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $interviewer = User::factory()->create();
+        $date = now()->addDays(5)->toDateString();
+
+        $this->getJson('/api/v1/hr/interviews/slots/' . $interviewer->id . '?date=' . $date . '&duration_minutes=10')
+            ->assertStatus(422);
+    }
+
+    public function test_slots_full_grid_with_duration(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $interviewer = User::factory()->create();
+        $date = now()->addDays(5)->toDateString();
+
+        $response = $this->getJson('/api/v1/hr/interviews/slots/' . $interviewer->id . '?date=' . $date . '&duration_minutes=60');
+
+        $response->assertStatus(200)
+            ->assertJsonPath('data.date', $date)
+            ->assertJsonPath('data.duration_minutes', 60);
+
+        $slots = $response->json('data.slots');
+        $this->assertCount(16, $slots);
+        $this->assertStringStartsWith($date . 'T09:00:00', $slots[0]['start']);
+        $this->assertStringStartsWith($date . 'T10:00:00', $slots[0]['end']);
+        $this->assertTrue($slots[0]['available']);
+    }
+
+    public function test_slots_requires_authentication(): void
+    {
+        $interviewer = User::factory()->create();
+
+        $this->getJson('/api/v1/hr/interviews/slots/' . $interviewer->id . '?date=' . now()->addDays(5)->toDateString())
+            ->assertStatus(401);
+    }
+
     public function test_store_404_on_unknown_candidate(): void
     {
         $this->actingAs(User::factory()->create());
