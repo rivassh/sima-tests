@@ -396,7 +396,8 @@ All notable changes to this project will be documented in this file.
   (`app/Modules/Chat/Tools/ToolTrait.php:70`,
   `app/Modules/Chat/Tools/ToolRegistry.php:67`).
 
- ### Fixed
+### Fixed
+- **UiRenderer cache predictability + constructor recursion (task-wbs-043).** The default optimizer was built as `new WidgetCompositionOptimizer(new self())`, recursing until OOM — a default-constructed `UiRenderer` could never render; it now wraps the instance being constructed ([UiRenderer.php:42](app/Services/UI/Rendering/UiRenderer.php:42), and the optimizer's undeclared `$config` property is declared). Cache keys are now deterministic: `generateCacheKey()` deep-normalizes copies (associative keys sorted recursively, list order preserved) instead of shallow in-place `ksort` ([UiRenderer.php:124](app/Services/UI/Rendering/UiRenderer.php:124)). Entries carry `created_at`/`expires_at` timestamps with a configurable TTL (`cache_ttl_seconds`, default 300; expired entries drop on lookup and purge from stats). `getCacheStats()` reports hits/misses/total lookups and hit rate as a percentage (`hit_rate_percent`, 0–100), `clearCache()` resets counters, and eviction is proper FIFO (oldest first, repeated until within `max_cache_size`; hits don't refresh position). Covered by [UiRendererCacheTest.php](tests/Unit/UI/UiRendererCacheTest.php) (12 tests).
  
  - **Chat responds in Arabic instead of Persian.** The base persona prompt declared `user_language` as a variable but never referenced `{{user_language}}`, so the LLM received no language instruction and defaulted to Arabic (shared Unicode block with Persian). Added the directive `The user is writing in {{user_language}}. Respond in {{user_language}}.` to the base persona content and re-seeded. File: [database/seeders/PromptSeeder.php:31](database/seeders/PromptSeeder.php).
  - **`chat:index` (and other module) console commands were never registered.**
