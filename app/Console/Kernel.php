@@ -34,6 +34,14 @@ class Kernel extends ConsoleKernel
             ->everyFiveMinutes()
             ->runInBackground();
 
+        // Queue due interview reminders (24h/1h/15m offsets, config/hr.php)
+        // every 5 minutes; each reminder is a queued job that retries on
+        // delivery failure (task-wbs-031).
+        $schedule->command('hr:send-interview-reminders')
+            ->everyFiveMinutes()
+            ->runInBackground()
+            ->withoutOverlapping();
+
         // Rebuild chat candidate corpus after applicant crawl
         $schedule->command('chat:index candidates')
             ->everyTenMinutes()
