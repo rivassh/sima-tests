@@ -27,7 +27,8 @@ class InterviewIcsService
         $candidate = $interview->candidate;
         $interviewer = $interview->interviewer;
         $start = \Carbon\Carbon::parse($interview->scheduled_at);
-        $end = $interview->ends_at ?? $start->copy()->addMinutes($interview->duration_minutes);
+        $duration = (int) ($interview->duration_minutes ?: InterviewScheduler::SLOT_DURATION_MINUTES);
+        $end = $interview->ends_at ?? $start->copy()->addMinutes($duration);
         $uid = sprintf('%s@sima.local', $interview->id);
         $stamp = now()->utc()->format('Ymd\THis\Z');
         $dtStart = $start->utc()->format('Ymd\THis\Z');
@@ -36,9 +37,9 @@ class InterviewIcsService
         $description = $this->escapeText($interview->description ?? '');
         $location = $this->escapeText($interview->location ?? ($interview->video_link ?? ''));
         $organizerEmail = $interviewer?->email ?? 'noreply@sima.local';
-        $organizerName = $this->escapeText($interviewer?->name ?? 'Sima HR');
-        $attendeeEmail = $candidate->email;
-        $attendeeName = $this->escapeText($candidate->full_name);
+        $organizerName = $this->paramValue($interviewer?->name ?? 'Sima HR');
+        $attendeeEmail = $candidate?->email ?? 'noreply@sima.local';
+        $attendeeName = $this->paramValue($candidate?->full_name ?? 'Candidate');
 
         $lines = [];
         $lines[] = 'BEGIN:VCALENDAR';
@@ -54,8 +55,12 @@ class InterviewIcsService
         $lines[] = 'DTSTART:' . $dtStart;
         $lines[] = 'DTEND:' . $dtEnd;
         $lines[] = 'SUMMARY:' . $this->escapeText($summary);
-        $lines[] = 'DESCRIPTION:' . $description;
-        $lines[] = 'LOCATION:' . $location;
+        if (trim($description) !== '') {
+            $lines[] = 'DESCRIPTION:' . $description;
+        }
+        if (trim($location) !== '') {
+            $lines[] = 'LOCATION:' . $location;
+        }
         $lines[] = 'ORGANIZER;CN=' . $organizerName . ':mailto:' . $organizerEmail;
         $lines[] = 'ATTENDEE;CN=' . $attendeeName . ';ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION:mailto:' . $attendeeEmail;
         $lines[] = 'STATUS:CONFIRMED';
@@ -68,7 +73,9 @@ class InterviewIcsService
         $lines[] = 'END:VEVENT';
         $lines[] = 'END:VCALENDAR';
 
-        return implode("\r\n", $lines) . "\r\n";
+        $folded = array_map(fn (string $line): string => $this->foldLine($line), $lines);
+
+        return implode("\r\n", $folded) . "\r\n";
     }
 
     /**
@@ -76,7 +83,53 @@ class InterviewIcsService
      */
     private function escapeText(string $text): string
     {
+        $text = str_replace(["\r\n", "\r"], "\n", $text);
+
         return str_replace(['\\', ';', ',', "\n"], ['\\\\', '\\;', '\\,', '\\n'], $text);
+    }
+
+    /**
+     * Escape a parameter value (e.g. CN) and DQUOTE-wrap it when it
+     * contains characters that would break parameter parsing.
+     */
+    private function paramValue(string $value): string
+    {
+        $escaped = $this->escapeText($value);
+
+        if (str_contains($escaped, ':') || str_contains($escaped, '"')) {
+            return '"' . str_replace('"', '', $escaped) . '"';
+        }
+
+        return $escaped;
+    }
+
+    /**
+     * Fold a content line to at most 75 octets per RFC 5545 section 3.1,
+     * continuing on lines prefixed with a single space. Never splits a
+     * multi-byte UTF-8 character.
+     */
+    private function foldLine(string $line): string
+    {
+        if (strlen($line) <= 75) {
+            return $line;
+        }
+
+        $segments = [];
+        $current = '';
+        $limit = 75;
+
+        foreach (mb_str_split($line) as $char) {
+            if ($current !== '' && strlen($current) + strlen($char) > $limit) {
+                $segments[] = $current;
+                $current = $char;
+                $limit = 74;
+            } else {
+                $current .= $char;
+            }
+        }
+        $segments[] = $current;
+
+        return implode("\r\n ", $segments);
     }
 
     /**

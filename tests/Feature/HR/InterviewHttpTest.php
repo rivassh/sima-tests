@@ -282,6 +282,14 @@ class InterviewHttpTest extends TestCase
         $this->assertSame($interviewer->id, (int) $response->json('data.interviewer_id'));
     }
 
+    public function test_ics_unknown_interview_returns_404(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->getJson('/api/v1/hr/interviews/' . Str::uuid() . '/ics')
+            ->assertStatus(404);
+    }
+
     public function test_ics_returns_calendar_file(): void
     {
         $this->actingAs(User::factory()->create());
