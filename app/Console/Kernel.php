@@ -50,6 +50,6 @@ class Kernel extends ConsoleKernel
     {
         $this->load(__DIR__.'/Commands');
 
-        return array_merge($this->loadAll(__DIR__.'/Commands'), parent::commands());
+        return parent::commands() ?? [];
     }
 }

@@ -43,6 +43,7 @@ class Candidate extends Model
         'document_id',
         'resume_file',
         'raw_profile',
+        'score',
     ];
 
     protected $casts = [
@@ -161,6 +162,7 @@ class Candidate extends Model
         }
 
         $this->status = $stage;
+        $this->save();
         $this->recordStageHistory($current, $stage, $changedBy, $reason);
 
         return true;
@@ -216,5 +218,29 @@ class Candidate extends Model
         ];
 
         return $labels[$status] ?? $status;
+    }
+
+    /**
+     * Candidate card fields for kanban board display (task-wbs-026).
+     *
+     * Returns: name, up to 3 skills, experience_years, score, education summary.
+     */
+    public function cardFields(): array
+    {
+        $skills = is_array($this->skills) ? $this->skills : [];
+        $topSkills = array_slice($skills, 0, 3);
+
+        return [
+            'id' => $this->id,
+            'name' => $this->full_name,
+            'skills' => $topSkills,
+            'experience_years' => (int) $this->experience_years,
+            'score' => $this->score ?? null,
+            'education_level' => $this->education_level,
+            'location' => $this->location,
+            'status' => $this->status,
+            'board_status' => $this->resolvedBoardStatus(),
+            'board_status_label' => self::boardLabelForStatus($this->resolvedBoardStatus()),
+        ];
     }
 }
