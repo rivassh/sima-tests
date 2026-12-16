@@ -23,12 +23,14 @@ class InterviewScheduler
 
     /**
      * Return available interview slots for an interviewer on a given date.
+     * Slots are offered on a 30-minute grid (09:00-17:00); $durationMinutes
+     * is the length of the proposed booking each slot is checked against.
      *
-     * @param  string  $interviewerId  User UUID
+     * @param  string  $interviewerId  User ID
      * @param  string  $date           YYYY-MM-DD
      * @return array<int, array{start: string, end: string, available: bool}>
      */
-    public function availableSlots(string $interviewerId, string $date): array
+    public function availableSlots(string $interviewerId, string $date, int $durationMinutes = self::SLOT_DURATION_MINUTES): array
     {
         $day = Carbon::parse($date);
         $slots = [];
@@ -36,13 +38,13 @@ class InterviewScheduler
         for ($hour = self::WORKDAY_START_HOUR; $hour < self::WORKDAY_END_HOUR; $hour++) {
             for ($minute = 0; $minute < 60; $minute += self::SLOT_DURATION_MINUTES) {
                 $start = $day->copy()->setHour($hour)->setMinute($minute)->setSecond(0);
-                $end = $start->copy()->addMinutes(self::SLOT_DURATION_MINUTES);
+                $end = $start->copy()->addMinutes($durationMinutes);
 
                 if ($start->isPast()) {
                     continue;
                 }
 
-                $conflict = $this->detectConflict($interviewerId, $start->toIso8601String(), self::SLOT_DURATION_MINUTES);
+                $conflict = $this->detectConflict($interviewerId, $start->toIso8601String(), $durationMinutes);
 
                 $slots[] = [
                     'start' => $start->toIso8601String(),

@@ -5,6 +5,7 @@ namespace App\Modules\HR\Http\Controllers\API;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\IndexCandidatesRequest;
 use App\Models\Candidate;
+use App\Models\JobOffer;
 use App\Services\Talent\Pipeline\CandidatePipeline;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -309,6 +310,62 @@ class CandidateController extends Controller
                 'has_resume' => ! is_null($candidate->resume_file),
                 'resume_file' => $candidate->resume_file,
                 'uploaded_at' => $candidate->resume_file ? $candidate->updated_at?->toIso8601String() : null,
+            ],
+        ]);
+    }
+
+    /**
+     * Hiring dashboard metrics (task-wbs-035).
+     *
+     * @return JsonResponse
+     */
+    public function dashboard(): JsonResponse
+    {
+        $totalCandidates = Candidate::count();
+        $byStatus = Candidate::whereNotNull('status')
+            ->selectRaw('status, count(*) as count')
+            ->groupBy('status')
+            ->pluck('count', 'status')
+            ->all();
+
+        $interviewCount = \App\Models\Interview::count();
+        $interviewByStatus = \App\Models\Interview::selectRaw('status, count(*) as count')
+            ->groupBy('status')
+            ->pluck('count', 'status')
+            ->all();
+
+        $offerCount = JobOffer::count();
+        $offerByStatus = JobOffer::selectRaw('status, count(*) as count')
+            ->groupBy('status')
+            ->pluck('count', 'status')
+            ->all();
+
+        $evaluationCount = \App\Models\InterviewEvaluation::count();
+        $avgRating = \App\Models\InterviewEvaluation::avg('overall_rating');
+
+        $hireRate = $totalCandidates > 0
+            ? round((($byStatus['hired'] ?? 0) / $totalCandidates) * 100, 2)
+            : 0;
+
+        return response()->json([
+            'data' => [
+                'candidates' => [
+                    'total' => $totalCandidates,
+                    'by_status' => $byStatus,
+                    'hire_rate_percent' => $hireRate,
+                ],
+                'interviews' => [
+                    'total' => $interviewCount,
+                    'by_status' => $interviewByStatus,
+                ],
+                'offers' => [
+                    'total' => $offerCount,
+                    'by_status' => $offerByStatus,
+                ],
+                'evaluations' => [
+                    'total' => $evaluationCount,
+                    'average_rating' => $avgRating ? round($avgRating, 2) : null,
+                ],
             ],
         ]);
     }

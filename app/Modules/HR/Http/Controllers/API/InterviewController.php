@@ -5,17 +5,23 @@ namespace App\Modules\HR\Http\Controllers\API;
 use App\Http\Controllers\Controller;
 use App\Models\Candidate;
 use App\Models\Interview;
+use App\Models\InterviewEvaluation;
+use App\Models\JobOffer;
 use App\Models\User;
+use App\Services\Talent\Scheduling\InterviewIcsService;
+use App\Services\Talent\Scheduling\InterviewReminderService;
 use App\Services\Talent\Scheduling\InterviewScheduler;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use OpenApi\Annotations as OA;
+use Symfony\Component\HttpFoundation\Response;
 
 class InterviewController extends Controller
 {
     public function __construct(
-        protected InterviewScheduler $scheduler
+        protected InterviewScheduler $scheduler,
+        protected InterviewIcsService $icsService,
+        protected InterviewReminderService $reminderService
     ) {}
 
     /**
@@ -70,6 +76,7 @@ class InterviewController extends Controller
     {
         $validated = $request->validate([
             'date' => 'required|date_format:Y-m-d',
+            'duration_minutes' => 'sometimes|integer|min:15|max:480',
         ]);
 
         $user = User::find($interviewerId);
@@ -77,12 +84,14 @@ class InterviewController extends Controller
             return response()->json(['message' => 'Interviewer not found.'], 404);
         }
 
-        $slots = $this->scheduler->availableSlots($interviewerId, $validated['date']);
+        $durationMinutes = isset($validated['duration_minutes']) ? (int) $validated['duration_minutes'] : InterviewScheduler::SLOT_DURATION_MINUTES;
+        $slots = $this->scheduler->availableSlots($interviewerId, $validated['date'], $durationMinutes);
 
         return response()->json([
             'data' => [
                 'interviewer_id' => $interviewerId,
                 'date' => $validated['date'],
+                'duration_minutes' => $durationMinutes,
                 'slots' => $slots,
             ],
         ]);
@@ -98,33 +107,30 @@ class InterviewController extends Controller
     {
         $validated = $request->validate([
             'candidate_id' => 'required|uuid|exists:candidates,id',
-            'job_post_id' => 'nullable|uuid|exists:job_posts,id',
+            'job_post_id' => 'nullable|integer|exists:job_posts,id',
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
             'type' => 'sometimes|string|in:phone,video,onsite,technical,culture',
             'scheduled_at' => 'required|date',
             'duration_minutes' => 'sometimes|integer|min:15|max:480',
-            'interviewer_id' => 'nullable|uuid|exists:users,id',
+            'interviewer_id' => 'nullable|integer|exists:users,id',
             'timezone' => 'sometimes|string|max:64',
             'location' => 'nullable|string|max:500',
             'video_link' => 'nullable|url|max:500',
             'agenda' => 'nullable|string',
         ]);
 
-        $interviewerId = $validated['interviewer_id'] ?? null;
-        $durationMinutes = $validated['duration_minutes'] ?? InterviewScheduler::SLOT_DURATION_MINUTES;
+        $durationMinutes = isset($validated['duration_minutes']) ? (int) $validated['duration_minutes'] : InterviewScheduler::SLOT_DURATION_MINUTES;
 
-        if ($interviewerId !== null && $this->scheduler->detectConflict($interviewerId, $validated['scheduled_at'], $durationMinutes)) {
+        $interview = $this->scheduler->bookSlot(array_merge($validated, [
+            'duration_minutes' => $durationMinutes,
+        ]));
+
+        if ($interview === null) {
             return response()->json([
                 'message' => 'Interviewer has a conflicting interview at this time.',
             ], 409);
         }
-
-        $interview = Interview::create(array_merge($validated, [
-            'id' => (string) Str::uuid(),
-            'status' => 'scheduled',
-            'duration_minutes' => $durationMinutes,
-        ]));
 
         $interview->load(['candidate', 'interviewer']);
 
@@ -175,7 +181,7 @@ class InterviewController extends Controller
             'status' => 'sometimes|string|in:scheduled,in_progress,completed,cancelled,no_show',
             'scheduled_at' => 'sometimes|date',
             'duration_minutes' => 'sometimes|integer|min:15|max:480',
-            'interviewer_id' => 'sometimes|nullable|uuid|exists:users,id',
+            'interviewer_id' => 'sometimes|nullable|integer|exists:users,id',
             'timezone' => 'sometimes|string|max:64',
             'location' => 'sometimes|nullable|string|max:500',
             'video_link' => 'sometimes|nullable|url|max:500',
@@ -183,7 +189,11 @@ class InterviewController extends Controller
             'interviewer_notes' => 'sometimes|nullable|string',
         ]);
 
-        $newInterviewerId = $validated['interviewer_id'] ?? $interview->interviewer_id;
+        // validated() omits absent keys: missing interviewer_id keeps the
+        // current interviewer, explicit null clears it.
+        $newInterviewerId = array_key_exists('interviewer_id', $validated)
+            ? ($validated['interviewer_id'] !== null ? (string) $validated['interviewer_id'] : null)
+            : ($interview->interviewer_id !== null ? (string) $interview->interviewer_id : null);
         $newScheduledAt = $validated['scheduled_at'] ?? $interview->scheduled_at?->toIso8601String();
         $newDuration = $validated['duration_minutes'] ?? $interview->duration_minutes;
 
@@ -224,6 +234,27 @@ class InterviewController extends Controller
     }
 
     /**
+     * Download ICS calendar invite for an interview (task-wbs-030).
+     *
+     * @param string $id
+     * @return Response
+     */
+    public function ics(string $id): Response
+    {
+        $interview = Interview::with(['candidate', 'interviewer'])->find($id);
+
+        if ($interview === null) {
+            return response()->json(['message' => 'Interview not found.'], 404);
+        }
+
+        $content = $this->icsService->generate($interview);
+
+        return response($content)
+            ->header('Content-Type', 'text/calendar; charset=utf-8')
+            ->header('Content-Disposition', 'attachment; filename="' . $this->icsService->filename($interview) . '"');
+    }
+
+    /**
      * Get interviews for a specific candidate.
      *
      * @param string $candidateId
@@ -244,6 +275,36 @@ class InterviewController extends Controller
 
         return response()->json([
             'data' => $interviews,
+        ]);
+    }
+
+    /**
+     * Queue interview reminders due at the given offset (task-wbs-031).
+     * One SendInterviewReminder job per due interview is pushed onto the
+     * queue (retrying on delivery failure); `sent` mirrors `dispatched`
+     * for backwards compatibility with the previous synchronous response.
+     *
+     * @param Request $request
+     * @param int     $offsetMinutes
+     * @return JsonResponse
+     */
+    public function reminders(Request $request, int $offsetMinutes): JsonResponse
+    {
+        if ($offsetMinutes <= 0) {
+            return response()->json([
+                'message' => 'The offset must be a positive number of minutes.',
+            ], 422);
+        }
+
+        $dispatched = $this->reminderService->queueDueReminders($offsetMinutes);
+
+        return response()->json([
+            'message' => "Reminders dispatched for {$offsetMinutes}-minute offset.",
+            'data' => [
+                'offset_minutes' => $offsetMinutes,
+                'dispatched' => $dispatched,
+                'sent' => $dispatched,
+            ],
         ]);
     }
 }
