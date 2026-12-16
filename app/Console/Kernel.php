@@ -47,6 +47,11 @@ class Kernel extends ConsoleKernel
             ->everyTenMinutes()
             ->runInBackground();
 
+        // Schedule interview reminders every 15 minutes
+        $schedule->command('interviews:schedule-reminders --window=60')
+            ->everyFifteenMinutes()
+            ->runInBackground();
+
         // Talent profile ingestion (rate-limited, cached)
         TalentScheduleRegistrar::register($schedule);
     }
