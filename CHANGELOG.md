@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 
 ### Added
+- ICS calendar invite hardening for interviews (`GET /api/v1/hr/interviews/{id}/ics`, `app/Services/Talent/Scheduling/InterviewIcsService.php`): RFC 5545 line folding at 75 octets (UTF-8 safe), CR/LF normalization in escaped text, CN parameter quoting, omission of empty DESCRIPTION/LOCATION, null-candidate/interviewer/duration fallbacks (task-wbs-030).
 - Candidate pipeline Kanban board endpoint `GET /api/v1/hr/candidates/kanban` (`app/Modules/HR/Http/Controllers/API/CandidateController.php:270`, route `routes/ui/api.php:121`): groups candidates by canonical `CandidatePipeline` stage with labels, order, counts, optional `job_post_id` filter and `include_rejected`; archived candidates excluded by default. Route registered before `candidates/{id}` so it is not shadowed (task-wbs-025).
 - Candidate stage-history endpoint `GET /api/v1/hr/candidates/{id}/stage-history` registered in `routes/ui/api.php` (previously only in the HR module route file, which is never loaded because `HRServiceProvider` is not registered), returning current stage, pipeline stages, and transition history (task-wbs-024 follow-up).
 - `scripts/deploy.sh` and `make deploy`: repeatable production deployment that ships the current commit to the live clone as an incremental git bundle (the server has no GitHub credentials), fast-forwards only, clears Laravel caches, health-checks `/`, `/chat`, and `/hr/dashboard`, scans for new log errors, warns about pending migrations, and rolls back on failure.
