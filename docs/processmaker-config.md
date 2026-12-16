@@ -12,7 +12,7 @@ All configuration is driven via environment variables read by `config/processmak
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `PROCESSMAKER_BASE_URL` | ✅ Yes | `http://10.1.14.95:83` | Base URL of ProcessMaker V4 API (e.g., `https://pm.yourcompany.com`) |
+| `PROCESSMAKER_BASE_URL` | ✅ Yes | *(none — must be set per environment)* | Base URL of ProcessMaker V4 API. Stage (10.1.170.43): `http://10.1.170.43:<PM_PORT>`; compose: `http://processmaker-app:80` |
 | `PROCESSMAKER_TOKEN` | ✅ Yes | *(none)* | Bearer token for API authentication. **Must be provided by client.** |
 
 ### Request Behavior
@@ -53,7 +53,7 @@ The config file reads all env vars and provides structured access:
 
 ```php
 return [
-    'base_url' => env('PROCESSMAKER_BASE_URL', 'http://10.1.14.95:83'),
+    'base_url' => env('PROCESSMAKER_BASE_URL'),
     'token' => env('PROCESSMAKER_TOKEN'),
 
     'timeout' => env('PROCESSMAKER_TIMEOUT', 15),

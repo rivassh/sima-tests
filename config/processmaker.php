@@ -13,7 +13,10 @@ return [
     * file manifest refs only.
     */
 
-    'base_url' => env('PROCESSMAKER_BASE_URL', 'http://10.1.14.95:83'),
+    // No hard-coded default host: a leftover dev IP here made stage silently
+    // point at a dead machine while tests stayed green. Set per environment
+    // (stage: http://10.1.170.43:<PM_PORT>, compose: http://processmaker-app:80).
+    'base_url' => env('PROCESSMAKER_BASE_URL'),
     'token' => env('PROCESSMAKER_TOKEN'),
 
     'timeout' => env('PROCESSMAKER_TIMEOUT', 15),
