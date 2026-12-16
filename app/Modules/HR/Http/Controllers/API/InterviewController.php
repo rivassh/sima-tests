@@ -118,7 +118,8 @@ class InterviewController extends Controller
             'agenda' => 'nullable|string',
         ]);
 
-        $interviewerId = $validated['interviewer_id'] !== null ? (string) $validated['interviewer_id'] : null;
+        $rawInterviewerId = $validated['interviewer_id'] ?? null;
+        $interviewerId = $rawInterviewerId !== null ? (string) $rawInterviewerId : null;
         $durationMinutes = $validated['duration_minutes'] ?? InterviewScheduler::SLOT_DURATION_MINUTES;
 
         if ($interviewerId !== null && $this->scheduler->detectConflict($interviewerId, $validated['scheduled_at'], $durationMinutes)) {
@@ -190,7 +191,11 @@ class InterviewController extends Controller
             'interviewer_notes' => 'sometimes|nullable|string',
         ]);
 
-        $newInterviewerId = $validated['interviewer_id'] !== null ? (string) $validated['interviewer_id'] : ($interview->interviewer_id !== null ? (string) $interview->interviewer_id : null);
+        // validated() omits absent keys: missing interviewer_id keeps the
+        // current interviewer, explicit null clears it.
+        $newInterviewerId = array_key_exists('interviewer_id', $validated)
+            ? ($validated['interviewer_id'] !== null ? (string) $validated['interviewer_id'] : null)
+            : ($interview->interviewer_id !== null ? (string) $interview->interviewer_id : null);
         $newScheduledAt = $validated['scheduled_at'] ?? $interview->scheduled_at?->toIso8601String();
         $newDuration = $validated['duration_minutes'] ?? $interview->duration_minutes;
 
