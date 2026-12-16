@@ -112,4 +112,37 @@ JOBVISION_PAGE_SIZE=100
 4. Scheduler on workstation calls external APIs (JobVision) using its internet
 5. Results stored in shared Redis/DB accessible by server containers
 
+## Egress & Proxy Policy (always)
+
+- Images must never bake proxy settings. Build-time proxies go only through BuildKit build args (see `Dockerfile.dev`), never `ENV`.
+- Runtime egress is per service and opt-in via `.env`: `APP_*_PROXY`, `WORKER_*_PROXY`, `SCHEDULER_*_PROXY`, `TEST_*_PROXY`, `ADAPTER_*_PROXY` (`HTTP`/`HTTPS`/`ALL`). Empty = direct.
+- `INTERNAL_NO_PROXY` always excludes Docker-internal hostnames so a proxy never intercepts service-to-service calls.
+- Optional egress layer: tracked `docker-compose.egress.yml` adds per-service proxy env and an `egress` gateway (`docker/egress/`, reachable as `http://egress:3128`). Layer it with `docker compose -f docker-compose.yml -f docker-compose.egress.yml --profile egress up -d egress`, or set `COMPOSE_FILE=docker-compose.yml:docker-compose.egress.yml` in `.env`. Configure `EGRESS_UPSTREAM` (`http`/`socks5`/`socks5h`) and optional `EGRESS_ALLOW` host allowlist. Services may use different proxies/gateways (e.g. Telegram proxy, company VPN) by changing their `*_PROXY` values.
+- Cross the host-loopback boundary only in egress/gateway configuration, never in app images or ad-hoc bridge-IP bindings. Containers have no direct external DNS; use `socks5h` so the upstream proxy resolves hostnames.
+
+## Agent Response Style (always)
+
+- Always answer in English.
+- Concise, bullet-style; full-sentence prose not required.
+
+## Commit Policy (always)
+
+- Every change (code, config, docs, tests) must be committed; never leave a task with uncommitted changes.
+- Exception: when the user explicitly asks to hold commits for review, report that changes are uncommitted and wait for approval before committing.
+
+## Blackbox E2E Testing (Playwright + Docker)
+
+- Harness: `blackbox-tests/sima-blackbox-tests/` — Playwright 1.66.0 + Chromium in local image `sima-blackbox-tests:local`, built from local `python:3.12-slim` + Node 22.24.0.
+- No host Node/npm/Chromium needed; browser runs headless in Docker (`network_mode: host`).
+- Build: `make e2e-build` or `docker build --allow network.host --network host -t sima-blackbox-tests:local blackbox-tests/sima-blackbox-tests`
+- Run: `make e2e` or `docker compose -f blackbox-tests/sima-blackbox-tests/docker-compose.yml run --rm e2e` (app must serve `127.0.0.1:8089`)
+- Override target: `BASE_URL=...` (compose env), e.g. `make e2e BASE_URL=http://127.0.0.1:8089`
+- Network constraints (critical): Docker daemon cannot reach registries, containers have no DNS/direct egress, host egress is `socks5h://127.0.0.1:1080` only. Build steps use `with_proxy.sh` + `proxy_bridge.py` (HTTP→SOCKS bridge on `127.0.0.1:18080`). apt uses `mirror.leaseweb.com` (deb.debian.org unreachable); Chromium downloads use `PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.npmmirror.com/binaries/playwright` (cdn.playwright.dev geo-blocked). Re-test reachability before changing.
+- Mounts: `tests/` + `playwright.config.ts` read-only, `test-results/` + `playwright-report/` writable; `node_modules` and browsers come from the image (no host install).
+- Artifacts: `test-results/run/` (screenshots/videos/traces on failure), `playwright-report/html/` (HTML report)
+- Add specs: `blackbox-tests/sima-blackbox-tests/tests/*.spec.ts`
+- `@playwright/test` version in `package.json` is pinned; bumping it requires rebuilding the image (`make e2e-build`) so browser revision stays in sync.
+- OTP login is automated in `tests/chat.spec.ts` using the dev code `123456` for `+989121234567` (creates a local user; `APP_ENV=local` only).
+- Chat spec sends an FAQ-backed prompt (`what is the chat endpoint`) because the upstream LLM is unreachable from this server: `sima-mimo-adapter` has no outbound DNS, and OpenRouter returns `403 Access denied by security policy` through the host SOCKS proxy. The spec verifies OTP login, SSE request/response, and rendered reply without depending on the LLM.
+
 </laravel-boost-guidelines>

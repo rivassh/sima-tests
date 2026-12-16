@@ -1,0 +1,93 @@
+# Optional egress override for the deployment stack.
+#
+# Layer it on the base compose file:
+#   docker compose -f docker-compose.yml -f docker-compose.egress.yml up -d
+#   docker compose -f docker-compose.yml -f docker-compose.egress.yml --profile egress up -d egress
+#
+# Or make it the default for every compose command in this checkout:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.egress.yml
+#
+# All proxy values come from .env and default to empty (= direct connection),
+# so services without configured egress behave exactly as before.
+# Service-to-service calls always bypass proxies via INTERNAL_NO_PROXY.
+
+x-egress-common: &egress-common
+  NO_PROXY: ${INTERNAL_NO_PROXY:-localhost,127.0.0.1,sima-app,sima-worker,sima-scheduler,sima-test,sima-db,sima-redis,sima-nginx,sima-phpmyadmin,mimo-adapter,egress}
+  no_proxy: ${INTERNAL_NO_PROXY:-localhost,127.0.0.1,sima-app,sima-worker,sima-scheduler,sima-test,sima-db,sima-redis,sima-nginx,sima-phpmyadmin,mimo-adapter,egress}
+
+services:
+  sima-app:
+    environment:
+      <<: *egress-common
+      HTTP_PROXY: ${APP_HTTP_PROXY:-}
+      HTTPS_PROXY: ${APP_HTTPS_PROXY:-}
+      ALL_PROXY: ${APP_ALL_PROXY:-}
+      http_proxy: ${APP_HTTP_PROXY:-}
+      https_proxy: ${APP_HTTPS_PROXY:-}
+      all_proxy: ${APP_ALL_PROXY:-}
+
+  sima-worker:
+    environment:
+      <<: *egress-common
+      HTTP_PROXY: ${WORKER_HTTP_PROXY:-}
+      HTTPS_PROXY: ${WORKER_HTTPS_PROXY:-}
+      ALL_PROXY: ${WORKER_ALL_PROXY:-}
+      http_proxy: ${WORKER_HTTP_PROXY:-}
+      https_proxy: ${WORKER_HTTPS_PROXY:-}
+      all_proxy: ${WORKER_ALL_PROXY:-}
+
+  sima-scheduler:
+    environment:
+      <<: *egress-common
+      HTTP_PROXY: ${SCHEDULER_HTTP_PROXY:-}
+      HTTPS_PROXY: ${SCHEDULER_HTTPS_PROXY:-}
+      ALL_PROXY: ${SCHEDULER_ALL_PROXY:-}
+      http_proxy: ${SCHEDULER_HTTP_PROXY:-}
+      https_proxy: ${SCHEDULER_HTTPS_PROXY:-}
+      all_proxy: ${SCHEDULER_ALL_PROXY:-}
+
+  sima-test:
+    environment:
+      <<: *egress-common
+      HTTP_PROXY: ${TEST_HTTP_PROXY:-}
+      HTTPS_PROXY: ${TEST_HTTPS_PROXY:-}
+      ALL_PROXY: ${TEST_ALL_PROXY:-}
+      http_proxy: ${TEST_HTTP_PROXY:-}
+      https_proxy: ${TEST_HTTPS_PROXY:-}
+      all_proxy: ${TEST_ALL_PROXY:-}
+
+  mimo-adapter:
+    environment:
+      <<: *egress-common
+      HTTP_PROXY: ${ADAPTER_HTTP_PROXY:-}
+      HTTPS_PROXY: ${ADAPTER_HTTPS_PROXY:-}
+      ALL_PROXY: ${ADAPTER_ALL_PROXY:-}
+      http_proxy: ${ADAPTER_HTTP_PROXY:-}
+      https_proxy: ${ADAPTER_HTTPS_PROXY:-}
+      all_proxy: ${ADAPTER_ALL_PROXY:-}
+
+  # HTTP proxy that chains to EGRESS_UPSTREAM (http/socks5/socks5h).
+  # Reachable inside the stack as http://egress:3128.
+  egress:
+    image: sima-egress:local
+    build:
+      context: ./docker/egress
+    profiles: ["egress"]
+    restart: unless-stopped
+    mem_limit: 64m
+    networks:
+      - sima-net
+    environment:
+      EGRESS_LISTEN: ${EGRESS_LISTEN:-0.0.0.0:3128}
+      EGRESS_UPSTREAM: ${EGRESS_UPSTREAM:-}
+      EGRESS_ALLOW: ${EGRESS_ALLOW:-}
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import socket; socket.create_connection(('127.0.0.1', 3128), 3).close()"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
