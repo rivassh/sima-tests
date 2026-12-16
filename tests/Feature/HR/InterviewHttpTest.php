@@ -6,6 +6,7 @@ namespace Tests\Feature\HR;
 
 use App\Models\Candidate;
 use App\Models\Interview;
+use App\Models\JobPost;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -40,10 +41,15 @@ class InterviewHttpTest extends TestCase
 
         $candidate = $this->makeCandidate();
         $interviewer = User::factory()->create();
+        $jobPost = JobPost::create([
+            'external_id' => 'ext-job-' . Str::uuid()->toString(),
+            'source' => 'test',
+            'title' => 'Laravel Role',
+        ]);
 
         $response = $this->postJson('/api/v1/hr/interviews', [
             'candidate_id' => $candidate->id,
-            'job_post_id' => 1,
+            'job_post_id' => $jobPost->id,
             'title' => 'Technical Interview',
             'type' => 'video',
             'scheduled_at' => Carbon::parse('+3 days')->setHour(10)->setMinute(0)->toIso8601String(),
@@ -169,6 +175,53 @@ class InterviewHttpTest extends TestCase
         $response->assertStatus(200);
         $response->assertJsonStructure(['data', 'meta']);
         $this->assertGreaterThanOrEqual(1, $response->json('data.0'));
+    }
+
+    public function test_store_without_interviewer_id_succeeds(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $candidate = $this->makeCandidate();
+
+        $response = $this->postJson('/api/v1/hr/interviews', [
+            'candidate_id' => $candidate->id,
+            'title' => 'Unassigned Interview',
+            'type' => 'video',
+            'scheduled_at' => Carbon::parse('+3 days')->setHour(12)->toIso8601String(),
+            'duration_minutes' => 30,
+        ]);
+
+        $response->assertStatus(201);
+        $this->assertNull($response->json('data.interviewer_id'));
+        $this->assertDatabaseHas('interviews', [
+            'candidate_id' => $candidate->id,
+            'title' => 'Unassigned Interview',
+            'interviewer_id' => null,
+        ]);
+    }
+
+    public function test_update_without_interviewer_id_key_keeps_interviewer(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $candidate = $this->makeCandidate();
+        $interviewer = User::factory()->create();
+
+        $created = $this->postJson('/api/v1/hr/interviews', [
+            'candidate_id' => $candidate->id,
+            'title' => 'Original Title',
+            'type' => 'video',
+            'scheduled_at' => Carbon::parse('+4 days')->setHour(10)->toIso8601String(),
+            'interviewer_id' => $interviewer->id,
+        ])->assertStatus(201);
+
+        $response = $this->putJson('/api/v1/hr/interviews/' . $created->json('data.id'), [
+            'title' => 'Renamed Only',
+        ]);
+
+        $response->assertStatus(200);
+        $this->assertSame('Renamed Only', $response->json('data.title'));
+        $this->assertSame($interviewer->id, (int) $response->json('data.interviewer_id'));
     }
 
     public function test_ics_returns_calendar_file(): void
