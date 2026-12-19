@@ -51,7 +51,7 @@ services:
             mimo-adapter:
                 condition: service_healthy
 
-    sima-worker:
+    sima-horizon:
         image: sima-app:latest
         profiles: ["dev", "sima-core"]
         mem_limit: 256m
@@ -80,9 +80,22 @@ services:
             - QUEUE_CONNECTION=redis
             - SESSION_DRIVER=file
             - LLM_BASE_URL=http://mimo-adapter:8000
-        command: ["php", "artisan", "queue:work", "--sleep=2", "--tries=3", "--max-time=3600"]
+        command: ["php", "artisan", "horizon"]
+        healthcheck:
+          test: ["CMD", "php", "artisan", "horizon:status"]
+          interval: 30s
+          timeout: 10s
+          retries: 3
+          start_period: 40s
+        logging:
+          driver: "json-file"
+          options:
+            max-size: "50m"
+            max-file: "3"
         depends_on:
             sima-dev-db:
+                condition: service_started
+            sima-redis:
                 condition: service_started
             mimo-adapter:
                 condition: service_healthy
