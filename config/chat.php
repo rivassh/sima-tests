@@ -120,12 +120,28 @@ return [
             'job_analysis' => [
                 'extract_evidence_terms' => true,
             ],
+            'search_net' => [
+                // No defaults needed
+            ],
+            'city_lookup' => [
+                // No defaults needed
+            ],
+            'sort_by' => [
+                // No defaults needed
+            ],
+            'missing_tool' => [
+                // No defaults needed
+            ],
         ],
         // Public/general tools always allowed for every topic, regardless of the
         // topic allowlist. `final_answer` is the terminal answer tool every model
         // must call to produce the final structured response.
         'public' => [
             'final_answer',
+            'search_net',
+            'city_lookup',
+            'sort_by',
+            'missing_tool',
         ],
     ],
 
@@ -288,6 +304,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Cost/Budget Guard Configuration
+    |--------------------------------------------------------------------------
+    |
+    | Per-user/per-day token budget for chat completions. When daily token
+    * usage exceeds this limit, the stream is rejected before opening.
+    |
+    */
+
+    'cost_guard' => [
+        'daily_limit' => env('COST_GUARD_DAILY_LIMIT', 100000),
+        'cost_per_1k_tokens' => env('COST_GUARD_COST_PER_1K_TOKENS', 0.002),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Debug Trace
     |--------------------------------------------------------------------------
     |
@@ -298,7 +329,7 @@ return [
     |
     */
 
-'debug' => [
+    'debug' => [
         'trace_enabled' => env('CHAT_DEBUG_TRACE', false),
         // When true, surfaces request prompts, raw model responses and thinking
         // chunks in the client debug panels. Sensitive by default — never leak
@@ -322,8 +353,27 @@ return [
 
     'response_structure' => [
         'required_fields' => ['final_answer'],
-        'optional_fields' => ['sources', 'links'],
+        'optional_fields' => ['sources', 'links', 'summary', 'sections'],
         'tool_name' => 'final_answer',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Response Split (summary + sections)
+    |--------------------------------------------------------------------------
+    |
+    | When enabled, assistant answers are split into a short `summary` and an
+    | optional array of `sections` for collapsible readability. The model may
+    | return them via `final_answer`; the server derives them from `content`
+    | when absent. Persisted in `chat_messages.metadata` for reload fidelity.
+    |
+    */
+
+    'response_split' => [
+        'enabled' => env('CHAT_RESPONSE_SPLIT_ENABLED', true),
+        'summary_max_chars' => (int) env('CHAT_RESPONSE_SPLIT_MAX_CHARS', 240),
+        'details_title' => env('CHAT_RESPONSE_SPLIT_DETAILS_TITLE', 'جزئیات بیشتر'),
+        'sources_title' => env('CHAT_RESPONSE_SPLIT_SOURCES_TITLE', 'منابع'),
     ],
 
     /*

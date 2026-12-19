@@ -60,13 +60,59 @@ return [
             'report' => false,
         ],
 
-        'personnel_documents' => [
-            'driver' => 'local',
-            'root' => storage_path('app/private/personnel_documents'),
-            'serve' => false,
+        'minio' => [
+            'driver' => 's3',
+            'key' => env('MINIO_ACCESS_KEY'),
+            'secret' => env('MINIO_SECRET_KEY'),
+            'region' => env('MINIO_REGION', 'us-east-1'),
+            'bucket' => env('MINIO_BUCKET', 'sima'),
+            'endpoint' => env('MINIO_ENDPOINT'),
+            'use_path_style_endpoint' => env('MINIO_USE_PATH_STYLE_ENDPOINT', true),
             'throw' => true,
             'report' => false,
         ],
+
+        'personnel_documents' => env('PERSONNEL_DOCUMENTS_STORAGE', 'minio') === 'local'
+            ? [
+                'driver' => 'local',
+                'root' => storage_path('app/private/personnel_documents'),
+                'serve' => false,
+                'throw' => true,
+                'report' => false,
+            ]
+            : [
+                'driver' => 's3',
+                'key' => env('MINIO_ACCESS_KEY'),
+                'secret' => env('MINIO_SECRET_KEY'),
+                'region' => env('MINIO_REGION', 'us-east-1'),
+                'bucket' => env('MINIO_BUCKET', 'sima'),
+                'endpoint' => env('MINIO_ENDPOINT'),
+                'use_path_style_endpoint' => env('MINIO_USE_PATH_STYLE_ENDPOINT', true),
+                'root' => env('PERSONNEL_DOCUMENTS_PREFIX', 'personnel_documents'),
+                'throw' => true,
+                'report' => false,
+            ],
+
+        'form_submissions' => env('FORM_SUBMISSIONS_STORAGE', 'minio') === 'local'
+            ? [
+                'driver' => 'local',
+                'root' => storage_path('app/private/form_submissions'),
+                'serve' => false,
+                'throw' => true,
+                'report' => false,
+            ]
+            : [
+                'driver' => 's3',
+                'key' => env('MINIO_ACCESS_KEY'),
+                'secret' => env('MINIO_SECRET_KEY'),
+                'region' => env('MINIO_REGION', 'us-east-1'),
+                'bucket' => env('MINIO_BUCKET', 'sima'),
+                'endpoint' => env('MINIO_ENDPOINT'),
+                'use_path_style_endpoint' => env('MINIO_USE_PATH_STYLE_ENDPOINT', true),
+                'root' => env('FORM_SUBMISSIONS_PREFIX', 'form_submissions'),
+                'throw' => true,
+                'report' => false,
+            ],
 
     ],
 

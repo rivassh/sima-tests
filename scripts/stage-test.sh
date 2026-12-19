@@ -87,6 +87,38 @@ else
   echo "Test 5: Unit tests - SKIPPED (no test runner found)"
 fi
 
+# Test 6: ProcessMaker health check
+# Strict (gate-failing) for ProcessMaker tasks; warn-only for other tasks,
+# so a stage without PM4 still passes non-PM work but PM work can no
+# longer go DONE while no ProcessMaker is running (2026-12-16 incident).
+echo "Test 6: ProcessMaker health check"
+PM_STRICT=""
+case "$TASK_ID" in
+  *processmaker*|*ProcessMaker*|*PROCESSMAKER*|task-wbs-002|task-wbs-074|TASK-002|TASK-074) PM_STRICT="--strict" ;;
+esac
+if [[ -f "artisan" ]] && command -v php >/dev/null 2>&1; then
+  if php artisan processmaker:health-check $PM_STRICT; then
+    echo "  PASS: ProcessMaker health check"
+  elif [[ -n "$PM_STRICT" ]]; then
+    echo "  FAIL: ProcessMaker health check (strict)"
+    FAILED=1
+  else
+    echo "  WARN: ProcessMaker health check failed (non-PM task, not gating)"
+  fi
+elif [[ -n "${PROCESSMAKER_BASE_URL:-}" ]]; then
+  HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "$PROCESSMAKER_BASE_URL/api/1.0/status" --max-time 10 || echo "000")
+  case "$HTTP_CODE" in
+    2*) echo "  PASS: ProcessMaker status endpoint returned $HTTP_CODE" ;;
+    *)
+      echo "  FAIL: ProcessMaker status endpoint returned $HTTP_CODE"
+      [[ -n "$PM_STRICT" ]] && FAILED=1
+      ;;
+  esac
+else
+  echo "  SKIPPED: no artisan/php and PROCESSMAKER_BASE_URL unset"
+  [[ -n "$PM_STRICT" ]] && FAILED=1
+fi
+
 echo "=== SIMA Stage Tests Complete ==="
 
 if [[ $FAILED -eq 0 ]]; then

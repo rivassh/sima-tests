@@ -34,6 +34,7 @@ class User extends Authenticatable
         'hire_date',
         'employment_type',
         'status',
+        'phone_number',
     ];
 
     protected $casts = [

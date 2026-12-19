@@ -601,10 +601,12 @@ class CandidateScreeningAgent
      */
     protected function persistAssessment(string $candidateId, array $assessmentData, string $jobTitle): string
     {
-        // Calculate overall score if not provided (fallback)
-        $technicalScore = $assessmentData['technical_score'] ?? 0;
-        $culturalScore = $assessmentData['cultural_score'] ?? 0;
-        $overallScore = $assessmentData['overall_score'] ?? ($technicalScore + $culturalScore) / 2;
+        // Validate/normalize LLM scores (task-wbs-022): clamp to [0,1],
+        // derive overall as the mean when absent/invalid.
+        $sanitized = ScreeningScoreValidator::sanitize($assessmentData);
+        $technicalScore = $sanitized['technical_score'];
+        $culturalScore = $sanitized['cultural_score'];
+        $overallScore = $sanitized['overall_score'];
 
         $assessment = CandidateAssessment::create([
             'id' => Str::uuid()->toString(),
@@ -613,8 +615,8 @@ class CandidateScreeningAgent
             'technical_score' => $technicalScore,
             'cultural_score' => $culturalScore,
             'overall_score' => $overallScore,
-            'reasoning' => $assessmentData['reasoning'] ?? $assessmentData['justification'] ?? [],
-            'shortlisted' => $assessmentData['shortlisted'] ?? false,
+            'reasoning' => $sanitized['reasoning'],
+            'shortlisted' => $sanitized['shortlisted'],
         ]);
 
         return $assessment->id;

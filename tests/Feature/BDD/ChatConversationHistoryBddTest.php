@@ -6,9 +6,7 @@ namespace Tests\Feature\BDD;
 
 use App\Modules\Chat\Models\ChatConversation;
 use App\Modules\Chat\Models\ChatMessage;
-use App\Models\User;
 use Illuminate\Support\Facades\Http;
-use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -23,12 +21,6 @@ use Tests\TestCase;
  */
 class ChatConversationHistoryBddTest extends TestCase
 {
-    protected function setUp(): void
-    {
-        parent::setUp();
-        Sanctum::actingAs(User::factory()->create());
-    }
-
     /** @return array<string,mixed> */
     private function llmReply(string $content = 'پاسخ آزمایشی'): array
     {

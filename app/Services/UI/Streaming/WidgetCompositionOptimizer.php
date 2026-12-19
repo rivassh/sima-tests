@@ -31,6 +31,9 @@ class WidgetCompositionOptimizer
     /** @var bool Enable caching */
     private bool $enableCache;
 
+    /** @var array<string, mixed> Merged configuration */
+    private array $config;
+
     public function __construct(UiRenderer $renderer, array $config = [])
     {
         $this->renderer = $renderer;

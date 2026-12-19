@@ -26,6 +26,38 @@ This repository is a Laravel 13 application with supporting services for Postgre
 
 Feature maturity varies by module. The supplementary documents below include an implementation inventory and point-in-time audit findings; verify them against the current code before relying on their status claims.
 
+## External Source Data I/O Contracts
+
+SIMA ingests data from external talent and job sources and persists normalized records to its own data stores. The following contracts define the boundaries between external providers and SIMA's internal storage.
+
+### Supported External Sources
+
+| Source | Type | Purpose | Protocol | Auth |
+|--------|------|---------|----------|------|
+| JobVision | Job-post API | Crawl job postings from employer API | HTTPS REST (POST) | Bearer token |
+| LinkedIn | Profile API | Candidate profile enrichment | HTTPS REST | `li_at` cookie |
+| Jobinja | Candidate API | Candidate search and listing | HTTPS REST (GET) | None (public endpoint) |
+
+### Data Flow
+
+```
+External API → Crawler Client → Normalizer → Collection Service → PostgreSQL
+                              ↑                                              ↓
+                              │                                          Chat/RAG
+                              │                                              ↑
+                              └───────────── Retrieval ← PromptBuilder ← LLM ┘
+```
+
+1. **Ingestion**: Crawler clients fetch raw data from external APIs. Each client handles authentication, pagination, and rate limiting.
+2. **Normalization**: Raw API responses are mapped to SIMA's canonical field schema (title, company, location, description, skills, experience, status, etc.).
+3. **Storage**: Normalized records are upserted into PostgreSQL tables (`job_posts`, `candidates`) keyed by `external_id` + `source`.
+4. **Retrieval**: Chat and search queries read from PostgreSQL via table-backed collections; results are ranked and passed to the LLM as context.
+5. **Response**: LLM answers are persisted in `chat_conversations` and `chat_messages`.
+
+### Source Contract Details
+
+See [`docs/external-source-data-contracts.md`](docs/external-source-data-contracts.md) for per-source input/output schemas, authentication requirements, error handling rules, and validation criteria.
+
 ## Stack
 
 - Laravel 13 / PHP 8.3
@@ -48,6 +80,42 @@ Feature maturity varies by module. The supplementary documents below include an 
 ### Quick start
 
 From the ســـیــمـا project root:
+
+## Documentation Structure
+
+The project documentation is organized in the `docs/` directory:
+
+```
+docs/
+├── README.md                      # This file (redirect)
+├── architecture/                  # Architecture documentation
+│   ├── overview.md               # System architecture overview
+│   ├── roadmap.md                # Performance and roadmap
+│   ├── outcome.md                # Project outcomes
+│   └── audits/                   # Architecture audit reports
+├── deployment/                    # Deployment guides
+│   └── guide.md                  # Deployment guide
+├── development/                   # Development guides
+│   ├── agents.md                 # Agent development guide
+│   ├── claude.md                 # Claude-specific setup
+│   └── ai-agent-configuration.md # AI/agent config overview
+├── testing/                       # Testing documentation
+│   ├── bdd/                      # BDD testing
+│   │   ├── scenarios.md          # BDD test scenarios
+│   │   ├── chat-scenarios.md     # Chat test scenarios
+│   │   └── issues-tracker.md     # BDD issues tracker
+│   ├── unit/                     # Unit testing
+│   └── quick-start.md            # Quick start QA tests
+├── planning/                      # Planning documents
+│   ├── todo.md                   # TODO list
+│   └── notes.md                  # Project notes
+├── guides/                        # How-to guides
+├── reports/                       # Project reports
+├── changelog.md                   # Project changelog
+└── legacy/                        # Historical documents
+```
+
+For detailed documentation, navigate to the appropriate directory above or visit the specific documentation files.
 
 ```bash
 cp .env.example .env
@@ -124,6 +192,7 @@ The PHPUnit configuration uses an in-memory SQLite database for automated tests 
 - [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) — deployment notes and operational guidance
 - [QUICK_START_QA_TESTS.md](QUICK_START_QA_TESTS.md) — browser-based QA checklist and smoke flows
 - [CHANGELOG.md](CHANGELOG.md) — notable project changes
+- [Project Timeline & Roadmap](docs/timeline.html) — HTML Gantt-style schedule with weekly ≤2h tasks, Review/QA/R&D cadence, and milestones M1–M3
 
 ## Contributing
 

@@ -2,11 +2,11 @@
 
 namespace App\Modules\HR\Services;
 
+use App\Models\User;
 use App\Modules\HR\Models\FormAssignment;
 use App\Modules\HR\Models\FormAssignmentFile;
 use App\Modules\HR\Models\FormSubmission;
 use App\Modules\HR\Models\PersonnelDocument;
-use App\Models\User;
 use App\Services\Integration\WorkflowAdapterInterface;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +29,46 @@ class FormSubmissionService
         ], [
             'status' => FormSubmission::STATUS_DRAFT,
         ]);
+    }
+
+    public function getOrCreateByPhone(string $phone, FormAssignment $assignment): FormSubmission
+    {
+        // Normalize to 98... format; also try 09... variant for users stored in
+        // local Iranian format (e.g. 09107870867).
+        $phone98 = $phone;
+        $phone09 = '0' . substr($phone98, 2);
+        $phonePlus = '+' . $phone98;
+
+        $submissionUserIds = FormSubmission::where('form_assignment_id', $assignment->id)->pluck('user_id');
+
+        $user = User::whereIn('phone_number', [$phone98, $phone09, $phonePlus])
+            ->where(function ($q) use ($assignment, $submissionUserIds) {
+                if ($assignment->assigned_to_type === FormAssignment::ASSIGNEE_USER) {
+                    $q->whereIn('id', $assignment->assigned_to_ids ?? [])
+                      ->orWhereIn('id', $submissionUserIds);
+                } else {
+                    $q->whereIn('id', $submissionUserIds);
+                }
+            })
+            ->first();
+
+        \Illuminate\Support\Facades\Log::info('getOrCreateByPhone', [
+            'phone98' => $phone98,
+            'phone09' => $phone09,
+            'assignment_id' => $assignment->id,
+            'assigned_to_type' => $assignment->assigned_to_type,
+            'assigned_to_ids' => $assignment->assigned_to_ids,
+            'submission_user_ids' => $submissionUserIds->all(),
+            'found_user_id' => $user?->id,
+        ]);
+
+        if (! $user) {
+            throw ValidationException::withMessages([
+                'phone' => 'This phone number is not authorized to access this form.',
+            ]);
+        }
+
+        return $this->getOrCreate($assignment, $user);
     }
 
     public function saveDraft(FormSubmission $submission, array $data): FormSubmission
@@ -96,7 +136,7 @@ class FormSubmissionService
     /**
      * Link a SIMA submission to a PM4 request/task.
      *
-     * @param array{pm4_request_id: string, pm4_task_id?: string|null, pm4_process_id?: string|null} $data
+     * @param  array{pm4_request_id: string, pm4_task_id?: string|null, pm4_process_id?: string|null}  $data
      */
     public function linkRequest(FormSubmission $submission, array $data): FormSubmission
     {
@@ -273,11 +313,13 @@ class FormSubmissionService
 
     public function uploadFile(FormSubmission $submission, string $checklistItemKey, UploadedFile $file, User $uploader): FormAssignmentFile
     {
-        $path = $file->store('form-submissions/'.$submission->id, 'local');
+        $disk = $this->fileDisk();
+        $path = $file->store((string) $submission->id, $disk);
 
         $record = $submission->files()->create([
             'checklist_item_key' => $checklistItemKey,
             'file_path' => $path,
+            'storage_disk' => $disk,
             'original_filename' => $file->getClientOriginalName(),
             'file_size' => $file->getSize() ?? 0,
             'mime_type' => $file->getClientMimeType(),
@@ -299,9 +341,10 @@ class FormSubmissionService
     {
         $submission = $file->submission;
         $key = $file->checklist_item_key;
+        $disk = Storage::disk($file->storage_disk ?: $this->fileDisk());
 
-        if (Storage::disk('local')->exists($file->file_path)) {
-            Storage::disk('local')->delete($file->file_path);
+        if ($disk->exists($file->file_path)) {
+            $disk->delete($file->file_path);
         }
 
         $file->delete();
@@ -389,7 +432,7 @@ class FormSubmissionService
                     'original_filename' => $file->original_filename,
                     'mime_type' => $file->mime_type,
                     'file_size' => $file->file_size,
-                    'storage_disk' => 'local',
+                    'storage_disk' => $file->storage_disk ?: $this->fileDisk(),
                     'storage_path' => $file->file_path,
                     'checksum' => $this->checksum($file),
                 ];
@@ -440,17 +483,24 @@ class FormSubmissionService
     protected function checksum(FormAssignmentFile $file): ?string
     {
         try {
-            $path = Storage::disk('local')->path($file->file_path);
+            $disk = Storage::disk($file->storage_disk ?: $this->fileDisk());
 
-            return is_file($path) ? hash_file('sha256', $path) : null;
+            return $disk->exists($file->file_path)
+                ? hash('sha256', $disk->get($file->file_path))
+                : null;
         } catch (\Throwable) {
             return null;
         }
     }
 
+    protected function fileDisk(): string
+    {
+        return 'form_submissions';
+    }
+
     /**
-     * @param array<string, mixed> $schema
-     * @param array<string, mixed> $data
+     * @param  array<string, mixed>  $schema
+     * @param  array<string, mixed>  $data
      */
     protected function validateRequiredFields(array $schema, array $data): void
     {

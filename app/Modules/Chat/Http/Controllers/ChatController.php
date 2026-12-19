@@ -7,6 +7,7 @@ use App\Jobs\JobVisionCrawlJob;
 use App\Models\Candidate;
 use App\Models\JobPost;
 use App\Modules\Chat\Contracts\CollectionRegistryInterface;
+use App\Modules\Chat\Contracts\StructuredResponse;
 use App\Modules\Chat\Http\Middleware\StreamGuardMiddleware;
 use App\Modules\Chat\Models\ChatConversation;
 use App\Modules\Chat\Models\ChatError;
@@ -18,6 +19,7 @@ use App\Modules\Chat\Services\CostBudgetGuard;
 use App\Modules\Chat\Services\FaqFallback;
 use App\Modules\Chat\Services\LanguageDetector;
 use App\Modules\Chat\Services\SecurityModerator;
+use App\Modules\Chat\Services\SseEventStream;
 use App\Modules\Chat\Services\StreamTimeout;
 use App\Modules\Chat\Services\StructuredOutputValidator;
 use App\Modules\HR\Models\Department;
@@ -168,6 +170,14 @@ class ChatController extends Controller
 
         $stream = $request->boolean('stream');
 
+        // Resolve the effective tool set once; every branch below reuses it
+        // instead of recomputing (registry lookups + allowlist building).
+        $resolvedTools = $this->chatService->resolveTools(
+            $validated['tools'] ?? null,
+            $this->resolveUserId($request),
+            $topicSlug
+        );
+
         if ($stream) {
             // Layer 1+2: Guard — validate request + rate limit before streaming.
             $guard = app(StreamGuardMiddleware::class);
@@ -211,11 +221,7 @@ class ChatController extends Controller
             // Layer 3: Timeout — wrap the generator with a hard deadline.
             $timeout = app(StreamTimeout::class);
 
-            $tools = $this->chatService->resolveTools(
-                $validated['tools'] ?? null,
-                $this->resolveUserId($request),
-                $topicSlug
-            );
+            $tools = $resolvedTools;
 
             try {
                 set_time_limit(180);
@@ -254,18 +260,27 @@ class ChatController extends Controller
                 $structuredValidator = app(StructuredOutputValidator::class);
                 $guardedStream = $structuredValidator->validate($guardedStream);
 
-                return response()->stream(function () use ($guardedStream) {
-                    foreach ($guardedStream as $event) {
-                        echo "event: {$event['event']}\n";
-                        echo 'data: '.json_encode($event['data'], JSON_UNESCAPED_UNICODE)."\n\n";
-                        if (ob_get_level() > 0) {
-                            ob_flush();
+                return response()->stream(function () use ($guardedStream, $conversationId, $messageUuid, $validated) {
+                    (new SseEventStream)->emit($guardedStream, function (\Throwable $e) use ($conversationId, $messageUuid, $validated): void {
+                        Log::error('Chat stream failed mid-flight', [
+                            'conversation_id' => $conversationId,
+                            'message_uuid' => $messageUuid,
+                            'model' => $validated['model'] ?? 'youse',
+                            'error' => $e->getMessage(),
+                        ]);
+
+                        try {
+                            $this->persistError($conversationId, $messageUuid, 'stream_error', $e->getMessage(), [
+                                'model' => $validated['model'] ?? 'youse',
+                            ]);
+                        } catch (\Throwable) {
+                            // Persistence must not prevent the client receiving the error/done pair.
                         }
-                        flush();
-                    }
+                    });
                 }, 200, [
                     'Content-Type' => 'text/event-stream',
                     'Cache-Control' => 'no-cache',
+                    'Connection' => 'keep-alive',
                     'X-Accel-Buffering' => 'no',
                 ]);
             } catch (\Throwable $e) {
@@ -279,7 +294,7 @@ class ChatController extends Controller
             }
         }
 
-        if (! empty($this->chatService->resolveTools($validated['tools'] ?? null, $this->resolveUserId($request), $topicSlug))) {
+        if (! empty($resolvedTools)) {
             // Layer 1+2: Guard — validate request + rate limit before streaming.
             $guard = app(StreamGuardMiddleware::class);
             $guard->validateRequest($request);
@@ -319,11 +334,7 @@ class ChatController extends Controller
                 return $this->streamErrorResponse($costError);
             }
 
-            $tools = $this->chatService->resolveTools(
-                $validated['tools'] ?? null,
-                $this->resolveUserId($request),
-                $topicSlug
-            );
+            $tools = $resolvedTools;
 
             if (empty($tools)) {
                 try {
@@ -350,8 +361,8 @@ class ChatController extends Controller
                 }
             }
 
-            try {
-                set_time_limit(180);
+                try {
+                    set_time_limit(180);
 
                 return $this->chatService->completeWithTools(
                     messages: $validated['messages'],
@@ -379,6 +390,43 @@ class ChatController extends Controller
             }
         }
 
+        // Reached only when no tools are resolved (the tools branch above
+        // returns for every other case). Apply the same pre-flight guard stack
+        // as the streaming and tools paths so the default non-streaming path is
+        // not a bypass for rate limiting, language, moderation, circuit
+        // breaking, or cost budgeting.
+        // Layer 1+2: Guard — validate request + rate limit.
+        $guard = app(StreamGuardMiddleware::class);
+        $guard->validateRequest($request);
+        $guard->rateLimit($request);
+
+        // Layer 5: Language detection — reject unsupported languages.
+        $langDetector = app(LanguageDetector::class);
+        $langError = $langDetector->enforce($request, ['persian', 'english', 'mixed']);
+        if ($langError !== null) {
+            return $this->streamErrorResponse($langError->getData());
+        }
+
+        // Layer 6: Security moderation — reject injection/PII/toxicity.
+        $securityModerator = app(SecurityModerator::class);
+        $securityModerator->enforce($request);
+
+        // Layer 4: Circuit breaker.
+        $breaker = app(CircuitBreaker::class);
+        if ($breaker->isOpen($validated['model'] ?? 'youse')) {
+            return $this->streamErrorResponse([
+                'error' => 'circuit_breaker_open',
+                'message' => 'Service temporarily unavailable. Please retry shortly.',
+            ]);
+        }
+
+        // Layer 9: Cost budget — reject if daily token limit exceeded.
+        $costGuard = app(CostBudgetGuard::class);
+        $costError = $costGuard->enforce($request);
+        if ($costError !== null) {
+            return $this->streamErrorResponse($costError);
+        }
+
         // Layer 7: FAQ fallback — return static answer if matched.
         $faqFallback = app(FaqFallback::class);
         $faqMatch = $faqFallback->match($request);
@@ -399,6 +447,11 @@ class ChatController extends Controller
             toolChoice: $validated['tool_choice'] ?? null,
             topicSlug: $topicSlug,
         );
+
+        // Record estimated token usage against the daily budget.
+        $costGuard->recordUsage($request, $costGuard->estimateTokens($request));
+
+        return $response;
     }
 
     /**
@@ -568,6 +621,8 @@ class ChatController extends Controller
         $lastSync = collect([
             Candidate::max('updated_at'),
             JobPost::max('updated_at'),
+            HRUser::max('updated_at'),
+            Department::max('updated_at'),
         ])->filter()->max();
 
         return response()->json([
@@ -652,7 +707,11 @@ class ChatController extends Controller
     {
         $userId = $this->resolveUserId($request);
 
+        // Eager-load per-conversation aggregates to avoid an N+1 (one COUNT and
+        // one MAX query per conversation).
         $conversations = ChatConversation::where('user_id', $userId)
+            ->withCount('messages')
+            ->withMax('messages', 'created_at')
             ->orderByDesc('id')
             ->limit((int) config('chat.history.max_turns', 20))
             ->get();
@@ -663,8 +722,8 @@ class ChatController extends Controller
                 'id' => (int) $conversation->id,
                 'slug_id' => $conversation->slug_id,
                 'title' => $conversation->title,
-                'message_count' => $conversation->messages()->count(),
-                'last_message_at' => $conversation->messages()->max('created_at'),
+                'message_count' => (int) $conversation->messages_count,
+                'last_message_at' => $conversation->messages_max_created_at,
                 'created_at' => $conversation->created_at?->toIso8601String(),
             ])->values(),
         ]);
@@ -714,14 +773,30 @@ class ChatController extends Controller
 
         // Access control: users can only read their own conversations.
         // Guest-created conversations (user_id is null) are readable by slug_id
-        // so a guest can reload their chat across page reloads; the slug_id is
-        // unguessable, so this does not expose other guests' conversations.
+        // so a guest can reload their chat across page reloads. When the
+        // conversation is bound to a guest_uuid, the caller must present the
+        // matching guest_uuid (query param or header) — this mirrors the
+        // resume path in DatabaseConversationRepository and stops one guest
+        // from reading another guest's thread by slug alone. Legacy guest
+        // conversations with a null guest_uuid remain readable by slug.
         if ($userId === null) {
             if ($conversation->user_id !== null) {
                 return response()->json([
                     'status' => 'error',
                     'message' => 'Conversation not found',
                 ], 404);
+            }
+
+            if ($conversation->guest_uuid !== null) {
+                $providedGuestUuid = $request->input('guest_uuid')
+                    ?? $request->header('X-Chat-Guest-Uuid');
+
+                if ($providedGuestUuid === null || (string) $providedGuestUuid !== (string) $conversation->guest_uuid) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'Conversation not found',
+                    ], 404);
+                }
             }
         } elseif ((string) $conversation->user_id !== $userId) {
             return response()->json([
@@ -730,10 +805,16 @@ class ChatController extends Controller
             ], 404);
         }
 
+        // Return the most recent turns (oldest-first) so a long conversation
+        // shows its latest messages rather than the first N. Ordering desc +
+        // limit + reverse mirrors DatabaseConversationRepository::recentMessages.
         $messages = $conversation->messages()
-            ->orderBy('created_at', 'asc')
+            ->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc')
             ->limit((int) config('chat.history.max_turns', 20))
-            ->get();
+            ->get()
+            ->reverse()
+            ->values();
 
         return response()->json([
             'status' => 'success',
@@ -770,7 +851,10 @@ class ChatController extends Controller
     {
         return response()->stream(function () use ($answer) {
             echo "event: assistant_message\n";
-            echo 'data: '.json_encode(['content' => $answer], JSON_UNESCAPED_UNICODE)."\n\n";
+            echo 'data: '.json_encode([
+                'content' => $answer,
+                'structured' => StructuredResponse::fromFinalAnswer($answer),
+            ], JSON_UNESCAPED_UNICODE)."\n\n";
             echo "event: done\n";
             echo "data: [DONE]\n\n";
         }, 200, [
@@ -848,7 +932,7 @@ class ChatController extends Controller
             messages: $validated['messages'],
             model: $validated['model'] ?? 'youse',
             collectionName: $validated['collection_id'],
-            topK: $validated['top_k'],
+            topK: $validated['top_k'] ?? 5,
             temperature: $validated['temperature'] ?? 0.3,
             maxTokens: $validated['max_tokens'] ?? config('llm.max_tokens'),
             conversationId: isset($validated['conversation_id']) ? (string) $validated['conversation_id'] : null,
@@ -978,7 +1062,7 @@ class ChatController extends Controller
     {
         $limit = 4000;
 
-        return array_map(function ($message) use ($limit) {
+        $messages = array_map(function ($message) use ($limit) {
             if (! is_array($message)) {
                 return $message;
             }
@@ -996,6 +1080,16 @@ class ChatController extends Controller
 
             return $message;
         }, array_slice($messages, 0, 50));
+
+        // Drop empty-content messages (e.g. the client's streaming assistant
+        // placeholder) so required-content validation does not reject the turn.
+        return array_values(array_filter($messages, static function ($message) {
+            if (! is_array($message) || ! array_key_exists('content', $message)) {
+                return true;
+            }
+
+            return trim((string) $message['content']) !== '';
+        }));
     }
 
     protected function resolveUserId(Request $request): ?string

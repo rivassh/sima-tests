@@ -30,6 +30,7 @@ Thumbs.db
 .ki*
 old
 *.har
+*.harl
 jobvision
 .local
 composer.lock
@@ -49,6 +50,10 @@ probe_llm.php
 seed_candidates.php
 seed_candidates2.php
 sima
+seed_*
+fix_*
 docker-compose.yml
 .ki*
 
+# Build-generated design tokens (substituted at npm run build time)
+resources/css/design-tokens.css

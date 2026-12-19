@@ -1,5 +1,6 @@
 <?php
 
+use App\Console\Kernel;
 use App\Http\Middleware\ApiVersion;
 use App\Http\Middleware\ApiVersionMiddleware;
 use App\Http\Middleware\EnsureOtpAuthenticated;
@@ -19,10 +20,14 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    ->withKernels()
     ->withCommands([
         // Module-scoped console commands (e.g. chat:index, chat:evaluate) live
         // outside app/Console/Commands so they ship with their module.
         dirname(__DIR__).'/app/Modules/Chat/Console/Commands',
+    ])
+    ->withSingletons([
+        \Illuminate\Contracts\Console\Kernel::class => Kernel::class,
     ])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
@@ -35,6 +40,17 @@ return Application::configure(basePath: dirname(__DIR__))
             'api.version' => ApiVersion::class,
             'securityHeaders' => SecurityHeadersMiddleware::class,
             'ensureOtp' => EnsureOtpAuthenticated::class,
+            'form.session' => \App\Http\Middleware\FormSessionMiddleware::class,
+        ]);
+
+        // Force URL generation to use APP_URL (for SSH tunnel without X-Forwarded headers)
+        $middleware->web(prepend: [
+            \App\Http\Middleware\ForceAppUrl::class,
+        ]);
+
+        // Force URL generation to use APP_URL (for SSH tunnel without X-Forwarded headers)
+        $middleware->web(prepend: [
+            \App\Http\Middleware\ForceAppUrl::class,
         ]);
 
         // The SPA (kanban board, chat) calls /api/v1/* with `credentials:

@@ -4,6 +4,7 @@ namespace App\Modules\Chat\Services;
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Config;
 
 /**
  * Layer — Cost/Budget Guard
@@ -13,6 +14,10 @@ use Illuminate\Http\Request;
  *
  * Budget keyed by user ID (authenticated) or IP (anonymous).
  * Uses Laravel Cache for cross-process sharing (Octane/multi-worker).
+ *
+ * Configuration (config/chat.php 'cost_guard' section):
+ *   - daily_limit: hard daily token limit per user/IP (default 100000)
+ *   - cost_per_1k_tokens: estimated cost per 1k tokens (default 0.002)
  */
 class CostBudgetGuard
 {
@@ -23,11 +28,12 @@ class CostBudgetGuard
     protected float $costPer1kTokens;
 
     public function __construct(
-        int $dailyLimit = self::DEFAULT_DAILY_LIMIT,
-        float $costPer1kTokens = self::DEFAULT_COST_PER_1K_TOKENS
+        ?int $dailyLimit = null,
+        ?float $costPer1kTokens = null
     ) {
-        $this->dailyLimit = $dailyLimit;
-        $this->costPer1kTokens = $costPer1kTokens;
+        $costGuardConfig = config('chat.cost_guard', []);
+        $this->dailyLimit = $dailyLimit ?? $costGuardConfig['daily_limit'] ?? self::DEFAULT_DAILY_LIMIT;
+        $this->costPer1kTokens = $costPer1kTokens ?? $costGuardConfig['cost_per_1k_tokens'] ?? self::DEFAULT_COST_PER_1K_TOKENS;
     }
 
     /**

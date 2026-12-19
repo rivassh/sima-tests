@@ -29,7 +29,11 @@ class ReasoningGuard
 
         if (! $isReasoning && in_array($userLang, ['persian', 'mixed'], true)) {
             $hasPersian = (bool) preg_match('/[\x{0600}-\x{06FF}\x{0750}-\x{077F}\x{FB50}-\x{FDFF}\x{FE70}-\x{FEFF}]/u', $content);
-            if (! $hasPersian && $content !== '' && preg_match($markerRegex, $content)) {
+            // English-only content for a Persian user that contains reasoning
+            // markers ANYWHERE (not only at the start) is leaked chain-of-thought
+            // (e.g. a mid-sentence fragment that the start-anchored check misses).
+            $markerAnywhere = '/(?:internal monologue|monologue|reasoning|analysis|thinking|the user asks|we need to|we have|i need to|let(?:\'|’)s (?:call|think|create|define|keep)|let me (?:analyze|think|check)|first,|now,|we should|this turn|the tool|step\s+\d+|phase\s+\d+|round\s+\d+|so we (?:must|should|need)|maybe we)/iu';
+            if (! $hasPersian && $content !== '' && preg_match($markerAnywhere, $content)) {
                 $isReasoning = true;
             }
         }

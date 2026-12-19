@@ -10,18 +10,25 @@ use Illuminate\Support\Facades\Log;
 
 class JobVisionApiClient
 {
-    private const string BASE_URI = 'https://employerapi.jobvision.ir/api/v1.0';
-
     private JobVisionTokenRepository $tokenRepository;
 
     private JobVisionTokenRefresher $tokenRefresher;
 
+    private string $baseUri;
+
     private int $batchSize = 10;
 
-    public function __construct(JobVisionTokenRepository $tokenRepository, JobVisionTokenRefresher $tokenRefresher)
-    {
+    public function __construct(
+        JobVisionTokenRepository $tokenRepository,
+        JobVisionTokenRefresher $tokenRefresher,
+        ?string $baseUri = null
+    ) {
         $this->tokenRepository = $tokenRepository;
         $this->tokenRefresher = $tokenRefresher;
+        $this->baseUri = rtrim(
+            $baseUri ?? config('services.jobvision.base_url', 'https://employerapi.jobvision.ir'),
+            '/'
+        );
     }
 
     /**
@@ -37,13 +44,13 @@ class JobVisionApiClient
         Log::info('getListOfJobPosts', []);
 
         try {
-            $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl(self::BASE_URI)
+            $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl($this->baseUri)
                 ->asJson()
                 ->withOptions(['verify' => true])
                 ->withHeaders($this->getDefaultHeaders($token))
                 ->timeout(30)
                 ->connectTimeout(10)
-                ->post('/JobPost/GetListOfJobPosts', []));
+                ->post('api/v1.0/JobPost/GetListOfJobPosts', []));
 
             if (! $response->successful()) {
                 Log::error('JobVision API returned non-success status', [
@@ -102,13 +109,13 @@ class JobVisionApiClient
         ]);
 
         try {
-            $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl(self::BASE_URI)
+            $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl($this->baseUri)
                 ->asJson()
                 ->withOptions(['verify' => true])
                 ->withHeaders($this->getDefaultHeaders($token))
                 ->timeout(30)
                 ->connectTimeout(10)
-                ->post('/JobPostApplication/GetFilteredApplicationsIds', json_decode($payload, true)));
+                ->post('api/v1.0/JobPostApplication/GetFilteredApplicationsIds', json_decode($payload, true)));
 
             if (! $response->successful()) {
                 Log::error('JobVision API returned non-success status', [
@@ -187,13 +194,13 @@ class JobVisionApiClient
             ]);
 
             try {
-                $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl(self::BASE_URI)
+                $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl($this->baseUri)
                     ->asJson()
                     ->withOptions(['verify' => true])
                     ->withHeaders($this->getDefaultHeaders($token))
                     ->timeout(60)
                     ->connectTimeout(10)
-                    ->post('/JobPostApplication/GetListOfApplicationsSummary', json_decode($payload, true)));
+                    ->post('api/v1.0/JobPostApplication/GetListOfApplicationsSummary', json_decode($payload, true)));
 
                 if (! $response->successful()) {
                     Log::error('JobVision API returned non-success status', [
@@ -245,13 +252,13 @@ class JobVisionApiClient
         ]);
 
         try {
-            $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl(self::BASE_URI)
+            $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl($this->baseUri)
                 ->asJson()
                 ->withOptions(['verify' => true])
                 ->withHeaders($this->getDefaultHeaders($token))
                 ->timeout(30)
                 ->connectTimeout(10)
-                ->get('/JobPostApplication/GetApplicationDetails2', [
+                ->get('api/v1.0/JobPostApplication/GetApplicationDetails2', [
                     'applicationId' => $applicationId,
                     'cvLang' => $cvLang,
                 ]));
@@ -305,13 +312,13 @@ class JobVisionApiClient
         ]);
 
         try {
-            $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl(self::BASE_URI)
+            $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl($this->baseUri)
                 ->asJson()
                 ->withOptions(['verify' => true])
                 ->withHeaders($this->getDefaultHeaders($token))
                 ->timeout(30)
                 ->connectTimeout(10)
-                ->post('/JobPostApplication/ViewCvFor3Seconds', [], [
+                ->post('api/v1.0/JobPostApplication/ViewCvFor3Seconds', [], [
                     'query' => [
                         'jobPostId' => $jobPostId,
                         'cvId' => $cvId,
@@ -362,12 +369,12 @@ class JobVisionApiClient
         Log::info('downloadPersonalCv', ['cvId' => $cvId]);
 
         try {
-            $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl(self::BASE_URI.'/v2.0')
+            $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl($this->baseUri)
                 ->withOptions(['verify' => true])
                 ->withHeaders($this->getDownloadHeaders($token))
                 ->timeout(60)
                 ->connectTimeout(10)
-                ->get('/Cv/DownloadPersonalCV', [
+                ->get('api/v2.0/Cv/DownloadPersonalCV', [
                     'cvId' => $cvId,
                 ]));
 
@@ -468,5 +475,126 @@ class JobVisionApiClient
             'User-Agent' => 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0',
             'Accept' => 'application/pdf',
         ];
+    }
+
+    /**
+     * Get all CV IDs from a talent pool folder.
+     *
+     * GET /folder/GetListOfFolderItems?folderId={folderId}&keyWord={keyWord}
+     *
+     * @param  int  $folderId  Folder ID (e.g., 126099 for talent pool)
+     * @param  string  $keyword  Search keyword (optional)
+     * @return array List of CV IDs
+     */
+    public function getFolderItems(int $folderId, string $keyword = ''): array
+    {
+        Log::info('getFolderItems', [
+            'folderId' => $folderId,
+        ]);
+
+        try {
+            $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl(self::BASE_URI)
+                ->asJson()
+                ->withOptions(['verify' => true])
+                ->withHeaders($this->getDefaultHeaders($token))
+                ->timeout(30)
+                ->connectTimeout(10)
+                ->get('/folder/GetListOfFolderItems', [
+                    'folderId' => $folderId,
+                    'keyWord' => $keyword,
+                ]));
+
+            if (! $response->successful()) {
+                Log::error('JobVision API returned non-success status', [
+                    'status_code' => $response->status(),
+                    'endpoint' => 'GetListOfFolderItems',
+                ]);
+                throw new \RuntimeException('JobVision API error: HTTP '.$response->status());
+            }
+
+            $data = json_decode($response->body(), true);
+
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                throw new \RuntimeException('Invalid JSON response from JobVision API');
+            }
+
+            // Response format: {"isSuccess": true, "statusCode": 200, "message": "...", "data": {"listOfFilteredCvIds": [...]}}
+            $cvIds = $data['data']['listOfFilteredCvIds'] ?? [];
+
+            if (! is_array($cvIds)) {
+                $cvIds = [];
+            }
+
+            $cvIds = array_values(array_filter($cvIds, 'is_int'));
+
+            // Rate limiting: sleep between 1.0 and 2.5 seconds
+            usleep(mt_rand(1000000, 2500000));
+
+            return $cvIds;
+        } catch (JobVisionTokenExpiredException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            Log::error('JobVision HTTP request failed (GetListOfFolderItems)', [
+                'error' => $e->getMessage(),
+            ]);
+            throw new \RuntimeException('Failed to fetch folder items', 0, $e);
+        }
+    }
+
+    /**
+     * Get CV summaries for a batch of CV IDs.
+     *
+     * POST /folder/GetListOfCvSummariesAndMetadata
+     * Payload: {"listOfCvIds": [...]}
+     *
+     * @param  array  $cvIds  List of CV IDs (max 50 recommended)
+     * @return array CV summaries
+     */
+    public function getCvSummaries(array $cvIds): array
+    {
+        Log::info('getCvSummaries', [
+            'count' => count($cvIds),
+        ]);
+
+        try {
+            $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl(self::BASE_URI)
+                ->asJson()
+                ->withOptions(['verify' => true])
+                ->withHeaders($this->getDefaultHeaders($token))
+                ->timeout(60)
+                ->connectTimeout(10)
+                ->post('/folder/GetListOfCvSummariesAndMetadata', [
+                    'listOfCvIds' => $cvIds,
+                ]));
+
+            if (! $response->successful()) {
+                Log::error('JobVision API returned non-success status', [
+                    'status_code' => $response->status(),
+                    'endpoint' => 'GetListOfCvSummariesAndMetadata',
+                ]);
+                throw new \RuntimeException('JobVision API error: HTTP '.$response->status());
+            }
+
+            $data = json_decode($response->body(), true);
+
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                throw new \RuntimeException('Invalid JSON response from JobVision API');
+            }
+
+            // Response format: {"isSuccess": true, "statusCode": 200, "message": "...", "data": {"listOfCvSummaries": [...]}}
+            $summaries = $data['data']['listOfCvSummaries'] ?? [];
+
+            // Rate limiting: sleep between 1.0 and 2.5 seconds
+            usleep(mt_rand(1000000, 2500000));
+
+            return $summaries;
+        } catch (JobVisionTokenExpiredException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            Log::error('JobVision HTTP request failed (GetListOfCvSummariesAndMetadata)', [
+                'error' => $e->getMessage(),
+            ]);
+            throw new \RuntimeException('Failed to fetch CV summaries', 0, $e);
+        }
     }
 }

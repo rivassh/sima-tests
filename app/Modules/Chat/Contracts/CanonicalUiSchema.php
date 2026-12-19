@@ -8,7 +8,7 @@ namespace App\Modules\Chat\Contracts;
  * Envelope returned by render_dynamic_ui:
  * {
  *   "schema_version": "1.0",
- *   "type": "table|card|form|chart",
+ *   "type": "table|card|form|chart|layout",
  *   "props": {"component": string, "title": string, "fields": array, "action": string?},
  *   "children": [ <canonical node>, ... ],
  *   "actions": [ {"name": string, "target": string?}, ... ],
@@ -22,7 +22,7 @@ final class CanonicalUiSchema
     public const VERSION = '1.0';
 
     /** @var array<int,string> */
-    public const TYPES = ['table', 'card', 'form', 'chart'];
+    public const TYPES = ['table', 'card', 'form', 'chart', 'layout'];
 
     /**
      * @param  array<string,mixed>  $toolPayload  legacy render_dynamic_ui payload
@@ -78,6 +78,9 @@ final class CanonicalUiSchema
             if (! is_string($title) || trim($title) === '') {
                 $errors[] = 'props.title is required and must be a non-empty string';
             }
+            if (isset($props['action']) && self::isDangerousUrl($props['action'])) {
+                $errors[] = 'props.action must not use a dangerous URL scheme (javascript:, data:, vbscript:)';
+            }
         }
         foreach (['children', 'actions'] as $key) {
             if (! array_key_exists($key, $node) || ! is_array($node[$key])) {
@@ -109,10 +112,38 @@ final class CanonicalUiSchema
                 if (! is_array($action) || ! is_string($action['name'] ?? null) || $action['name'] === '') {
                     $errors[] = "actions[$i].name is required";
                 }
+                if (is_array($action) && isset($action['target']) && self::isDangerousUrl($action['target'])) {
+                    $errors[] = "actions[$i].target must not use a dangerous URL scheme (javascript:, data:, vbscript:)";
+                }
             }
         }
 
         return $errors;
+    }
+
+    /**
+     * True when a widget action/target URL uses a script-bearing scheme.
+     * Browsers strip tabs/newlines/CRs and leading C0 controls before
+     * resolving the scheme, so detection removes them anywhere in the
+     * value (fail-closed: such a value is never rendered as a link).
+     *
+     * @param  mixed  $value
+     */
+    private static function isDangerousUrl(mixed $value): bool
+    {
+        if (! is_string($value) || trim($value) === '') {
+            return false;
+        }
+
+        $normalized = strtolower((string) preg_replace('/[\x00-\x20]/', '', $value));
+
+        foreach (['javascript:', 'data:', 'vbscript:'] as $scheme) {
+            if (str_starts_with($normalized, $scheme)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

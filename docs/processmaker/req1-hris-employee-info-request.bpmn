@@ -1,0 +1,275 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:pm="http://www.processmaker.com/schema/1.0"
+                  id="Definitions_hris_employee_info_request"
+                  targetNamespace="http://www.processmaker.com/schema/1.0"
+                  exporter="SIMA Process Specification"
+                  exporterVersion="1.0">
+
+  <bpmn:process id="hris_employee_info_request" isExecutable="true" pm:processKey="hris_employee_info_request" pm:category="HR">
+
+    <!-- Start Event -->
+    <bpmn:startEvent id="start_hris_request" name="Start HRIS Request">
+      <bpmn:extensionElements>
+        <pm:formFields/>
+      </bpmn:extensionElements>
+      <bpmn:outgoing>flow_start_to_validate</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <!-- Validate Input Data (Script Task) -->
+    <bpmn:scriptTask id="validate_input" name="Validate Input Data" scriptFormat="groovy">
+      <bpmn:extensionElements>
+        <pm:script><![CDATA[
+// Validate required fields
+def required = ['employee_id', 'national_id', 'first_name', 'last_name', 'birth_date', 'gender', 'phone', 'hire_date', 'department_id', 'position_id', 'contract_type', 'salary_base', 'form_submission_id']
+def errors = []
+required.each { field ->
+    if (!execution.getVariable(field)) {
+        errors.add("Missing required field: $field")
+    }
+}
+
+// Validate national_id (10 digits)
+if (execution.getVariable('national_id') &amp;&amp; !execution.getVariable('national_id').matches(/^\d{10}$/)) {
+    errors.add("National ID must be 10 digits")
+}
+
+// Validate phone (09XXXXXXXXX)
+if (execution.getVariable('phone') &amp;&amp; !execution.getVariable('phone').matches(/^09\d{9}$/)) {
+    errors.add("Phone must be in format 09XXXXXXXXX")
+}
+
+// Validate dates
+['birth_date', 'hire_date'].each { dateField ->
+    def val = execution.getVariable(dateField)
+    if (val &amp;&amp; !val.matches(/^\d{4}-\d{2}-\d{2}$/)) {
+        errors.add("$dateField must be in YYYY-MM-DD format")
+    }
+}
+
+// Validate gender
+if (execution.getVariable('gender') &amp;&amp; !['male', 'female'].contains(execution.getVariable('gender'))) {
+    errors.add("Gender must be 'male' or 'female'")
+}
+
+// Validate contract_type
+if (execution.getVariable('contract_type') &amp;&amp; !['permanent', 'contract', 'temporary', 'intern'].contains(execution.getVariable('contract_type'))) {
+    errors.add("Invalid contract_type")
+}
+
+// Validate marital_status if provided
+if (execution.getVariable('marital_status') &amp;&amp; !['single', 'married', 'divorced', 'widowed'].contains(execution.getVariable('marital_status'))) {
+    errors.add("Invalid marital_status")
+}
+
+execution.setVariable('validation_passed', errors.isEmpty())
+execution.setVariable('validation_errors', errors)
+        ]]></pm:script>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow_start_to_validate</bpmn:incoming>
+      <bpmn:outgoing>flow_validate_to_gateway</bpmn:outgoing>
+    </bpmn:scriptTask>
+
+    <!-- Exclusive Gateway: Validation Result -->
+    <bpmn:exclusiveGateway id="gateway_validation" name="Validation Passed?" default="flow_validation_failed">
+      <bpmn:incoming>flow_validate_to_gateway</bpmn:incoming>
+      <bpmn:outgoing>flow_validation_passed</bpmn:outgoing>
+      <bpmn:outgoing>flow_validation_failed</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- Sequence Flow: Validation Passed -->
+    <bpmn:sequenceFlow id="flow_validation_passed" sourceRef="gateway_validation" targetRef="hr_review">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+        <![CDATA[${validation_passed == true}]]>
+      </bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+
+    <!-- Sequence Flow: Validation Failed -->
+    <bpmn:sequenceFlow id="flow_validation_failed" sourceRef="gateway_validation" targetRef="return_to_submitter">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+        <![CDATA[${validation_passed != true}]]>
+      </bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+
+    <!-- HR Review &amp; Verify (User Task) -->
+    <bpmn:userTask id="hr_review" name="HR Review &amp; Verify Information" pm:assigneeGroup="hr_specialist" pm:dueDate="P2D">
+      <bpmn:extensionElements>
+        <pm:formFields>
+          <pm:formField id="hr_approved" type="boolean" label="Approved" required="true"/>
+          <pm:formField id="hr_comments" type="textarea" label="Comments" required="false"/>
+        </pm:formFields>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow_validation_passed</bpmn:incoming>
+      <bpmn:outgoing>flow_hr_review_to_gateway</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <!-- Exclusive Gateway: HR Decision -->
+    <bpmn:exclusiveGateway id="gateway_hr_decision" name="HR Approved?" default="flow_hr_rejected">
+      <bpmn:incoming>flow_hr_review_to_gateway</bpmn:incoming>
+      <bpmn:outgoing>flow_hr_approved</bpmn:outgoing>
+      <bpmn:outgoing>flow_hr_rejected</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:sequenceFlow id="flow_hr_approved" sourceRef="gateway_hr_decision" targetRef="create_hris_record">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+        <![CDATA[${hr_approved == true}]]>
+      </bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+
+    <bpmn:sequenceFlow id="flow_hr_rejected" sourceRef="gateway_hr_decision" targetRef="return_to_submitter">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+        <![CDATA[${hr_approved != true}]]>
+      </bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+
+    <!-- Create/Update Employee in HRIS (Service Task) -->
+    <bpmn:serviceTask id="create_hris_record" name="Create/Update Employee in HRIS" pm:connector="rest">
+      <bpmn:extensionElements>
+        <pm:connectorConfig>
+          <pm:method>POST</pm:method>
+          <pm:url>${hris_api_base_url}/employees</pm:url>
+          <pm:headers>
+            <pm:header key="Authorization" value="Bearer ${hris_api_token}"/>
+            <pm:header key="Content-Type" value="application/json"/>
+          </pm:headers>
+          <pm:body>
+{
+  "employee_id": "${employee_id}",
+  "national_id": "${national_id}",
+  "first_name": "${first_name}",
+  "last_name": "${last_name}",
+  "father_name": "${father_name}",
+  "birth_date": "${birth_date}",
+  "gender": "${gender}",
+  "marital_status": "${marital_status}",
+  "phone": "${phone}",
+  "email": "${email}",
+  "address": "${address}",
+  "education_level": "${education_level}",
+  "field_of_study": "${field_of_study}",
+  "university": "${university}",
+  "hire_date": "${hire_date}",
+  "department_id": "${department_id}",
+  "position_id": "${position_id}",
+  "manager_id": "${manager_id}",
+  "contract_type": "${contract_type}",
+  "salary_base": ${salary_base},
+  "insurance_number": "${insurance_number}",
+  "bank_account": "${bank_account}",
+  "bank_name": "${bank_name}",
+  "emergency_contact_name": "${emergency_contact_name}",
+  "emergency_contact_phone": "${emergency_contact_phone}"
+}
+          </pm:body>
+          <pm:responseMapping>
+            <pm:mapping source="$.id" target="hris_employee_id"/>
+            <pm:mapping source="$.status" target="hris_status"/>
+          </pm:responseMapping>
+        </pm:connectorConfig>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow_hr_approved</bpmn:incoming>
+      <bpmn:outgoing>flow_hris_to_manager</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <!-- Manager Approval (User Task) -->
+    <bpmn:userTask id="manager_approval" name="Manager Approval" pm:assignee="${manager_id}" pm:dueDate="P3D">
+      <bpmn:extensionElements>
+        <pm:formFields>
+          <pm:formField id="manager_approved" type="boolean" label="Approved" required="true"/>
+          <pm:formField id="manager_comments" type="textarea" label="Comments" required="false"/>
+        </pm:formFields>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow_hris_to_manager</bpmn:incoming>
+      <bpmn:outgoing>flow_manager_to_gateway</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <!-- Exclusive Gateway: Manager Decision -->
+    <bpmn:exclusiveGateway id="gateway_manager_decision" name="Manager Approved?" default="flow_manager_rejected">
+      <bpmn:incoming>flow_manager_to_gateway</bpmn:incoming>
+      <bpmn:outgoing>flow_manager_approved</bpmn:outgoing>
+      <bpmn:outgoing>flow_manager_rejected</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:sequenceFlow id="flow_manager_approved" sourceRef="gateway_manager_decision" targetRef="notify_payroll">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+        <![CDATA[${manager_approved == true}]]>
+      </bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+
+    <bpmn:sequenceFlow id="flow_manager_rejected" sourceRef="gateway_manager_decision" targetRef="return_to_submitter">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+        <![CDATA[${manager_approved != true}]]>
+      </bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+
+    <!-- Notify Payroll (Service Task) -->
+    <bpmn:serviceTask id="notify_payroll" name="Notify Payroll &amp; Benefits" pm:connector="rest">
+      <bpmn:extensionElements>
+        <pm:connectorConfig>
+          <pm:method>POST</pm:method>
+          <pm:url>${payroll_api_base_url}/employee-onboarded</pm:url>
+          <pm:headers>
+            <pm:header key="Authorization" value="Bearer ${payroll_api_token}"/>
+            <pm:header key="Content-Type" value="application/json"/>
+          </pm:headers>
+          <pm:body>
+{
+  "employee_id": "${employee_id}",
+  "hris_employee_id": "${hris_employee_id}",
+  "department_id": "${department_id}",
+  "position_id": "${position_id}",
+  "salary_base": ${salary_base},
+  "hire_date": "${hire_date}"
+}
+          </pm:body>
+        </pm:connectorConfig>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow_manager_approved</bpmn:incoming>
+      <bpmn:outgoing>flow_notify_to_end</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <!-- Return to Submitter (User Task) -->
+    <bpmn:userTask id="return_to_submitter" name="Return to Submitter" pm:assignee="${submitter_id}" pm:dueDate="P1D">
+      <bpmn:extensionElements>
+        <pm:formFields>
+          <pm:formField id="rejection_reason" type="textarea" label="Rejection Reason" required="true" readOnly="true"/>
+          <pm:formField id="submitter_acknowledged" type="boolean" label="Acknowledged" required="true"/>
+        </pm:formFields>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow_validation_failed</bpmn:incoming>
+      <bpmn:incoming>flow_hr_rejected</bpmn:incoming>
+      <bpmn:incoming>flow_manager_rejected</bpmn:incoming>
+      <bpmn:outgoing>flow_return_to_end</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <!-- End Events -->
+    <bpmn:endEvent id="end_completed" name="Process Completed">
+      <bpmn:incoming>flow_notify_to_end</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:endEvent id="end_rejected" name="Process Rejected">
+      <bpmn:incoming>flow_return_to_end</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- Sequence Flows -->
+    <bpmn:sequenceFlow id="flow_start_to_validate" sourceRef="start_hris_request" targetRef="validate_input"/>
+    <bpmn:sequenceFlow id="flow_validate_to_gateway" sourceRef="validate_input" targetRef="gateway_validation"/>
+    <bpmn:sequenceFlow id="flow_hr_review_to_gateway" sourceRef="hr_review" targetRef="gateway_hr_decision"/>
+    <bpmn:sequenceFlow id="flow_hris_to_manager" sourceRef="create_hris_record" targetRef="manager_approval"/>
+    <bpmn:sequenceFlow id="flow_manager_to_gateway" sourceRef="manager_approval" targetRef="gateway_manager_decision"/>
+    <bpmn:sequenceFlow id="flow_notify_to_end" sourceRef="notify_payroll" targetRef="end_completed"/>
+    <bpmn:sequenceFlow id="flow_return_to_end" sourceRef="return_to_submitter" targetRef="end_rejected"/>
+
+  </bpmn:process>
+
+  <!-- BPMN Diagram Interchange -->
+  <bpmndi:BPMNDiagram id="BPMNDiagram_hris_employee_info_request">
+    <bpmndi:BPMNPlane id="BPMNPlane_hris_employee_info_request" bpmnElement="hris_employee_info_request">
+      <!-- Diagram layout omitted for brevity - ProcessMaker will auto-layout on import -->
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+
+</bpmn:definitions>

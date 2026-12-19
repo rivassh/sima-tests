@@ -40,14 +40,15 @@ function selectTab(id) {
 
 <style scoped>
 .tabs-widget {
-    background: #fff;
+    font-family: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
+    background: var(--sima-surface);
     border-radius: 12px;
     overflow: hidden;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 1px 3px color-mix(in srgb, var(--sima-text), transparent 96%);
 }
 .tabs-list {
     display: flex;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid var(--sima-border);
 }
 .tab-button {
     padding: 0.75rem 1.5rem;
@@ -55,17 +56,17 @@ function selectTab(id) {
     background: transparent;
     cursor: pointer;
     font-size: 0.875rem;
-    color: #6b7280;
+    color: var(--sima-muted);
     transition: all 0.2s ease;
 }
 .tab-button:hover {
-    background: #f9fafb;
-    color: #374151;
+    background: color-mix(in srgb, var(--sima-brand), transparent 96%);
+    color: var(--sima-brand);
 }
 .tab-button.active {
-    border-bottom: 2px solid #ef4444;
-    color: #ef4444;
-    background: #fef2f2;
+    border-bottom: 2px solid var(--sima-brand);
+    color: var(--sima-brand);
+    background: var(--sima-brand-soft);
 }
 .tabs-content {
     padding: 1rem;

@@ -29,6 +29,7 @@ class Candidate extends Model
         'email',
         'phone',
         'location',
+        'city',
         'status',
         'board_status',
         'experience_years',
@@ -40,6 +41,7 @@ class Candidate extends Model
         'source_url',
         'hash',
         'document_id',
+        'resume_file',
         'raw_profile',
         'score',
     ];
@@ -54,10 +56,15 @@ class Candidate extends Model
     ];
 
     public const STATUS_APPLIED = 'applied';
+
     public const STATUS_REVIEWED = 'reviewed';
+
     public const STATUS_SHORTLISTED = 'shortlisted';
+
     public const STATUS_REJECTED = 'rejected';
+
     public const STATUS_HIRED = 'hired';
+
     public const STATUS_ARCHIVED = 'archived';
 
     public function assessments()
@@ -102,7 +109,7 @@ class Candidate extends Model
     public function addSkill(string $skill): void
     {
         $skills = $this->skills ?? [];
-        if (!in_array($skill, $skills, true)) {
+        if (! in_array($skill, $skills, true)) {
             $skills[] = $skill;
             $this->skills = $skills;
         }

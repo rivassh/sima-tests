@@ -72,7 +72,7 @@ class ChatController extends Controller
                 echo $this->formatSSE(json_encode([
                     'type' => 'error',
                     'message' => $e->getMessage(),
-                ], JSON_UNLCAPED_UNICODE) . "\n\n");
+                ], JSON_UNESCAPED_UNICODE) . "\n\n");
             }
         }, 200, [
             'Content-Type' => 'text/event-stream',

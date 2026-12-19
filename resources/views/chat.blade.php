@@ -5,21 +5,53 @@
 @push('styles')
 <style>
     :root {
-        --bg: #f8fafc;
-        --surface: #ffffff;
-        --border: #e2e8f0;
-        --text: #0f172a;
-        --muted: #64748b;
-        --brand: #4f46e5;
-        --brand-soft: #eef2ff;
-        --user: #4f46e5;
-        --assistant: #f1f5f9;
-        --error-bg: #fef2f2;
-        --error-border: #fecaca;
-        --error-text: #b91c1c;
-        --widget-bg: #fff;
-        --widget-border: #e2e8f0;
+        --bg: var(--color-surface);
+        --surface: var(--color-white);
+        --border: var(--color-border);
+        --text: var(--color-ink);
+        --muted: var(--color-muted);
+        --brand: var(--color-primary);
+        --brand-soft: var(--color-primary-bg);
+        --user: var(--color-primary);
+        --assistant: var(--color-surface-alt);
+        --error-bg: var(--color-danger-bg);
+        --error-border: var(--color-danger-soft);
+        --error-text: var(--color-danger);
+        --widget-bg: var(--color-white);
+        --widget-border: var(--color-border);
         --widget-shadow: 0 1px 3px rgba(0,0,0,0.06);
+
+        /* Design tokens (--sima-*) for generative UI widgets (task-wbs-042), mapped to shared tokens */
+        --sima-color-primary: var(--color-primary);
+        --sima-color-primary-soft: var(--color-primary-bg);
+        --sima-color-surface: var(--color-white);
+        --sima-color-border: var(--color-border);
+        --sima-color-text: var(--color-ink);
+        --sima-color-muted: var(--color-muted);
+        --sima-color-success: var(--color-success);
+        --sima-color-warning: var(--color-warning);
+        --sima-color-error: var(--color-danger);
+        --sima-radius-sm: 6px;
+        --sima-radius-md: 10px;
+        --sima-radius-lg: 14px;
+        --sima-radius-xl: 18px;
+        --sima-shadow-sm: 0 1px 2px rgba(0,0,0,0.04);
+        --sima-shadow-md: 0 4px 6px rgba(0,0,0,0.05);
+        --sima-shadow-lg: 0 10px 15px rgba(0,0,0,0.06);
+        --sima-spacing-xs: 0.25rem;
+        --sima-spacing-sm: 0.5rem;
+        --sima-spacing-md: 1rem;
+        --sima-spacing-lg: 1.5rem;
+        --sima-spacing-xl: 2rem;
+        --sima-font-size-xs: 0.72rem;
+        --sima-font-size-sm: 0.85rem;
+        --sima-font-size-base: 1rem;
+        --sima-font-size-lg: 1.1rem;
+        --sima-font-size-xl: 1.25rem;
+        --sima-font-weight-normal: 400;
+        --sima-font-weight-medium: 500;
+        --sima-font-weight-semibold: 600;
+        --sima-font-weight-bold: 700;
     }
 
     * { box-sizing: border-box; }
@@ -147,7 +179,7 @@
         border: 1px solid var(--border);
     }
 
-    .msg.user .bubble { background: var(--user); color: #fff; border-color: var(--user); }
+    .msg.user .bubble { background: var(--user); color: var(--color-white); border-color: var(--user); }
     .msg.assistant .bubble { background: var(--assistant); }
     .msg.error .bubble { background: var(--error-bg); border-color: var(--error-border); color: var(--error-text); position: relative; }
     .msg.progress .bubble {
@@ -602,10 +634,10 @@
         font-size: 0.8rem;
         color: var(--text);
     }
-    .msg .bubble.widget .screening-scores .score.technical { border-color: #3b82f6; color: #3b82f6; }
-    .msg .bubble.widget .screening-scores .score.cultural { border-color: #8b5cf6; color: #8b5cf6; }
-    .msg .bubble.widget .screening-scores .score.overall { border-color: #10b981; color: #10b981; font-weight: 600; }
-    .msg .bubble.widget .screening-scores .score.shortlisted { border-color: #f59e0b; color: #f59e0b; }
+    .msg .bubble.widget .screening-scores .score.technical { border-color: var(--color-info); color: var(--color-info); }
+    .msg .bubble.widget .screening-scores .score.cultural { border-color: var(--color-accent); color: var(--color-accent); }
+    .msg .bubble.widget .screening-scores .score.overall { border-color: var(--color-success); color: var(--color-success); font-weight: 600; }
+    .msg .bubble.widget .screening-scores .score.shortlisted { border-color: var(--color-warning); color: var(--color-warning); }
     .msg .bubble.widget .screening-reasoning-wrapper {
         padding: 1rem;
     }
@@ -702,8 +734,8 @@
     }
     .stat-chip .stat-value { font-weight: 700; color: var(--brand); }
     .stat-chip .stat-label { opacity: .8; }
-    .stat-chip.is-stale { border-color: #d97706; }
-    .stat-chip.is-stale .stat-label::after { content: ' •'; color: #d97706; }
+    .stat-chip.is-stale { border-color: var(--color-warning-dark); }
+    .stat-chip.is-stale .stat-label::after { content: ' •'; color: var(--color-warning-dark); }
     .sync-button { border-color: var(--brand) !important; font-weight: 600; }
 
     .composer { display: flex; gap: .75rem; align-items: flex-end; }
@@ -725,7 +757,7 @@
 
     .send {
         background: var(--brand);
-        color: #fff;
+        color: var(--color-white);
         border: none;
         border-radius: 14px;
         padding: 0 1.4rem;
@@ -797,9 +829,9 @@
         align-items: center;
         gap: .5rem;
         padding: .75rem 1rem;
-        background: #ecfdf5;
-        color: #166534;
-        border: 1px solid #bbf7d0;
+        background: var(--color-success-bg);
+        color: var(--color-success-dark);
+        border: 1px solid var(--color-success-soft);
         border-radius: 12px;
         box-shadow: 0 8px 24px rgba(15,23,42,.12);
         font-size: .9rem;
@@ -1535,7 +1567,7 @@
         let secondsLeft = 60;
         const timerEl = document.getElementById('otp-timer');
         timerEl.textContent = 'کد بین ۶۰ ثانیه دیگر منقضی می‌شود...';
-        timerEl.style.color = '#4f46e5';
+        timerEl.style.color = 'var(--color-primary)';
 
         const interval = setInterval(() => {
             secondsLeft--;
@@ -1543,7 +1575,7 @@
             if (secondsLeft <= 0) {
                 clearInterval(interval);
                 timerEl.textContent = 'کد منقضی شد. لطفاً دوباره ارسال کنید.';
-                timerEl.style.color = '#b91c1c';
+                timerEl.style.color = 'var(--color-danger)';
             }
         }, 1000);
     }
@@ -1665,8 +1697,8 @@
             bubble.textContent = content;
         }
 
-        // Add copy button for assistant messages
-        if (role === 'assistant') {
+        // Add copy button for assistant messages (skip for widgets)
+        if (role === 'assistant' && format !== 'widget') {
             const copyBtn = document.createElement('button');
             copyBtn.className = 'copy-btn';
             copyBtn.title = 'Copy to clipboard';
@@ -2225,6 +2257,21 @@
                 body = `<div class="screening-reasoning-wrapper">${inputsHtml}</div>`;
                 break;
             }
+            case 'layout': {
+                // Layout: grid of child cards, one per data item (task-wbs-042).
+                const items = Array.isArray(data) ? data : [];
+                const cards = items.map(item => {
+                    const rowsHtml = fields.map(f => {
+                        const key = typeof f === 'string' ? f : (f.key || f.label || '');
+                        const label = typeof f === 'string' ? f : (f.label || f.key || '');
+                        const value = item && typeof item === 'object' ? (item[key] ?? '') : '';
+                        return `<div class="detail-row"><strong>${esc(String(label))}</strong>: <span>${esc(String(value))}</span></div>`;
+                    }).join('');
+                    return `<div class="detail-content">${rowsHtml}</div>`;
+                }).join('');
+                body = `<div class="detail-content">${cards}</div>`;
+                break;
+            }
             case 'chart': {
                 body = `<div class="detail-text">نمودار: ${esc(String(title))}</div>`;
                 break;
@@ -2263,9 +2310,21 @@
         const esc = escapeHtml;
         const items = links.map(link => {
             const label = esc(String(link.label || link.url));
-            const url = esc(String(link.url));
-            if (CHAT_GENERATIVE_UI_ENABLED) {
-                return `<a href="${url}">${label}</a>`;
+            // task-wbs-071: scheme-allowlist + quote-escape URLs before
+            // interpolating into href="…". escapeHtml (textContent-based)
+            // does not escape `"` and blocks no scheme, so a tool/LLM
+            // controlled `javascript:` URL or `x" onclick="…` payload
+            // would otherwise become a clickable XSS link. Browsers
+            // strip tabs/newlines/controls inside the scheme, so the
+            // detection probe removes them too (fail-closed to <span>).
+            const rawUrl = String(link.url || '');
+            const schemeProbe = rawUrl.replace(/[\u0000-\u0020]/g, '').toLowerCase();
+            const isDangerousScheme = schemeProbe.startsWith('javascript:')
+                || schemeProbe.startsWith('data:')
+                || schemeProbe.startsWith('vbscript:');
+            const safeUrl = esc(rawUrl.replace(/"/g, '%22'));
+            if (CHAT_GENERATIVE_UI_ENABLED && !isDangerousScheme) {
+                return `<a href="${safeUrl}">${label}</a>`;
             }
             return `<span>${label}</span>`;
         }).join(' ');

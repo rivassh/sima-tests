@@ -13,7 +13,10 @@ return [
     * file manifest refs only.
     */
 
-    'base_url' => env('PROCESSMAKER_BASE_URL', 'http://10.1.14.95:83'),
+    // No hard-coded default host: a leftover dev IP here made stage silently
+    // point at a dead machine while tests stayed green. Set per environment
+    // (stage: http://10.1.170.43:<PM_PORT>, compose: http://processmaker-app:80).
+    'base_url' => env('PROCESSMAKER_BASE_URL'),
     'token' => env('PROCESSMAKER_TOKEN'),
 
     'timeout' => env('PROCESSMAKER_TIMEOUT', 15),
@@ -43,6 +46,13 @@ return [
      * future Keycloak-backed identity map (see Phase 4.4 of the plan).
      */
     'user_map' => (array) (json_decode((string) env('PROCESSMAKER_USER_MAP', '[]'), true) ?: []),
+
+    /**
+     * PM4 web entry URL pattern for opening requests directly in PM4 UI.
+     * {requestId} placeholder is replaced with the actual request id.
+     * Example: 'http://10.1.14.95:83/requests/{requestId}'
+     */
+    'web_entry_url' => env('PROCESSMAKER_WEB_ENTRY_URL', '{base_url}/requests/{requestId}'),
 
     'enabled' => env('PROCESSMAKER_ENABLED', false),
 
