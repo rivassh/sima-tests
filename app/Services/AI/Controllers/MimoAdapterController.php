@@ -2,10 +2,11 @@
 
 namespace App\Services\AI\Controllers;
 
-import Illuminate\Support\Facades\Auth;
-import Illuminate\Support\Facades\Route;
-import App\Services\AI\Adapters\MimoAdapterClient;
-import App\Services\AI\Contracts\LLMClientInterface;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
+use App\Services\AI\Adapters\MimoAdapterClient;
+use App\Services\AI\Contracts\LLMClientInterface;
+use App\Services\AI\Contracts\ResponseInterface;
 
 /**
  * Controller for managing LLM interactions via the modular-mimo-adapter gateway.
@@ -25,14 +26,14 @@ class MimoAdapterController extends Controller
      * @param string $model The model to use (defaults to LLM configuration)
      * @param float $temperature Temperature for text generation (default: 0.7)
      * @param int|null $maxTokens Maximum tokens to generate
-     * @return \Illuminate\Support\Collection ResponseInterface
+     * @return ResponseInterface
      */
     public function chatNonStreaming(
         array $messages,
         string $model = '',
         float $temperature = 0.7,
         ?int $maxTokens = null
-    ): \Illuminate\Support\Collection \ResponseInterface {
+    ): ResponseInterface {
         // Instantiate the adapter
         $adapter = new MimoAdapterClient();
 
@@ -63,9 +64,9 @@ class MimoAdapterController extends Controller
     /**
      * Health check for the Mimo adapter service.
      *
-     * @return \Illuminate\Support\Collection ResponseInterface
+     * @return ResponseInterface
      */
-    public function health(): \Illuminate\Support\Collection \ResponseInterface
+    public function health(): ResponseInterface
     {
         $adapter = new MimoAdapterClient();
         return $adapter->chatNonStreaming([]);

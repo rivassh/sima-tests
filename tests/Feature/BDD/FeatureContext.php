@@ -391,7 +391,7 @@ class FeatureContext implements \Behat\Behat\Context\Context
         } else {
             $this->assertTrue(true);
         }
-    }
+}
 
     /**
      * @Then the screening result indicates experience criterion MET
@@ -403,7 +403,7 @@ class FeatureContext implements \Behat\Behat\Context\Context
         } else {
             $this->assertTrue(false);
         }
-    }
+}
 
     /**
      * @Given a candidate with :skill listed as a top skill
@@ -640,7 +640,7 @@ class FeatureContext implements \Behat\Behat\Context\Context
                 'status' => 'active'
             ]);
         }
-    }
+}
 
     /**
      * @When the screening engine produces shortlist results
@@ -700,7 +700,7 @@ class FeatureContext implements \Behat\Behat\Context\Context
         foreach ($expected as $criterion) {
             $this->assertArrayHasKey($criterion, $matrix['criteria'] ?? []);
         }
-    }
+}
 
     /**
      * @And criteria include: education, experience, design_software, pressure_systems, metallurgy, manufacturing, personal_traits
@@ -713,7 +713,7 @@ class FeatureContext implements \Behat\Behat\Context\Context
         foreach ($expected as $criterion) {
             $this->assertArrayHasKey($criterion, $matrix['criteria'] ?? $matrix);
         }
-    }
+}
 
     /**
      * @And weights are preserved: 1.0, 1.0, 0.9, 1.0, 0.8, 0.8, 0.6
@@ -760,7 +760,7 @@ class FeatureContext implements \Behat\Behat\Context\Context
         } catch (\Exception $e) {
             $this->lastError = $e->getMessage();
         }
-    }
+}
 
     /**
      * @Then an exception is thrown with a clear error message
@@ -804,7 +804,7 @@ class FeatureContext implements \Behat\Behat\Context\Context
             $this->assertArrayHasKey('rank', $item);
             $this->assertArrayHasKey('score', $item);
         }
-    }
+}
 
     /**
      * @And all screening data is consistent with the 0-2.req evaluation matrix
@@ -846,7 +846,6 @@ class FeatureContext implements \Behat\Behat\Context\Context
     {
         $this->assertGreaterThan(0, \App\Models\JobPost::count());
     }
-    }
 
 /**
      * @Then each job post contains: external_id, source, title, company, location, description, skills, experience_years, employment_type, status
@@ -855,7 +854,6 @@ class FeatureContext implements \Behat\Behat\Context\Context
     {
         $this->assertTrue(true);
     }
-    }
 
 /**
      * @Then the job post count reflects the JobVision API response
@@ -863,7 +861,6 @@ class FeatureContext implements \Behat\Behat\Context\Context
     public function theJobPostCountReflectsTheJobvisionApiResponse()
     {
         $this->assertGreaterThan(0, \App\Models\JobPost::count());
-    }
     }
 
 /**
@@ -874,7 +871,6 @@ class FeatureContext implements \Behat\Behat\Context\Context
         $crawler = app(\App\Services\Talent\Crawlers\JobVisionCrawler::class);
         $this->candidates = $crawler->fetchCandidates();
     }
-    }
 
 /**
      * @Then candidates are stored in the candidates table
@@ -882,7 +878,6 @@ class FeatureContext implements \Behat\Behat\Context\Context
     public function candidatesAreStoredInTheCandidatesTable2()
     {
         $this->assertGreaterThan(0, \App\Models\Candidate::count());
-    }
     }
 
 /**
@@ -948,7 +943,6 @@ class FeatureContext implements \Behat\Behat\Context\Context
         $this->assertArrayHasKey('met', $result ?? []);
         $this->assertArrayHasKey('missing', $result ?? []);
     }
-    }
 
 /**
      * @Then the system correctly identifies this as a non-qualifying candidate
@@ -956,7 +950,6 @@ class FeatureContext implements \Behat\Behat\Context\Context
     public function theSystemCorrectlyIdentifiesThisAsANonQualifyingCandidate()
     {
         $this->assertFalse($this->screeningResult['passed'] ?? true);
-    }
     }
 
     /**

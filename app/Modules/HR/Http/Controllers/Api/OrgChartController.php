@@ -1,12 +1,12 @@
 <?php
 
-namespace App/modules/HR/Http/Controllers/API;
+namespace App\Modules\HR\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
 use App\Models\RBAC\User as RBACUser;
-use App/modules/HR\Models\User as HRUser;
-use App.modules\HR\Models\Department;
-use App.modules\HR\Models\EmployeeDocument;
+use App\Modules\HR\Models\User as HRUser;
+use App\Modules\HR\Models\Department;
+use App\Modules\HR\Models\EmployeeDocument;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;

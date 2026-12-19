@@ -198,7 +198,7 @@ class HeadcountForecastService
         $change = $currentForecast->headcount_forecast - $prevForecast->headcount_forecast;
 
         return [
-            'direction' => $change > 0 ? 'up' : $change < 0 ? 'down' : 'stable',
+            'direction' => $change > 0 ? 'up' : ($change < 0 ? 'down' : 'stable'),
             'change_rate' => $change,
             'confidence' => 'medium',
         ];
