@@ -44,7 +44,7 @@ Route::middleware('ensureOtp')->group(function () {
         })->name('hr.dashboard');
 
         Route::get('departments', function () {
-            return view('dashboard');
+            return view('hr.departments');
         })->name('hr.departments');
 
         Route::get('users', function () {

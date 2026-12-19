@@ -538,13 +538,13 @@ Status: NEEDS_REVIEW
 
 The following items were verified against the actual codebase and blackbox test suite. They do not invalidate QA_PASSED but must be tracked:
 
-| # | Plan Reference | Finding |
-|---|---------------|---------|
-| D1 | §12.1 | `GET /up` route not found in `routes/web.php` or `routes/ui/api.php`. Likely provided by an external package or missing. Verified `http://127.0.0.1:8089/up` returns 200 at runtime. |
-| D2 | §4.2.1 | Frontend `chat.blade.php:1014` sends to `/api/v2/chat/completions`, not `/api/v1/chat/completions`. Both v1 and v2 routes exist in `routes/ui/api.php`. Blackbox test uses `/api/v2/chat/completions`. |
-| D3 | §8.1.2 | `/hr/departments` route exists (`web.php:46`) but returns `view('dashboard')` (same as dashboard), not a dedicated departments view. |
-| D4 | §10.4.6 | "25+ permissions" count cannot be verified from route definitions alone; requires checking `config/permission.php` or the Permission seeder. |
-| D5 | §14 | Only 4 of ~60+ plan scenarios have blackbox coverage (`smoke.spec.ts` ×3 + `chat.spec.ts` ×1). UI/interaction scenarios in §5 (Generative UI), §6 (Security/Guardrails), §7 (ATS), §8.3-8.11 (HR API), §9 (Assessment), §10 (RBAC), §11 (Search/Audit), and most of §4 (chat variations) have no matching Playwright scenario. |
+| # | Plan Reference | Finding | Status |
+|---|---------------|---------|--------|
+| D1 | §12.1 | `GET /up` route not found in `routes/web.php` or `routes/ui/api.php` — it is Laravel's built-in health route configured via `health: '/up'` in `bootstrap/app.php:21`. Runtime verified: returns 200. | Resolved (not a bug) |
+| D2 | §4.2.1 | Frontend `chat.blade.php:1014` sends to `/api/v2/chat/completions`, not `/api/v1/chat/completions`. Both v1 and v2 routes exist in `routes/ui/api.php`. Blackbox test uses `/api/v2/chat/completions`. | Documented |
+| D3 | §8.1.2 | `/hr/departments` route returned `view('dashboard')` instead of a dedicated departments view. Fixed: created `resources/views/hr/departments.blade.php` and updated `routes/web.php` to return it. | Fixed |
+| D4 | §10.4.6 | "25+ permissions" count cannot be verified from route definitions alone; requires checking `config/permission.php` or the Permission seeder. | Open |
+| D5 | §14 | Only 4 of ~60+ plan scenarios have blackbox coverage (`smoke.spec.ts` ×3 + `chat.spec.ts` ×1). UI/interaction scenarios in §5 (Generative UI), §6 (Security/Guardrails), §7 (ATS), §8.3-8.11 (HR API), §9 (Assessment), §10 (RBAC), §11 (Search/Audit), and most of §4 (chat variations) have no matching Playwright scenario. | Open |
 
 
 ---
@@ -608,13 +608,11 @@ Before marking a task as QA_PASSED, the QA engineer must verify:
 
 ---
 
-**Document version:** 1.1  
+**Document version:** 1.2  
 **Last updated:** 2026-12-19  
 **Next review:** After blackbox test evidence is reviewed and QA_PASSED sign-off
 
-**Changes since v1.0:**
-- §14.1: Added note that `http://10.1.14.95` is not reachable from the test container; tests run against `http://127.0.0.1:8089`.
-- §14.2: Confirmed working `docker compose up tester` command (service renamed from `e2e` to `tester` to match plan).
-- §14.3: Evidence template updated with actual test file names, scenarios, and 4/4 pass result.
-- §14.4: Added verified discrepancies table (D1–D5) comparing plan against codebase.
-- Appendix A: Chat endpoint listed as `/api/v2/chat/completions` (frontend uses v2; v1 also available).
+**Changes since v1.1:**
+- §14.4: D1 resolved (`/up` is Laravel's built-in health route via `bootstrap/app.php:21`).
+- §14.4: D3 fixed — created `resources/views/hr/departments.blade.php`, updated `routes/web.php` to return it.
+- §14.4: Added "Status" column to discrepancies table (Resolved/Fixed/Open/Documented).
