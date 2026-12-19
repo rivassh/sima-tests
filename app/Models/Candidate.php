@@ -222,7 +222,6 @@ class Candidate extends Model
 
         return $labels[$status] ?? $status;
     }
-} 
 
     /**
      * Candidate card fields for kanban board display (task-wbs-026).
