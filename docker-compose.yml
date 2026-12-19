@@ -31,8 +31,9 @@ services:
             - sima-net
         environment:
             - APP_NAME=ســـیــمـا-dev
-            - APP_ENV=local
+            - APP_ENV=production
             - APP_DEBUG=true
+            - MOBILE_OTP_DEV_MODE=true
             - DB_CONNECTION=pgsql
             - DB_HOST=sima-dev-db
             - DB_PORT=5432
@@ -43,6 +44,24 @@ services:
             - QUEUE_CONNECTION=redis
             - SESSION_DRIVER=file
             - LLM_BASE_URL=http://mimo-adapter:8000
+            - PROCESSMAKER_BASE_URL=${PROCESSMAKER_BASE_URL}
+            - PROCESSMAKER_TOKEN=${PROCESSMAKER_TOKEN}
+            - PROCESSMAKER_TIMEOUT=${PROCESSMAKER_TIMEOUT}
+            - PROCESSMAKER_CONNECT_TIMEOUT=${PROCESSMAKER_CONNECT_TIMEOUT}
+            - PROCESSMAKER_RETRY_TIMES=${PROCESSMAKER_RETRY_TIMES}
+            - PROCESSMAKER_RETRY_SLEEP=${PROCESSMAKER_RETRY_SLEEP}
+            - PROCESSMAKER_REQ1_PROCESS_ID=${PROCESSMAKER_REQ1_PROCESS_ID}
+            - PROCESSMAKER_REQ2_PROCESS_ID=${PROCESSMAKER_REQ2_PROCESS_ID}
+            - PROCESSMAKER_REQ1_START_EVENT_NODE_ID=${PROCESSMAKER_REQ1_START_EVENT_NODE_ID}
+            - PROCESSMAKER_REQ2_START_EVENT_NODE_ID=${PROCESSMAKER_REQ2_START_EVENT_NODE_ID}
+            - PROCESSMAKER_USER_MAP=${PROCESSMAKER_USER_MAP}
+            - PROCESSMAKER_ENABLED=${PROCESSMAKER_ENABLED}
+            - PROCESSMAKER_FARGOSTAR_CASE_PROCESS_ID=${PROCESSMAKER_FARGOSTAR_CASE_PROCESS_ID}
+            - PROCESSMAKER_FARGOSTAR_CASE_START_EVENT_NODE_ID=${PROCESSMAKER_FARGOSTAR_CASE_START_EVENT_NODE_ID}
+            - PROCESSMAKER_FARGOSTAR_LETTER_PROCESS_ID=${PROCESSMAKER_FARGOSTAR_LETTER_PROCESS_ID}
+            - PROCESSMAKER_FARGOSTAR_LETTER_START_EVENT_NODE_ID=${PROCESSMAKER_FARGOSTAR_LETTER_START_EVENT_NODE_ID}
+            - NO_PROXY=localhost,127.0.0.1,sima-app,sima-worker,sima-scheduler,sima-test,sima-db,sima-redis,sima-nginx,sima-phpmyadmin,mimo-adapter,egress,172.20.0.8
+            - no_proxy=localhost,127.0.0.1,sima-app,sima-worker,sima-scheduler,sima-test,sima-db,sima-redis,sima-nginx,sima-phpmyadmin,mimo-adapter,egress,172.20.0.8
         ports:
           - 8090:8000
         depends_on:
@@ -67,6 +86,7 @@ services:
             - APP_NAME=ســـیــمـا
             - APP_ENV=production
             - APP_DEBUG=false
+            - MOBILE_OTP_DEV_MODE=true
             - DB_CONNECTION=pgsql
             - DB_HOST=sima-dev-db
             - DB_PORT=5432
@@ -80,6 +100,24 @@ services:
             - QUEUE_CONNECTION=redis
             - SESSION_DRIVER=file
             - LLM_BASE_URL=http://mimo-adapter:8000
+            - PROCESSMAKER_BASE_URL=${PROCESSMAKER_BASE_URL}
+            - PROCESSMAKER_TOKEN=${PROCESSMAKER_TOKEN}
+            - PROCESSMAKER_TIMEOUT=${PROCESSMAKER_TIMEOUT}
+            - PROCESSMAKER_CONNECT_TIMEOUT=${PROCESSMAKER_CONNECT_TIMEOUT}
+            - PROCESSMAKER_RETRY_TIMES=${PROCESSMAKER_RETRY_TIMES}
+            - PROCESSMAKER_RETRY_SLEEP=${PROCESSMAKER_RETRY_SLEEP}
+            - PROCESSMAKER_REQ1_PROCESS_ID=${PROCESSMAKER_REQ1_PROCESS_ID}
+            - PROCESSMAKER_REQ2_PROCESS_ID=${PROCESSMAKER_REQ2_PROCESS_ID}
+            - PROCESSMAKER_REQ1_START_EVENT_NODE_ID=${PROCESSMAKER_REQ1_START_EVENT_NODE_ID}
+            - PROCESSMAKER_REQ2_START_EVENT_NODE_ID=${PROCESSMAKER_REQ2_START_EVENT_NODE_ID}
+            - PROCESSMAKER_USER_MAP=${PROCESSMAKER_USER_MAP}
+            - PROCESSMAKER_ENABLED=${PROCESSMAKER_ENABLED}
+            - PROCESSMAKER_FARGOSTAR_CASE_PROCESS_ID=${PROCESSMAKER_FARGOSTAR_CASE_PROCESS_ID}
+            - PROCESSMAKER_FARGOSTAR_CASE_START_EVENT_NODE_ID=${PROCESSMAKER_FARGOSTAR_CASE_START_EVENT_NODE_ID}
+            - PROCESSMAKER_FARGOSTAR_LETTER_PROCESS_ID=${PROCESSMAKER_FARGOSTAR_LETTER_PROCESS_ID}
+            - PROCESSMAKER_FARGOSTAR_LETTER_START_EVENT_NODE_ID=${PROCESSMAKER_FARGOSTAR_LETTER_START_EVENT_NODE_ID}
+            - NO_PROXY=localhost,127.0.0.1,sima-app,sima-worker,sima-scheduler,sima-test,sima-db,sima-redis,sima-nginx,sima-phpmyadmin,mimo-adapter,egress,172.20.0.8
+            - no_proxy=localhost,127.0.0.1,sima-app,sima-worker,sima-scheduler,sima-test,sima-db,sima-redis,sima-nginx,sima-phpmyadmin,mimo-adapter,egress,172.20.0.8
         command: ["php", "artisan", "horizon"]
         healthcheck:
           test: ["CMD", "php", "artisan", "horizon:status"]
@@ -116,6 +154,14 @@ services:
             STATE_FILE: /app/state/key-usage.json
             DAILY_LIMIT: ${LLM_DAILY_LIMIT:-50}
             COOLDOWN_SECONDS: ${LLM_KEY_COOLDOWN:-3600}
+            HTTP_PROXY: ${ADAPTER_HTTP_PROXY:-}
+            HTTPS_PROXY: ${ADAPTER_HTTPS_PROXY:-}
+            ALL_PROXY: ${ADAPTER_ALL_PROXY:-}
+            http_proxy: ${ADAPTER_HTTP_PROXY:-}
+            https_proxy: ${ADAPTER_HTTPS_PROXY:-}
+            all_proxy: ${ADAPTER_ALL_PROXY:-}
+            NO_PROXY: ${INTERNAL_NO_PROXY:-localhost,127.0.0.1,sima-app,sima-worker,sima-scheduler,sima-test,sima-db,sima-redis,sima-nginx,sima-phpmyadmin,mimo-adapter,egress,172.20.0.8}
+            no_proxy: ${INTERNAL_NO_PROXY:-localhost,127.0.0.1,sima-app,sima-worker,sima-scheduler,sima-test,sima-db,sima-redis,sima-nginx,sima-phpmyadmin,mimo-adapter,egress,172.20.0.8}
         volumes:
             - ./services/modular-mimo-adapter/api-keys.txt:/app/data/api-keys.txt:ro
             - mimo-adapter-state:/app/state

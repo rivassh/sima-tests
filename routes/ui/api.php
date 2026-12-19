@@ -175,6 +175,12 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::post('form-submissions/{id}/reject', [FormSubmissionReviewController::class, 'reject']);
             Route::post('form-submissions/{id}/resync', [FormSubmissionReviewController::class, 'resync']);
 
+            // Fargostar case management (ProcessMaker-backed)
+            Route::get('fargostar/cases/{bucket}', [App\Modules\HR\Http\Controllers\API\FargostarCaseController::class, 'index'])
+                ->name('hr.fargostar.cases.api');
+            Route::post('fargostar/cases/{caseId}/complete', [App\Modules\HR\Http\Controllers\API\FargostarCaseController::class, 'complete'])
+                ->name('hr.fargostar.cases.complete');
+
             // Personnel document management (Req2)
             Route::get('form-assignments/{assignmentId}/documents', [MyFormsController::class, 'documents']);
             Route::post('form-assignments/{assignmentId}/documents', [MyFormsController::class, 'uploadDocument']);

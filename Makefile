@@ -26,7 +26,7 @@ e2e-build:
 # Usage: make e2e
 #        make e2e BASE_URL=http://127.0.0.1:8089
 e2e: e2e-build
-	docker compose -f blackbox-tests/sima-blackbox-tests/docker-compose.yml run --rm e2e
+	docker compose -f blackbox-tests/sima-blackbox-tests/docker-compose.yml run --rm tester
 
 # Open a shell in the app container.
 shell:

@@ -9,6 +9,7 @@
     $navItems = [
         ['label' => __('menu.dashboard', [], 'fa'), 'url' => route('hr.dashboard'), 'perm' => null, 'active' => 'hr.dashboard'],
         ['label' => __('menu.chat', [], 'fa'), 'url' => route('chat.show'), 'perm' => null, 'active' => 'chat.show'],
+        ['label' => __('menu.fargostar_cases', [], 'fa'), 'url' => route('hr.fargostar.cases', 'drafts'), 'perm' => 'hr.view', 'active' => 'hr.fargostar.cases'],
         ['label' => __('menu.admin_guardrails', [], 'fa'), 'url' => route('admin.guardrails.index'), 'perm' => 'admin.access', 'active' => 'admin.guardrails.index'],
         ['label' => __('menu.admin_topics', [], 'fa'), 'url' => route('admin.chat.topics.index'), 'perm' => 'admin.access', 'active' => 'admin.chat.topics.index'],
     ];

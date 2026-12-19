@@ -12,6 +12,7 @@
                 <a href="/hr/kanban" data-permission="hr.view">{{ __('menu.kanban', [], 'fa') }}</a>
                 <a href="/hr/inbox" data-permission="hr.view">{{ __('menu.inbox', [], 'fa') }}</a>
                 <a href="/hr/process-list" data-permission="hr.view">{{ __('menu.process_list', [], 'fa') }}</a>
+                <a href="{{ route('hr.fargostar.cases', 'drafts') }}" data-permission="hr.view">{{ __('menu.fargostar_cases', [], 'فراگستر - پرونده‌ها') }}</a>
             @endcan
             @can('admin.access')
                 <a href="/admin/guardrails" data-permission="admin.access">{{ __('menu.admin_guardrails', [], 'fa') }}</a>

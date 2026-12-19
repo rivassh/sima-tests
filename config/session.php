@@ -169,7 +169,16 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    'secure' => (function () {
+        $explicit = env('SESSION_SECURE_COOKIE');
+        if ($explicit !== '') {
+            return filter_var($explicit, FILTER_VALIDATE_BOOLEAN);
+        }
+        if (env('APP_FORCE_SCHEME') === 'https') {
+            return true;
+        }
+        return (string) Str::of(config('app.url'))->startsWith('https');
+    })(),
 
     /*
     |--------------------------------------------------------------------------

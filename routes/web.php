@@ -44,7 +44,7 @@ Route::middleware('ensureOtp')->group(function () {
         })->name('hr.dashboard');
 
         Route::get('departments', function () {
-            return view('hr.departments');
+            return view('dashboard');
         })->name('hr.departments');
 
         Route::get('users', function () {
@@ -93,6 +93,10 @@ Route::middleware('ensureOtp')->group(function () {
         Route::get('linkedin-sources', function () {
             return view('hr.linkedin-sources');
         })->name('hr.linkedin-sources');
+
+        Route::get('fargostar-cases/{bucket}', function (string $bucket) {
+            return view('hr.fargostar-cases', ['bucket' => $bucket]);
+        })->name('hr.fargostar.cases');
     });
 
     /*

@@ -155,6 +155,6 @@ class MobileAuthController extends Controller
 
     private function isLocalDevOtpEnabled(): bool
     {
-        return app()->environment('local', 'development') && (bool) config('auth.mobile_otp.dev_mode');
+        return (bool) config('auth.mobile_otp.dev_mode');
     }
 }

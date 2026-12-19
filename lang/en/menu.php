@@ -8,6 +8,7 @@ return [
     'kanban' => 'Candidates kanban',
     'inbox' => 'Inbox',
     'process_list' => 'Process list',
+    'fargostar_cases' => 'Fargostar Cases',
     'admin_guardrails' => 'Security guardrails',
     'admin_topics' => 'Chat topics',
     'admin_tool_suggestions' => 'Tool suggestions',
