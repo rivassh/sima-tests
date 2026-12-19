@@ -13,7 +13,7 @@ return new class extends Migration
             $table->foreignUuid('candidate_id')
                 ->constrained('candidates')
                 ->cascadeOnDelete();
-            $table->foreignUuid('job_post_id')->nullable()
+            $table->foreignId('job_post_id')->nullable()
                 ->constrained('job_posts')
                 ->nullOnDelete();
             $table->string('title')->index();
