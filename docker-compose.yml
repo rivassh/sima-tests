@@ -33,7 +33,6 @@ services:
             - APP_NAME=ســـیــمـا-dev
             - APP_ENV=local
             - APP_DEBUG=true
-            - APP_URL=https://dev.sima.adlr.ir
             - DB_CONNECTION=pgsql
             - DB_HOST=sima-dev-db
             - DB_PORT=5432
@@ -68,7 +67,6 @@ services:
             - APP_NAME=ســـیــمـا
             - APP_ENV=production
             - APP_DEBUG=false
-            - APP_URL=http://localhost
             - DB_CONNECTION=pgsql
             - DB_HOST=sima-dev-db
             - DB_PORT=5432
