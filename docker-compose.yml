@@ -74,6 +74,8 @@ services:
         image: sima-app:latest
         profiles: ["dev", "sima-core"]
         mem_limit: 256m
+        ports:
+          - 8000:8000
         restart: unless-stopped
         volumes:
             - './:/var/www/websites/sima:cached'
@@ -145,6 +147,8 @@ services:
             dockerfile: Dockerfile
         restart: unless-stopped
         mem_limit: 256m
+        ports:
+          - 8000:8000
         environment:
             PORT: 8000
             MODEL_NAME: ${LLM_DEFAULT_MODEL:-youse}

@@ -43,15 +43,14 @@ return Application::configure(basePath: dirname(__DIR__))
             'form.session' => \App\Http\Middleware\FormSessionMiddleware::class,
         ]);
 
-        // Force URL generation to use APP_URL (for SSH tunnel without X-Forwarded headers)
-        $middleware->web(prepend: [
-            \App\Http\Middleware\ForceAppUrl::class,
-        ]);
+        // Trust reverse proxies so HTTPS behind nginx is detected via X-Forwarded-Proto.
+        $middleware->trustProxies(
+            at: env('TRUSTED_PROXIES', '127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16'),
+        );
 
-        // Force URL generation to use APP_URL (for SSH tunnel without X-Forwarded headers)
-        $middleware->web(prepend: [
-            \App\Http\Middleware\ForceAppUrl::class,
-        ]);
+        // Force URL generation to use APP_URL / APP_FORCE_SCHEME. Simultaneous
+        // mode when APP_FORCE_SCHEME is empty (both http & https work).
+        $middleware->append(\App\Http\Middleware\ForceAppUrl::class);
 
         // The SPA (kanban board, chat) calls /api/v1/* with `credentials:
         // 'same-origin'` and relies on the web session cookie. Laravel's
