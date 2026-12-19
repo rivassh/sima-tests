@@ -24,7 +24,7 @@ return new class extends Migration
                 ->cascadeOnDelete();
             $table->string('from_stage', 32)->nullable();
             $table->string('to_stage', 32);
-            $table->foreignUuid('changed_by')
+            $table->foreignId('changed_by')
                 ->nullable()
                 ->constrained('users')
                 ->nullOnDelete();

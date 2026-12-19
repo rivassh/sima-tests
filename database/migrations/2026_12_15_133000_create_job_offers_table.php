@@ -28,7 +28,7 @@ return new class extends Migration
             $table->timestamp('sent_at')->nullable();
             $table->timestamp('responded_at')->nullable();
             $table->text('rejection_reason')->nullable();
-            $table->foreignUuid('created_by')->nullable()
+            $table->foreignId('created_by')->nullable()
                 ->constrained('users')
                 ->nullOnDelete();
             $table->timestamps();

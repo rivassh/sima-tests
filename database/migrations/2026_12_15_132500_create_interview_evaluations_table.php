@@ -13,7 +13,7 @@ return new class extends Migration
             $table->foreignUuid('interview_id')
                 ->constrained('interviews')
                 ->cascadeOnDelete();
-            $table->foreignUuid('interviewer_id')
+            $table->foreignId('interviewer_id')
                 ->constrained('users')
                 ->cascadeOnDelete();
             $table->integer('overall_rating')->unsigned()->index();

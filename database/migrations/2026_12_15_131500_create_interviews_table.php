@@ -26,7 +26,7 @@ return new class extends Migration
             $table->string('location')->nullable(); // physical address or video link
             $table->string('video_link')->nullable();
             $table->text('agenda')->nullable();
-            $table->foreignUuid('interviewer_id')->nullable()
+            $table->foreignId('interviewer_id')->nullable()
                 ->constrained('users')
                 ->nullOnDelete();
             $table->text('interviewer_notes')->nullable();
@@ -42,7 +42,7 @@ return new class extends Migration
             $table->foreignUuid('interview_id')
                 ->constrained('interviews')
                 ->cascadeOnDelete();
-            $table->foreignUuid('user_id')
+            $table->foreignId('user_id')
                 ->constrained('users')
                 ->cascadeOnDelete();
             $table->enum('role', ['interviewer', 'observer', 'hiring_manager'])->default('interviewer');
@@ -54,7 +54,7 @@ return new class extends Migration
 
         Schema::create('interviewer_availability', function (Blueprint $table) {
             $table->uuid('id')->primary();
-            $table->foreignUuid('user_id')
+            $table->foreignId('user_id')
                 ->constrained('users')
                 ->cascadeOnDelete();
             $table->date('date')->index();
