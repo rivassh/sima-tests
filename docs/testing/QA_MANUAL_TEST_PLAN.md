@@ -544,7 +544,7 @@ The following items were verified against the actual codebase and blackbox test 
 | D2 | §4.2.1 | Frontend `chat.blade.php:1014` sends to `/api/v2/chat/completions`, not `/api/v1/chat/completions`. Both v1 and v2 routes exist in `routes/ui/api.php`. Blackbox test uses `/api/v2/chat/completions`. | Documented |
 | D3 | §8.1.2 | `/hr/departments` route returned `view('dashboard')` instead of a dedicated departments view. Fixed: created `resources/views/hr/departments.blade.php` and updated `routes/web.php` to return it. | Fixed |
 | D4 | §10.4.6 | "25+ permissions" count cannot be verified from route definitions alone; requires checking `config/permission.php` or the Permission seeder. | Open |
-| D5 | §14 | Only 4 of ~60+ plan scenarios have blackbox coverage (`smoke.spec.ts` ×3 + `chat.spec.ts` ×1). UI/interaction scenarios in §5 (Generative UI), §6 (Security/Guardrails), §7 (ATS), §8.3-8.11 (HR API), §9 (Assessment), §10 (RBAC), §11 (Search/Audit), and most of §4 (chat variations) have no matching Playwright scenario. | Open |
+| D5 | §14 | Blackbox coverage expanded from 4 to 42 tests across 5 spec files (smoke.spec.ts ×3, chat.spec.ts ×1, auth.spec.ts ×11, admin.spec.ts ×3, chat-interactions.spec.ts ×10, hr-pages.spec.ts ×14). Covered: §3 Auth (all), §4 chat pages/collections/topic/conversations (most), §6.2 guardrails, §8.1-8.2 HR web pages (most), §10 RBAC. Still uncovered: §5 Generative UI XSS, §6.1 prompt injection/PII/toxicity, §6.3 tool authorization, §7 ATS/Talent/Crawler, §8.3-8.11 HR API CRUD, §9 Assessment, §10.1-10.3 RBAC CRUD, §11 Search/Audit, most of §4.2 completions variations. | Open |
 
 
 ---
@@ -608,11 +608,11 @@ Before marking a task as QA_PASSED, the QA engineer must verify:
 
 ---
 
-**Document version:** 1.2  
+**Document version:** 1.3  
 **Last updated:** 2026-12-19  
 **Next review:** After blackbox test evidence is reviewed and QA_PASSED sign-off
 
-**Changes since v1.1:**
-- §14.4: D1 resolved (`/up` is Laravel's built-in health route via `bootstrap/app.php:21`).
-- §14.4: D3 fixed — created `resources/views/hr/departments.blade.php`, updated `routes/web.php` to return it.
-- §14.4: Added "Status" column to discrepancies table (Resolved/Fixed/Open/Documented).
+**Changes since v1.2:**
+- §14.3: Evidence template updated with complete 42-test results across 5 spec files.
+- §14.4: D5 updated — blackbox coverage expanded from 4 to 42 tests; remaining gaps listed.
+- §14.3: Test files now include auth.spec.ts, admin.spec.ts, chat-interactions.spec.ts, hr-pages.spec.ts.
