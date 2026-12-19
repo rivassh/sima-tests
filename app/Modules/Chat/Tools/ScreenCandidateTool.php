@@ -2,7 +2,9 @@
 
 namespace App\Modules\Chat\Tools;
 
+use App\Jobs\ScreenCandidateJob;
 use App\Models\Candidate;
+use App\Models\ScreeningResult;
 use App\Modules\Chat\Contracts\ToolInterface;
 use App\Services\AI\Agents\CandidateScreeningAgent;
 use App\Services\AI\Contracts\LLMClientInterface;
@@ -124,6 +126,9 @@ class ScreenCandidateTool implements ToolInterface
             ];
         }
 
+        // Approved-fields allowlist (task-wbs-016/021): strip unapproved keys.
+        $jobRequirements = CandidatesTool::filterApprovedRequirements($jobRequirements);
+
         // Load candidate from database
         $candidate = Candidate::find($candidateId);
 
@@ -148,6 +153,43 @@ class ScreenCandidateTool implements ToolInterface
         ];
 
         try {
+            // Async pipeline path (task-wbs-021): dispatch to queue with the
+            // real LLM client; result polled via ScreeningResult job id.
+            if (config('llm.screening.async', false)) {
+                $screeningResult = ScreeningResult::create([
+                    'id' => ScreeningResult::generateId(),
+                    'source' => $source,
+                    'external_id' => (string) ($candidate->external_id ?? ''),
+                    'full_name' => (string) ($candidate->full_name ?? ''),
+                    'status' => ScreeningResult::STATUS_PENDING,
+                ]);
+
+                try {
+                    ScreenCandidateJob::dispatch($payload, $screeningResult->id)
+                        ->onQueue((string) config('llm.screening.queue', 'default'));
+                } catch (\Throwable $dispatchError) {
+                    $screeningResult->update([
+                        'status' => ScreeningResult::STATUS_FAILED,
+                        'error_message' => $dispatchError->getMessage(),
+                    ]);
+
+                    return [
+                        'success' => false,
+                        'error' => 'Screening job dispatch failed: '.$dispatchError->getMessage(),
+                        'candidate_id' => $candidateId,
+                        'job_id' => $screeningResult->id,
+                    ];
+                }
+
+                return [
+                    'success' => true,
+                    'queued' => true,
+                    'candidate_id' => $candidateId,
+                    'job_id' => $screeningResult->id,
+                    'status' => ScreeningResult::STATUS_PENDING,
+                ];
+            }
+
             $result = $this->agent->screen($payload);
 
             return [

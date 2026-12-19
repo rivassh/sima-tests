@@ -65,6 +65,24 @@ class ProfileIngestionPipelineTest extends TestCase
         $this->assertSame(1, Candidate::where('external_id', 'jv_98234')->count());
     }
 
+    public function testCrossSourceLinkedinMatchUpdatesInsteadOfDuplicating(): void
+    {
+        $pipeline = app(ProfileIngestionPipeline::class);
+
+        $pipeline->ingest('jobvision', $this->jobVisionPayload());
+
+        $second = $pipeline->ingest('linkedin', [
+            'linkedin_url' => 'https://www.linkedin.com/in/JohnDoe/',
+            'full_name' => 'John Doe',
+            'skills' => ['PHP'],
+        ]);
+
+        $this->assertSame(0, $second['ingested']);
+        $this->assertSame(1, $second['updated']);
+        $this->assertSame('jobvision', $second['items'][0]['matched_source'] ?? null);
+        $this->assertSame(1, Candidate::count());
+    }
+
     public function testChangedPayloadUpdatesTheExistingCandidate(): void
     {
         $pipeline = app(ProfileIngestionPipeline::class);

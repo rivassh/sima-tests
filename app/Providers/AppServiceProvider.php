@@ -99,7 +99,7 @@ class AppServiceProvider extends ServiceProvider
         // optimize (which runs config:cache internally in the same process) since
         // those commands boot a fresh app and try to serialize all config values.
         $argv = $_SERVER['argv'] ?? [];
-        if (! in_array('config:cache', $argv, true) && ! in_array('optimize', $argv, true)) {
+        if (! in_array('config:cache', $argv, true) && ! in_array('optimize', $argv, true) && class_exists(ReflectionAnalyser::class)) {
             config([
                 'l5-swagger.defaults.scanOptions.analyser' => new ReflectionAnalyser([
                     new AttributeAnnotationFactory(),

@@ -2,9 +2,13 @@
 
 namespace App\Models;
 
+use App\Services\Talent\Pipeline\CandidatePipeline;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Notifications\Notifiable;
+use InvalidArgumentException;
+use Illuminate\Support\Str;
 
 class Candidate extends Model
 {
@@ -25,7 +29,6 @@ class Candidate extends Model
         'email',
         'phone',
         'location',
-        'city',
         'status',
         'board_status',
         'experience_years',
@@ -38,6 +41,7 @@ class Candidate extends Model
         'hash',
         'document_id',
         'raw_profile',
+        'score',
     ];
 
     protected $casts = [
@@ -50,20 +54,25 @@ class Candidate extends Model
     ];
 
     public const STATUS_APPLIED = 'applied';
-
     public const STATUS_REVIEWED = 'reviewed';
-
     public const STATUS_SHORTLISTED = 'shortlisted';
-
     public const STATUS_REJECTED = 'rejected';
-
     public const STATUS_HIRED = 'hired';
-
     public const STATUS_ARCHIVED = 'archived';
 
     public function assessments()
     {
         return $this->hasMany(CandidateAssessment::class);
+    }
+
+    /**
+     * Pipeline stage change history, newest first (task-wbs-024).
+     */
+    public function stageHistories(): HasMany
+    {
+        return $this->hasMany(CandidateStageHistory::class, 'candidate_id')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
     }
 
     /**
@@ -75,6 +84,16 @@ class Candidate extends Model
         return $this->belongsTo(JobPost::class, 'job_post_id');
     }
 
+    public function interviews()
+    {
+        return $this->hasMany(Interview::class, 'candidate_id');
+    }
+
+    public function jobOffers()
+    {
+        return $this->hasMany(JobOffer::class, 'candidate_id');
+    }
+
     public function hasSkill(string $skill): bool
     {
         return in_array(strtolower($skill), array_map('strtolower', $this->skills ?? []), true);
@@ -83,7 +102,7 @@ class Candidate extends Model
     public function addSkill(string $skill): void
     {
         $skills = $this->skills ?? [];
-        if (! in_array($skill, $skills, true)) {
+        if (!in_array($skill, $skills, true)) {
             $skills[] = $skill;
             $this->skills = $skills;
         }
@@ -94,18 +113,76 @@ class Candidate extends Model
         return in_array($this->status, $statuses, true);
     }
 
+    /**
+     * Backwards-compatible status setter (legacy callers).
+     *
+     * Invalid stage values are silently ignored (previous behaviour);
+     * valid changes are delegated to {@see self::transitionTo()} so they
+     * are recorded in the stage history. Illegal transitions out of
+     * terminal stages are also ignored here — use transitionTo() when
+     * the caller needs strict validation.
+     */
     public function updateStatus(string $status): void
     {
-        if (in_array($status, [
-            self::STATUS_APPLIED,
-            self::STATUS_REVIEWED,
-            self::STATUS_SHORTLISTED,
-            self::STATUS_REJECTED,
-            self::STATUS_HIRED,
-            self::STATUS_ARCHIVED,
-        ], true)) {
-            $this->status = $status;
+        if (! CandidatePipeline::isValid($status)) {
+            return;
         }
+
+        $current = is_string($this->status) && $this->status !== '' ? $this->status : self::STATUS_APPLIED;
+
+        if ($current === $status || ! CandidatePipeline::canTransition($current, $status)) {
+            return;
+        }
+
+        $this->transitionTo($status);
+    }
+
+    /**
+     * Strictly transition the candidate to another pipeline stage and
+     * record the change in {@see self::stageHistories()}.
+     *
+     * @param  string|null  $changedBy  Acting user uuid, null for system moves.
+     * @return bool True when the stage actually changed; false for a no-op (same stage).
+     *
+     * @throws InvalidArgumentException For unknown stages or transitions out of terminal stages.
+     */
+    public function transitionTo(string $stage, ?string $changedBy = null, ?string $reason = null): bool
+    {
+        if (! CandidatePipeline::isValid($stage)) {
+            throw new InvalidArgumentException("Unknown candidate pipeline stage: {$stage}");
+        }
+
+        $current = is_string($this->status) && $this->status !== '' ? $this->status : null;
+
+        if ($current === $stage) {
+            return false;
+        }
+
+        if ($current !== null && ! CandidatePipeline::canTransition($current, $stage)) {
+            throw new InvalidArgumentException(
+                "Cannot transition candidate from terminal stage {$current} to {$stage}"
+            );
+        }
+
+        $this->status = $stage;
+        $this->save();
+        $this->recordStageHistory($current, $stage, $changedBy, $reason);
+
+        return true;
+    }
+
+    /**
+     * Append one stage-history row for this candidate.
+     */
+    public function recordStageHistory(?string $fromStage, string $toStage, ?string $changedBy = null, ?string $reason = null): CandidateStageHistory
+    {
+        return $this->stageHistories()->create([
+            'id' => (string) Str::uuid(),
+            'from_stage' => $fromStage,
+            'to_stage' => $toStage,
+            'changed_by' => $changedBy,
+            'reason' => $reason,
+        ]);
     }
 
     /**
@@ -144,5 +221,29 @@ class Candidate extends Model
         ];
 
         return $labels[$status] ?? $status;
+    }
+
+    /**
+     * Candidate card fields for kanban board display (task-wbs-026).
+     *
+     * Returns: name, up to 3 skills, experience_years, score, education summary.
+     */
+    public function cardFields(): array
+    {
+        $skills = is_array($this->skills) ? $this->skills : [];
+        $topSkills = array_slice($skills, 0, 3);
+
+        return [
+            'id' => $this->id,
+            'name' => $this->full_name,
+            'skills' => $topSkills,
+            'experience_years' => (int) $this->experience_years,
+            'score' => $this->score ?? null,
+            'education_level' => $this->education_level,
+            'location' => $this->location,
+            'status' => $this->status,
+            'board_status' => $this->resolvedBoardStatus(),
+            'board_status_label' => self::boardLabelForStatus($this->resolvedBoardStatus()),
+        ];
     }
 }

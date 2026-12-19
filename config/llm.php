@@ -53,4 +53,12 @@ return [
     // Daily request limit per key
     'daily_limit' => env('LLM_DAILY_LIMIT', 50),
 
+    // Screening agent pipeline (task-wbs-021): when async, screen_candidate
+    // dispatches ScreenCandidateJob (real LLM via LLMClientInterface ->
+    // MimoAdapterClient) instead of running inline in the chat request.
+    'screening' => [
+        'async' => env('SCREENING_ASYNC', false),
+        'queue' => env('SCREENING_QUEUE', 'default'),
+    ],
+
 ];

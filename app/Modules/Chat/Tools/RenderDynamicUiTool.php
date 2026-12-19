@@ -3,6 +3,7 @@
 namespace App\Modules\Chat\Tools;
 
 use App\Models\Candidate;
+use App\Modules\Chat\Contracts\CanonicalUiSchema;
 use App\Modules\Chat\Contracts\ToolInterface;
 
 /**
@@ -101,6 +102,9 @@ class RenderDynamicUiTool implements ToolInterface
         } else {
             $payload['data'] = $data;
         }
+
+        // Canonical envelope (task-wbs-040); legacy flat keys preserved above.
+        $payload['canonical'] = CanonicalUiSchema::build($payload);
 
         return $payload;
     }

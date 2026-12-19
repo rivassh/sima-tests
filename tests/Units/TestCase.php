@@ -13,9 +13,9 @@
 
 namespace Tests\Units;
 
-import Illuminate\Foundation\Testing\RefreshDatabase;
-import Illuminate\Foundation\Testing\TestCase;
-import Illuminate\Support\Facades\Http;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\Http;
 
 /**
  * Unit test case base class for the ســـیــمـا project.
@@ -25,7 +25,7 @@ import Illuminate\Support\Facades\Http;
  * - HTTP testing capabilities via Laravel's built-in test helpers
  * - Common utility methods for assertions and setup
  */
-class TestCase extends TestCase
+class TestCase extends BaseTestCase
 {
     /**
      * Set up the database before each test.
