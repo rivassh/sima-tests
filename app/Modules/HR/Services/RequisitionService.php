@@ -50,7 +50,7 @@ class RequisitionService
             return false;
         }
 
-        DB::transaction(function () use ($requisition, $approvalStep, $decision, $comments) => {
+        DB::transaction(function () use ($requisition, $approvalStep, $decision, $comments) {
             if ($decision === 'approve') {
                 $approvalStep->update([
                     'status' => RequisitionApprovalStep::STATUS_APPROVED,

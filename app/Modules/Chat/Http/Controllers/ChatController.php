@@ -7,6 +7,7 @@ use App\Jobs\JobVisionCrawlJob;
 use App\Models\Candidate;
 use App\Models\JobPost;
 use App\Modules\Chat\Contracts\CollectionRegistryInterface;
+use App\Modules\Chat\Contracts\StructuredResponse;
 use App\Modules\Chat\Http\Middleware\StreamGuardMiddleware;
 use App\Modules\Chat\Models\ChatConversation;
 use App\Modules\Chat\Models\ChatError;
@@ -18,6 +19,7 @@ use App\Modules\Chat\Services\CostBudgetGuard;
 use App\Modules\Chat\Services\FaqFallback;
 use App\Modules\Chat\Services\LanguageDetector;
 use App\Modules\Chat\Services\SecurityModerator;
+use App\Modules\Chat\Services\SseEventStream;
 use App\Modules\Chat\Services\StreamTimeout;
 use App\Modules\Chat\Services\StructuredOutputValidator;
 use App\Modules\HR\Models\Department;
@@ -258,21 +260,27 @@ class ChatController extends Controller
                 $structuredValidator = app(StructuredOutputValidator::class);
                 $guardedStream = $structuredValidator->validate($guardedStream);
 
-                // Record estimated token usage against the daily budget.
-                $costGuard->recordUsage($request, $costGuard->estimateTokens($request));
+                return response()->stream(function () use ($guardedStream, $conversationId, $messageUuid, $validated) {
+                    (new SseEventStream)->emit($guardedStream, function (\Throwable $e) use ($conversationId, $messageUuid, $validated): void {
+                        Log::error('Chat stream failed mid-flight', [
+                            'conversation_id' => $conversationId,
+                            'message_uuid' => $messageUuid,
+                            'model' => $validated['model'] ?? 'youse',
+                            'error' => $e->getMessage(),
+                        ]);
 
-                return response()->stream(function () use ($guardedStream) {
-                    foreach ($guardedStream as $event) {
-                        echo "event: {$event['event']}\n";
-                        echo 'data: '.json_encode($event['data'], JSON_UNESCAPED_UNICODE)."\n\n";
-                        if (ob_get_level() > 0) {
-                            ob_flush();
+                        try {
+                            $this->persistError($conversationId, $messageUuid, 'stream_error', $e->getMessage(), [
+                                'model' => $validated['model'] ?? 'youse',
+                            ]);
+                        } catch (\Throwable) {
+                            // Persistence must not prevent the client receiving the error/done pair.
                         }
-                        flush();
-                    }
+                    });
                 }, 200, [
                     'Content-Type' => 'text/event-stream',
                     'Cache-Control' => 'no-cache',
+                    'Connection' => 'keep-alive',
                     'X-Accel-Buffering' => 'no',
                 ]);
             } catch (\Throwable $e) {
@@ -356,8 +364,8 @@ class ChatController extends Controller
                 try {
                     set_time_limit(180);
 
-                    $response = $this->chatService->completeWithTools(
-                        messages: $messages,
+$response = $this->chatService->completeWithTools(
+                        messages: $validated['messages'],
                         model: $validated['model'] ?? 'youse',
                         temperature: $validated['temperature'] ?? 0.7,
                         maxTokens: $validated['max_tokens'] ?? config('llm.max_tokens'),
@@ -431,8 +439,8 @@ class ChatController extends Controller
             return $this->streamStaticResponse($faqMatch['answer']);
         }
 
-        $response = $this->chatService->complete(
-            messages: $messages,
+$response = $this->chatService->complete(
+            messages: $validated['messages'],
             model: $validated['model'] ?? 'youse',
             temperature: $validated['temperature'] ?? 0.7,
             maxTokens: $validated['max_tokens'] ?? config('llm.max_tokens'),
@@ -848,7 +856,10 @@ class ChatController extends Controller
     {
         return response()->stream(function () use ($answer) {
             echo "event: assistant_message\n";
-            echo 'data: '.json_encode(['content' => $answer], JSON_UNESCAPED_UNICODE)."\n\n";
+            echo 'data: '.json_encode([
+                'content' => $answer,
+                'structured' => StructuredResponse::fromFinalAnswer($answer),
+            ], JSON_UNESCAPED_UNICODE)."\n\n";
             echo "event: done\n";
             echo 'data: '.json_encode(['message' => '[DONE]'])."\n\n";
         }, 200, [

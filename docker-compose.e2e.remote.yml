@@ -6,7 +6,7 @@ services:
     volumes:
       - ./tests/e2e:/tests
     environment:
-      BASE_URL: https://dev2.sima.adlr.ir
+      BASE_URL: http://10.1.14.95
       PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
       CI: "true"
       SPEC: ${SPEC:-}

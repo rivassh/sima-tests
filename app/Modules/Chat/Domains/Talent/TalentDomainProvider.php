@@ -6,6 +6,7 @@ use App\Modules\Chat\Contracts\DomainProviderInterface;
 use App\Modules\Chat\Services\JobProfileRegistry;
 use App\Modules\Chat\Tools\CandidatesTool;
 use App\Modules\Chat\Tools\JobAnalysisTool;
+use App\Modules\Chat\Tools\ScheduleInterviewTool;
 use App\Modules\Chat\Tools\ScreenCandidateTool;
 use App\Modules\Chat\Tools\ToolRegistry;
 
@@ -53,6 +54,7 @@ class TalentDomainProvider implements DomainProviderInterface
         $registry->registerTool(new JobAnalysisTool(
             app(\App\Modules\Chat\Contracts\ChatProviderInterface::class)
         ));
+        $registry->registerTool(new ScheduleInterviewTool);
     }
 
     public function resolveProfile(string $intent, array $messages): ?array

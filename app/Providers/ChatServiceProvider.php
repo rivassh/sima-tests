@@ -33,7 +33,6 @@ use App\Modules\Chat\Services\PromptBuilder;
 use App\Modules\Chat\Services\ToolSanitizer;
 use App\Modules\Chat\Services\TopicAwareGuardrailManager;
 use App\Modules\Chat\Services\TopicRegistry;
-use App\Modules\Chat\Tools\CityLookupTool;
 use App\Modules\Chat\Tools\FinalAnswerTool;
 use App\Modules\Chat\Tools\HybridSearchTool;
 use App\Modules\Chat\Tools\MissingTool;
@@ -181,12 +180,6 @@ class ChatServiceProvider extends ServiceProvider
             // to produce the final structured response.
             $registry->registerTool(new FinalAnswerTool);
 
-            // General/search tools (TASK-202, TASK-203, TASK-204, TASK-205)
-            $registry->registerTool(new SearchNetTool($app->make(ChatProviderInterface::class)));
-            $registry->registerTool(new CityLookupTool);
-            $registry->registerTool(new SortByTool);
-            $registry->registerTool(new MissingTool);
-
             // Search tools — semantic (pgvector) and hybrid (keyword + vector with RRF fusion)
             $registry->registerTool(new VectorSearchTool(
                 $app->make(VectorRetrieval::class),
@@ -196,6 +189,11 @@ class ChatServiceProvider extends ServiceProvider
                 $app->make(HybridRetrieval::class),
                 $app->make(CollectionRegistryInterface::class),
             ));
+
+            // General-purpose tools that ship with the chat module (task-wbs-015).
+            $registry->registerTool(new SortByTool);
+            $registry->registerTool(new SearchNetTool($app->make(ChatProviderInterface::class)));
+            $registry->registerTool(new MissingTool);
 
             // Talent tools (candidates, screen_candidate, job_analysis) are registered
             // via TalentDomainProvider::registerTools() in the booted callback above.

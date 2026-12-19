@@ -14,10 +14,7 @@ use Generator;
 
 class ModularMimoAdapter implements LLMClientInterface
 {
-    protected array $modelAliases = [
-        'youse' => config('llm.model_aliases.youse'),
-        'mimo' => config('llm.model_aliases.mimo'),
-    ];
+    protected array $modelAliases = [];
 
     public function __construct(
         protected string $baseUrl = 'http://modular-mimo-adapter:8000',
@@ -25,6 +22,10 @@ class ModularMimoAdapter implements LLMClientInterface
         protected int $requestTimeout = 120
     ) {
         $this->retryPolicy = $retryPolicy ?? new RetryPolicy();
+        $this->modelAliases = [
+            'youse' => config('llm.model_aliases.youse'),
+            'mimo' => config('llm.model_aliases.mimo'),
+        ];
     }
 
     protected function mapModel(string $model): string

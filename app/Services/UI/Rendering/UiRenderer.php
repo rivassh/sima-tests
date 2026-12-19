@@ -19,8 +19,12 @@ class UiRenderer
     private ComponentResolver $resolver;
     private PropMapper $propMapper;
     private WidgetCompositionOptimizer $optimizer;
+    /** @var array<string, array{output: string, created_at: int, expires_at: int}> */
     private array $renderCache = [];
     private int $maxCacheSize = 100;
+    private int $cacheTtlSeconds = 300;
+    private int $cacheHits = 0;
+    private int $cacheMisses = 0;
 
     /**
      * Constructor with optional dependencies for testing.
@@ -29,17 +33,26 @@ class UiRenderer
      * @param ComponentResolver|null $resolver Component resolver instance
      * @param PropMapper|null $propMapper Prop mapper instance
      * @param WidgetCompositionOptimizer|null $optimizer Composition optimizer
+     * @param int $maxCacheSize Maximum render cache entries (0 disables caching)
+     * @param int $cacheTtlSeconds Render cache TTL in seconds (0 = expire immediately)
      */
     public function __construct(
-        UiSchemaValidator $validator = null,
-        ComponentResolver $resolver = null,
-        PropMapper $propMapper = null,
-        WidgetCompositionOptimizer $optimizer = null
+        ?UiSchemaValidator $validator = null,
+        ?ComponentResolver $resolver = null,
+        ?PropMapper $propMapper = null,
+        ?WidgetCompositionOptimizer $optimizer = null,
+        int $maxCacheSize = 100,
+        int $cacheTtlSeconds = 300
     ) {
         $this->validator = $validator ?? new UiSchemaValidator();
         $this->resolver = $resolver ?? new ComponentResolver();
         $this->propMapper = $propMapper ?? new PropMapper();
-        $this->optimizer = $optimizer ?? new WidgetCompositionOptimizer(new self());
+        // Default optimizer wraps THIS instance. (Previously `new self()`
+        // here, which recursed forever: each inner renderer built another
+        // optimizer with another renderer until OOM.)
+        $this->optimizer = $optimizer ?? new WidgetCompositionOptimizer($this);
+        $this->maxCacheSize = max(0, $maxCacheSize);
+        $this->cacheTtlSeconds = max(0, $cacheTtlSeconds);
     }
 
     /**
@@ -58,10 +71,18 @@ class UiRenderer
         // Generate cache key
         $cacheKey = $this->generateCacheKey($schema, $data);
 
-        // Check cache
-        if (isset($this->renderCache[$cacheKey])) {
-            return $this->renderCache[$cacheKey];
+        // Check cache (expired entries count as misses and are dropped)
+        $now = time();
+        $cached = $this->renderCache[$cacheKey] ?? null;
+        if ($cached !== null && $now < $cached['expires_at']) {
+            $this->cacheHits++;
+
+            return $cached['output'];
         }
+        if ($cached !== null) {
+            unset($this->renderCache[$cacheKey]);
+        }
+        $this->cacheMisses++;
 
         // Optimize schema composition
         $optimizedSchema = $this->optimizer->flattenSchema($schema);
@@ -87,13 +108,8 @@ class UiRenderer
         // Apply output post-processing
         $output = $this->postProcessOutput($output, $optimizedSchema);
 
-        // Cache result (with size limit)
-        if (count($this->renderCache) >= $this->maxCacheSize) {
-            // Remove oldest entry (simple FIFO)
-            $firstKey = array_key_first($this->renderCache);
-            unset($this->renderCache[$firstKey]);
-        }
-        $this->renderCache[$cacheKey] = $output;
+        // Cache result (FIFO eviction beyond max size)
+        $this->storeInCache($cacheKey, $output);
 
         return $output;
     }
@@ -123,14 +139,87 @@ class UiRenderer
      */
     private function generateCacheKey(array $schema, array $data): string
     {
-        // Sort arrays for consistent hashing
-        ksort($schema);
-        ksort($data);
-
+        // Deep-normalize COPIES: associative keys sorted recursively,
+        // list order preserved. The caller's arrays (and nested arrays)
+        // are never sorted/mutated in place, and equal schemas hash
+        // identically regardless of key order at any depth.
         return hash('xxh128', serialize([
-            'schema' => $schema,
-            'data' => $data,
+            'schema' => $this->normalizeForCacheKey($schema),
+            'data' => $this->normalizeForCacheKey($data),
         ]));
+    }
+
+    /**
+     * Return a copy of $value with associative-array keys sorted
+     * recursively. Sequential lists keep their order (element order is
+     * semantically meaningful); $value itself is not modified.
+     *
+     * @param  array<string|int, mixed>  $value
+     * @return array<string|int, mixed>
+     */
+    private function normalizeForCacheKey(array $value): array
+    {
+        if (array_is_list($value)) {
+            return array_map(
+                fn ($item) => is_array($item) ? $this->normalizeForCacheKey($item) : $item,
+                $value
+            );
+        }
+
+        $copy = $value;
+        ksort($copy);
+
+        foreach ($copy as $key => $item) {
+            if (is_array($item)) {
+                $copy[$key] = $this->normalizeForCacheKey($item);
+            }
+        }
+
+        return $copy;
+    }
+
+    /**
+     * Store rendered output with creation/expiry timestamps, evicting
+     * oldest entries (FIFO) when the cache is full. Hits do not refresh
+     * an entry's position; re-storing an expired/refreshed entry moves
+     * it to the newest position. Expired entries are purged first.
+     */
+    private function storeInCache(string $cacheKey, string $output): void
+    {
+        if ($this->maxCacheSize === 0) {
+            return;
+        }
+
+        $now = time();
+        $this->purgeExpiredEntries($now);
+
+        unset($this->renderCache[$cacheKey]);
+
+        while (count($this->renderCache) >= $this->maxCacheSize) {
+            $firstKey = array_key_first($this->renderCache);
+            if ($firstKey === null) {
+                break;
+            }
+            unset($this->renderCache[$firstKey]);
+        }
+
+        $this->renderCache[$cacheKey] = [
+            'output' => $output,
+            'created_at' => $now,
+            'expires_at' => $now + $this->cacheTtlSeconds,
+        ];
+    }
+
+    /**
+     * Remove every entry whose TTL has elapsed.
+     */
+    private function purgeExpiredEntries(int $now): void
+    {
+        foreach ($this->renderCache as $key => $entry) {
+            if ($now >= $entry['expires_at']) {
+                unset($this->renderCache[$key]);
+            }
+        }
     }
 
     /**
@@ -230,26 +319,74 @@ class UiRenderer
     }
 
     /**
-     * Clear the render cache.
+     * Clear the render cache and reset hit/miss counters.
      *
      * @return void
      */
     public function clearCache(): void
     {
         $this->renderCache = [];
+        $this->cacheHits = 0;
+        $this->cacheMisses = 0;
     }
 
     /**
-     * Get cache statistics.
+     * Set the maximum number of cached renders (0 disables caching).
+     * Shrinking the limit evicts oldest (FIFO) entries immediately.
+     */
+    public function setMaxCacheSize(int $maxCacheSize): void
+    {
+        $this->maxCacheSize = max(0, $maxCacheSize);
+
+        if ($this->maxCacheSize === 0) {
+            $this->renderCache = [];
+
+            return;
+        }
+
+        while (count($this->renderCache) > $this->maxCacheSize) {
+            $firstKey = array_key_first($this->renderCache);
+            if ($firstKey === null) {
+                break;
+            }
+            unset($this->renderCache[$firstKey]);
+        }
+    }
+
+    /**
+     * Set the render cache TTL in seconds (0 = entries expire immediately).
+     * Existing entries keep the expiry they were stored with.
+     */
+    public function setCacheTtlSeconds(int $cacheTtlSeconds): void
+    {
+        $this->cacheTtlSeconds = max(0, $cacheTtlSeconds);
+    }
+
+    /**
+     * Get cache statistics, including hit/miss counters and the hit
+     * rate as a percentage (0–100, 2 decimal places; 0 with no lookups).
+     * Expired entries are purged before sizing.
      *
-     * @return array Cache hit/miss stats
+     * @return array{cache_size: int, max_cache_size: int, cache_ttl_seconds: int, hits: int, misses: int, total_lookups: int, hit_rate: float, hit_rate_percent: float}
      */
     public function getCacheStats(): array
     {
-        // This would be enhanced with actual hit/miss tracking
+        $this->purgeExpiredEntries(time());
+
+        $totalLookups = $this->cacheHits + $this->cacheMisses;
+        $hitRatePercent = $totalLookups > 0
+            ? round(($this->cacheHits / $totalLookups) * 100, 2)
+            : 0.0;
+
         return [
             'cache_size' => count($this->renderCache),
             'max_cache_size' => $this->maxCacheSize,
+            'cache_ttl_seconds' => $this->cacheTtlSeconds,
+            'hits' => $this->cacheHits,
+            'misses' => $this->cacheMisses,
+            'total_lookups' => $totalLookups,
+            'hit_rate' => $hitRatePercent,
+            'hit_rate_percent' => $hitRatePercent,
         ];
     }
 

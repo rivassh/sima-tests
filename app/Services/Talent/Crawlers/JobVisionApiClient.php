@@ -10,18 +10,25 @@ use Illuminate\Support\Facades\Log;
 
 class JobVisionApiClient
 {
-    private const string BASE_URI = 'https://employerapi.jobvision.ir/api/v1.0';
-
     private JobVisionTokenRepository $tokenRepository;
 
     private JobVisionTokenRefresher $tokenRefresher;
 
+    private string $baseUri;
+
     private int $batchSize = 10;
 
-    public function __construct(JobVisionTokenRepository $tokenRepository, JobVisionTokenRefresher $tokenRefresher)
-    {
+    public function __construct(
+        JobVisionTokenRepository $tokenRepository,
+        JobVisionTokenRefresher $tokenRefresher,
+        ?string $baseUri = null
+    ) {
         $this->tokenRepository = $tokenRepository;
         $this->tokenRefresher = $tokenRefresher;
+        $this->baseUri = rtrim(
+            $baseUri ?? config('services.jobvision.base_url', 'https://employerapi.jobvision.ir'),
+            '/'
+        );
     }
 
     /**
@@ -37,13 +44,13 @@ class JobVisionApiClient
         Log::info('getListOfJobPosts', []);
 
         try {
-            $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl(self::BASE_URI)
+            $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl($this->baseUri)
                 ->asJson()
                 ->withOptions(['verify' => true])
                 ->withHeaders($this->getDefaultHeaders($token))
                 ->timeout(30)
                 ->connectTimeout(10)
-                ->post('/JobPost/GetListOfJobPosts', []));
+                ->post('api/v1.0/JobPost/GetListOfJobPosts', []));
 
             if (! $response->successful()) {
                 Log::error('JobVision API returned non-success status', [
@@ -102,13 +109,13 @@ class JobVisionApiClient
         ]);
 
         try {
-            $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl(self::BASE_URI)
+            $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl($this->baseUri)
                 ->asJson()
                 ->withOptions(['verify' => true])
                 ->withHeaders($this->getDefaultHeaders($token))
                 ->timeout(30)
                 ->connectTimeout(10)
-                ->post('/JobPostApplication/GetFilteredApplicationsIds', json_decode($payload, true)));
+                ->post('api/v1.0/JobPostApplication/GetFilteredApplicationsIds', json_decode($payload, true)));
 
             if (! $response->successful()) {
                 Log::error('JobVision API returned non-success status', [
@@ -187,13 +194,13 @@ class JobVisionApiClient
             ]);
 
             try {
-                $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl(self::BASE_URI)
+                $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl($this->baseUri)
                     ->asJson()
                     ->withOptions(['verify' => true])
                     ->withHeaders($this->getDefaultHeaders($token))
                     ->timeout(60)
                     ->connectTimeout(10)
-                    ->post('/JobPostApplication/GetListOfApplicationsSummary', json_decode($payload, true)));
+                    ->post('api/v1.0/JobPostApplication/GetListOfApplicationsSummary', json_decode($payload, true)));
 
                 if (! $response->successful()) {
                     Log::error('JobVision API returned non-success status', [
@@ -245,13 +252,13 @@ class JobVisionApiClient
         ]);
 
         try {
-            $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl(self::BASE_URI)
+            $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl($this->baseUri)
                 ->asJson()
                 ->withOptions(['verify' => true])
                 ->withHeaders($this->getDefaultHeaders($token))
                 ->timeout(30)
                 ->connectTimeout(10)
-                ->get('/JobPostApplication/GetApplicationDetails2', [
+                ->get('api/v1.0/JobPostApplication/GetApplicationDetails2', [
                     'applicationId' => $applicationId,
                     'cvLang' => $cvLang,
                 ]));
@@ -305,13 +312,13 @@ class JobVisionApiClient
         ]);
 
         try {
-            $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl(self::BASE_URI)
+            $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl($this->baseUri)
                 ->asJson()
                 ->withOptions(['verify' => true])
                 ->withHeaders($this->getDefaultHeaders($token))
                 ->timeout(30)
                 ->connectTimeout(10)
-                ->post('/JobPostApplication/ViewCvFor3Seconds', [], [
+                ->post('api/v1.0/JobPostApplication/ViewCvFor3Seconds', [], [
                     'query' => [
                         'jobPostId' => $jobPostId,
                         'cvId' => $cvId,
@@ -362,12 +369,12 @@ class JobVisionApiClient
         Log::info('downloadPersonalCv', ['cvId' => $cvId]);
 
         try {
-            $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl(self::BASE_URI.'/v2.0')
+            $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl($this->baseUri)
                 ->withOptions(['verify' => true])
                 ->withHeaders($this->getDownloadHeaders($token))
                 ->timeout(60)
                 ->connectTimeout(10)
-                ->get('/Cv/DownloadPersonalCV', [
+                ->get('api/v2.0/Cv/DownloadPersonalCV', [
                     'cvId' => $cvId,
                 ]));
 

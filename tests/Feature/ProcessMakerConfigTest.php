@@ -68,7 +68,7 @@ class ProcessMakerConfigTest extends TestCase
     public function test_processmaker_config_resolves_with_safe_defaults(): void
     {
         $this->assertFalse(config('processmaker.enabled'), 'ProcessMaker must be disabled by default.');
-        $this->assertNotEmpty(config('processmaker.base_url'), 'A base_url default must be present.');
+        $this->assertArrayHasKey('base_url', config('processmaker'), 'base_url key must exist (no hard-coded host default).');
         $this->assertSame(3, (int) config('processmaker.retry.times'));
         $this->assertIsArray(config('processmaker.user_map'));
         $this->assertIsArray(config('processmaker.process_ids'));

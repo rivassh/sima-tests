@@ -26,7 +26,7 @@ $classes = [
 ];
 
 $errors = [];
-for ($cls in $classes) {
+foreach ($classes as $cls) {
     try {
         $reflection = new ReflectionClass($cls);
         if ($reflection->isAbstract()) {

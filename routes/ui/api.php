@@ -122,7 +122,9 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::get('candidates/{id}', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'show']);
             Route::get('candidates/{id}/stage-history', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'stageHistory'])->name('hr.candidates.stage-history');
             Route::get('candidates/{id}/card', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'card'])->name('hr.candidates.card');
-            Route::get('dashboard', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'dashboard'])->name('hr.dashboard');
+            Route::post('candidates/{id}/resume', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'resumeUpload'])->name('hr.candidates.resume');
+            Route::get('candidates/{id}/resume-status', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'resumeStatus'])->name('hr.candidates.resume-status');
+            Route::get('dashboard', [App\Modules\HR\Http\Controllers\API\CandidateController::class, 'dashboard'])->name('api.v1.hr.dashboard');
 
             // Interview scheduling + slots (task-wbs-028, task-wbs-029)
             Route::get('interviews', [App\Modules\HR\Http\Controllers\API\InterviewController::class, 'index']);
@@ -179,7 +181,7 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::delete('form-assignments/{assignmentId}/documents/{documentId}', [MyFormsController::class, 'deleteDocument']);
         });
 
-        // Audit log endpoints (authenticated)
+        // Audit log endpoints (authenticated; task-wbs-071: was public)
         Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->prefix('audit')->group(function () {
             Route::get('logs', [AuditController::class, 'index']);
             Route::get('stats', [AuditController::class, 'statistics']);
@@ -232,7 +234,7 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
         Route::get('app/version', [\App\Http\Controllers\AppInfoController::class, 'version'])
             ->name('app.version');
 
-        Route::middleware(["auth:sanctum"])->group(function () {
+        Route::middleware(['auth:sanctum'])->group(function () {
             // User profile
             Route::get('profile', [\App\Http\Controllers\ProfileController::class, 'show'])
                 ->name('profile.show');
@@ -291,7 +293,7 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             ->middleware('throttle:chat_conversations')
             ->name('chat.conversations.create');
 
-        Route::middleware(["auth:sanctum"])->group(function () {
+        Route::middleware(['auth:sanctum'])->group(function () {
             // Conversation history endpoints (require authenticated user for access control)
             Route::get('chat/conversations', [ChatController::class, 'conversations'])
                 ->name('chat.conversations');

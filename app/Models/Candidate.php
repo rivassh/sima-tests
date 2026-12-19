@@ -40,6 +40,7 @@ class Candidate extends Model
         'source_url',
         'hash',
         'document_id',
+        'resume_file',
         'raw_profile',
         'score',
     ];
