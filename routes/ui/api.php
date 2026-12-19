@@ -179,8 +179,8 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::delete('form-assignments/{assignmentId}/documents/{documentId}', [MyFormsController::class, 'deleteDocument']);
         });
 
-        // Audit log endpoints
-        Route::prefix('audit')->group(function () {
+        // Audit log endpoints (authenticated)
+        Route::middleware(['\\App\\Http\\Middleware\\ApiAuthMiddleware'])->prefix('audit')->group(function () {
             Route::get('logs', [AuditController::class, 'index']);
             Route::get('stats', [AuditController::class, 'statistics']);
         });
@@ -335,15 +335,17 @@ Route::middleware(['api', 'apiVersion'])->prefix('v2')->group(function () {
     Route::get('health', [\App\Http\Controllers\AI\HealthController::class, 'index'])
         ->name('v2.health');
 
-    Route::post('chat/completions', [ChatController::class, 'completions'])
-        ->name('v2.chat.completions')
-        ->middleware('throttle:chat_completions');
+    Route::middleware(['auth:sanctum'])->group(function () {
+        Route::post('chat/completions', [ChatController::class, 'completions'])
+            ->name('v2.chat.completions')
+            ->middleware('throttle:chat_completions');
 
-    Route::post('chat/query', [ChatController::class, 'query'])
-        ->name('v2.chat.query')
-        ->middleware('throttle:chat_query');
+        Route::post('chat/query', [ChatController::class, 'query'])
+            ->name('v2.chat.query')
+            ->middleware('throttle:chat_query');
 
-    Route::get('chat/collections', [ChatController::class, 'collections'])
-        ->name('v2.chat.collections')
-        ->middleware('throttle:chat_query');
+        Route::get('chat/collections', [ChatController::class, 'collections'])
+            ->name('v2.chat.collections')
+            ->middleware('throttle:chat_query');
+    });
 });
