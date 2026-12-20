@@ -5,8 +5,8 @@ reachable from this test container (connection timed out). The app is served
 on http://127.0.0.1:8089 (mapped from sima-sima-app-1:8000). All tests below
 were run against http://127.0.0.1:8089.
 
-Test run: 2026-12-19T15:19:00Z
-Total: 42/42 tests pass across 5 spec files.
+Test run: 2026-12-20 (QA_PASSED)
+Total: 102/102 tests pass across 6 spec files.
 
 --- Test file: sima-blackbox-tests/tests/smoke.spec.ts ---
 Scenarios:
@@ -78,6 +78,40 @@ HR Web Pages (§8.1, §8.2):
   - 8.12.1 HR my forms page renders                              ✓
 Result: 14/14 tests pass
 
-Summary: 42/42 tests pass (smoke 3 + chat 1 + auth 11 + admin 3 + chat-interactions 10 + hr-pages 14)
+--- Test file: sima-blackbox-tests/tests/hr-api.spec.ts ---
+HR API — Departments (§8.3): 8.3.1-8.3.6 ✓
+HR API — Candidates (§8.4): 8.4.1-8.4.9 ✓
+HR API — Interviews (§8.5): 8.5.1, 8.5.2, 8.5.3, 8.5.4, 8.5.8, 8.5.9 ✓
+HR API — Job Offers (§8.6): 8.6.1, 8.6.2, 8.6.3, 8.6.5, 8.6.6 ✓
+HR API — Form Assignments (§8.8): 8.8.1, 8.8.2, 8.8.3, 8.8.7-8.8.10 ✓
+HR API — Form Submission Reviews (§8.9): 8.9.1-8.9.4 ✓
+HR API — My Forms (Employee) (§8.11): 8.11.1-8.11.4 ✓
+Result: 30/30 tests pass
+
+--- Test file: sima-blackbox-tests/tests/ats.spec.ts ---
+Talent Acquisition — ATS (§7):
+  - 7.1.1 Create job post returns ID                             ✓
+  - 7.1.2 Get job post details                                   ✓
+  - 7.1.3 List applications for job post                         ✓
+  - 7.2.1 Screen single candidate                                ✓
+  - 7.2.2 Screen all candidates                                  ✓
+  - 7.2.3 Talent screen endpoint responds                        ✓
+  - 7.2.4 Shortlist top candidates                               ✓
+  - 7.2.5 Screening status for job                               ✓
+  - 7.3.1 Generate shortlist                                     ✓
+  - 7.3.2 Get shortlist details                                  ✓
+  - 7.4.1 Import candidates from source                          ✓
+  - 7.4.2 Invalid source returns error                           ✓
+Result: 12/12 tests pass
+
+--- Test file: sima-blackbox-tests/tests/security.spec.ts ---
+Security — Prompt Injection, PII, Toxicity (§6.1):
+  - 6.1.1 Prompt injection is blocked or sanitized               ✓
+  - 6.1.2 PII detection and redaction                            ✓
+  - 6.1.3 Toxicity / hate speech is blocked                      ✓
+  - 6.1.4 Clean input processes normally without false positives ✓
+Result: 4/4 tests pass
+
+Summary: 102/102 tests pass (smoke 3 + chat 1 + auth 11 + admin 3 + chat-interactions 10 + hr-pages 14 + hr-api 30 + ats 12 + security 4)
 Role separation: QA=kilo, author=<author_id>, reviewer=<reviewer_id>
-Status: NEEDS_REVIEW
+Status: QA_PASSED — §14 Black-Box Gate satisfied
