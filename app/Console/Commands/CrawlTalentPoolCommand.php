@@ -17,6 +17,7 @@ class CrawlTalentPoolCommand extends Command
 {
     protected $signature = 'talent:crawl-pool
         {--limit=0 : Maximum number of candidates to crawl (0 = no limit)}
+        {--batch=50 : Number of candidates to process per batch}
         {--dry-run : Run without persisting to database}';
 
     protected $description = 'Crawl all candidates from JobVision talent pool (folder 126099)';
@@ -24,7 +25,12 @@ class CrawlTalentPoolCommand extends Command
     public function handle(JobVisionTalentPoolCrawler $crawler): int
     {
         $limit = (int) $this->option('limit');
+        $batchSize = (int) $this->option('batch');
         $dryRun = (bool) $this->option('dry-run');
+
+        if ($batchSize <= 0) {
+            $batchSize = 50;
+        }
 
         if ($dryRun) {
             $this->info('Running in dry-run mode - no data will be persisted');
@@ -35,12 +41,10 @@ class CrawlTalentPoolCommand extends Command
         if ($limit > 0) {
             $this->info("Limit: {$limit}");
         }
-
-        // Note: The crawler handles its own rate limiting and batching
-        // The limit option would need to be implemented in the crawler
+        $this->info("Batch size: {$batchSize}");
 
         try {
-            $result = $crawler->crawlAll($limit > 0 ? $limit : null, $dryRun);
+            $result = $crawler->crawlAll($limit > 0 ? $limit : null, $dryRun, $batchSize);
 
             if ($result['success']) {
                 $this->info('Talent pool crawl completed successfully');

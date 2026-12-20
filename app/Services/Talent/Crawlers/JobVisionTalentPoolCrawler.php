@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Talent\Crawlers;
 
 use App\Models\Candidate;
+use App\Exceptions\JobVisionTokenExpiredException;
 use App\Services\Talent\Sources\JobVisionSource;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -37,11 +38,12 @@ class JobVisionTalentPoolCrawler
      *
      * @param int|null $limit Maximum number of candidates to process (null = no limit)
      * @param bool $dryRun If true, skip database persistence
+     * @param int $batchSize Number of candidates to process per batch (default 50)
      * @return array{success: bool, total_stored: int, total_failed: int, total_processed: int, error?: string}
      */
-    public function crawlAll(?int $limit = null, bool $dryRun = false): array
+    public function crawlAll(?int $limit = null, bool $dryRun = false, int $batchSize = 50): array
     {
-        Log::info('Starting talent pool crawl', ['folder_id' => self::FOLDER_ID, 'limit' => $limit, 'dry_run' => $dryRun]);
+        Log::info('Starting talent pool crawl', ['folder_id' => self::FOLDER_ID, 'limit' => $limit, 'dry_run' => $dryRun, 'batch_size' => $batchSize]);
 
         // Step 1: Get all CV IDs from the folder
         $cvIds = $this->getAllCvIdsFromFolder();
@@ -76,7 +78,7 @@ class JobVisionTalentPoolCrawler
         $processed = 0;
 
         // Step 2: Process in batches
-        foreach (array_chunk($cvIds, self::BATCH_SIZE) as $batchIndex => $batchCvIds) {
+        foreach (array_chunk($cvIds, $batchSize) as $batchIndex => $batchCvIds) {
             $result = $this->processBatch($batchCvIds, $dryRun);
 
             $totalStored += $result['stored'] ?? 0;
@@ -130,6 +132,13 @@ class JobVisionTalentPoolCrawler
             $cvIds = $this->apiClient->getFolderItems(self::FOLDER_ID, '');
 
             return array_values(array_unique(array_filter($cvIds, 'is_numeric')));
+
+        } catch (JobVisionTokenExpiredException $e) {
+            Log::error('JobVision token is missing or expired. Run `php artisan jobvision:set-token` to configure credentials.', [
+                'folder_id' => self::FOLDER_ID,
+                'error' => $e->getMessage(),
+            ]);
+            return [];
 
         } catch (\Exception $e) {
             Log::error('Error getting folder items', ['error' => $e->getMessage()]);
