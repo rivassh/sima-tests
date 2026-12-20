@@ -170,7 +170,9 @@ services:
             - ./services/modular-mimo-adapter/api-keys.txt:/app/data/api-keys.txt:ro
             - mimo-adapter-state:/app/state
         networks:
-            - sima-net
+            sima-net:
+                aliases:
+                    - mimo-adapter
         healthcheck:
             test:
                 - CMD
