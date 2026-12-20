@@ -134,9 +134,9 @@ class ChatController extends Controller
             'temperature' => 'sometimes|numeric|between:0,2',
             'max_tokens' => 'sometimes|integer|between:1,8192',
             'conversation_id' => 'sometimes|integer|digits_between:1,20',
-            'conversation_uuid' => 'sometimes|uuid',
-            'guest_uuid' => 'sometimes|uuid',
-            'message_uuid' => 'sometimes|uuid',
+            'conversation_uuid' => 'sometimes|string|max:36',
+            'guest_uuid' => 'sometimes|string|max:36',
+            'message_uuid' => 'sometimes|string|max:36',
             'context_collection' => 'sometimes|string|max:64',
             'topic_slug' => 'sometimes|string|max:64',
             'tools' => 'sometimes|array|max:10',
@@ -153,6 +153,22 @@ class ChatController extends Controller
         $conversationId = $validated['conversation_uuid'] ?? (isset($validated['conversation_id']) ? (string) $validated['conversation_id'] : null);
         $guestUuid = $validated['guest_uuid'] ?? null;
         $messageUuid = $validated['message_uuid'] ?? null;
+
+        // Normalize UUIDs: if a caller supplies an invalid UUID (e.g. a
+        // client-generated fallback like c-<ts>-<rand>), replace it with a
+        // valid UUID v4 so downstream persistence never breaks.
+        $normalizeUuid = function (?string $value): ?string {
+            if ($value === null || $value === '') {
+                return null;
+            }
+            if (Str::isUuid($value)) {
+                return $value;
+            }
+            return (string) Str::uuid();
+        };
+        $conversationId = $normalizeUuid($conversationId);
+        $guestUuid = $normalizeUuid($guestUuid);
+        $messageUuid = $normalizeUuid($messageUuid);
 
         // Inject message_uuid into the last user message so it reaches persistence.
         $messages = $validated['messages'];
@@ -1036,17 +1052,22 @@ $response = $this->chatService->complete(
     public function createConversation(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'guest_uuid' => 'sometimes|uuid',
+            'guest_uuid' => 'sometimes|string|max:36',
         ]);
+
+        $guestUuid = $validated['guest_uuid'] ?? null;
+        if ($guestUuid !== null && ! Str::isUuid($guestUuid)) {
+            $guestUuid = (string) Str::uuid();
+        }
 
         $conversation = ChatConversation::create([
             'user_id' => $this->resolveUserId($request),
-            'guest_uuid' => $validated['guest_uuid'] ?? null,
+            'guest_uuid' => $guestUuid,
             'title' => null,
         ]);
 
-        if ($validated['guest_uuid'] ?? null) {
-            ChatGuest::firstOrCreate(['uuid' => $validated['guest_uuid']]);
+        if ($guestUuid !== null) {
+            ChatGuest::firstOrCreate(['uuid' => $guestUuid]);
         }
 
         return response()->json([
