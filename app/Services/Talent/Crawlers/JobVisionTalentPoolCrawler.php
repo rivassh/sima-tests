@@ -129,7 +129,7 @@ class JobVisionTalentPoolCrawler
         try {
             $cvIds = $this->apiClient->getFolderItems(self::FOLDER_ID, '');
 
-            return array_values(array_unique(array_filter($cvIds, 'is_int')));
+            return array_values(array_unique(array_filter($cvIds, 'is_numeric')));
 
         } catch (\Exception $e) {
             Log::error('Error getting folder items', ['error' => $e->getMessage()]);

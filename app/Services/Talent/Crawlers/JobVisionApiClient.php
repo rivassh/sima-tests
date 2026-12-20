@@ -493,7 +493,7 @@ class JobVisionApiClient
         ]);
 
         try {
-            $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl(self::BASE_URI)
+            $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl($this->baseUri)
                 ->asJson()
                 ->withOptions(['verify' => true])
                 ->withHeaders($this->getDefaultHeaders($token))
@@ -525,7 +525,7 @@ class JobVisionApiClient
                 $cvIds = [];
             }
 
-            $cvIds = array_values(array_filter($cvIds, 'is_int'));
+            $cvIds = array_values(array_filter($cvIds, 'is_numeric'));
 
             // Rate limiting: sleep between 1.0 and 2.5 seconds
             usleep(mt_rand(1000000, 2500000));
@@ -557,7 +557,7 @@ class JobVisionApiClient
         ]);
 
         try {
-            $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl(self::BASE_URI)
+            $response = $this->requestWithFreshToken(fn (string $token) => Http::baseUrl($this->baseUri)
                 ->asJson()
                 ->withOptions(['verify' => true])
                 ->withHeaders($this->getDefaultHeaders($token))
