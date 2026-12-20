@@ -25,6 +25,11 @@ class Kernel extends ConsoleKernel
 
         // Talent profile ingestion (rate-limited, cached)
         TalentScheduleRegistrar::register($schedule);
+
+        // Renew JobVision employer bearer token every 30 minutes via Playwright submodule
+        $schedule->command('jobvision:token:renew')
+            ->everyThirtyMinutes()
+            ->runInBackground();
     }
 
     /**

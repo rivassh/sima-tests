@@ -89,6 +89,45 @@ services:
             mimo-adapter:
                 condition: service_healthy
 
+    sima-scheduler:
+        image: sima-app:latest
+        profiles: ["dev", "sima-core"]
+        mem_limit: 256m
+        restart: unless-stopped
+        volumes:
+            - './:/var/www/websites/sima:cached'
+            - './.env:/var/www/websites/sima/.env'
+            - '/var/run/docker.sock:/var/run/docker.sock:ro'
+        networks:
+            - sima-net
+        environment:
+            - APP_NAME=ســـیــمـا
+            - APP_ENV=production
+            - APP_DEBUG=false
+            - APP_URL=http://localhost
+            - DB_CONNECTION=pgsql
+            - DB_HOST=sima-dev-db
+            - DB_PORT=5432
+            - DB_DATABASE=sima
+            - DB_USERNAME=sima
+            - DB_PASSWORD=secret
+            - REDIS_HOST=sima-redis
+            - REDIS_PASSWORD=null
+            - REDIS_PORT=6379
+            - CACHE_STORE=redis
+            - SESSION_DRIVER=file
+            - LLM_BASE_URL=http://mimo-adapter:8000
+            - SCHEDULER_HTTP_PROXY=${SCHEDULER_HTTP_PROXY:-}
+            - SCHEDULER_HTTPS_PROXY=${SCHEDULER_HTTPS_PROXY:-}
+            - SCHEDULER_ALL_PROXY=${SCHEDULER_ALL_PROXY:-}
+            - INTERNAL_NO_PROXY=${INTERNAL_NO_PROXY:-localhost,127.0.0.1,sima-app,sima-worker,sima-scheduler,sima-test,sima-db,sima-redis,sima-nginx,sima-phpmyadmin,mimo-adapter,egress}
+        command: ["php", "artisan", "schedule:work"]
+        depends_on:
+            sima-dev-db:
+                condition: service_started
+            sima-redis:
+                condition: service_started
+
     mimo-adapter:
         profiles: ["dev", "sima-core"]
         build:
@@ -199,6 +238,21 @@ services:
         environment:
             - PMA_HOST=sima-dev-db
             - MYSQL_ROOT_PASSWORD=secret
+        networks:
+            - sima-net
+
+    sima-vnc:
+        image: dorowu/ubuntu-desktop-lxde-vnc:latest
+        profiles: ["debug"]
+        restart: unless-stopped
+        mem_limit: 2g
+        ports:
+            - "6080:80"
+        environment:
+            - RESOLUTION=1280x720
+            - VNC_PASSWORD=simadebug
+        volumes:
+            - './:/var/www/websites/sima:cached'
         networks:
             - sima-net
 
