@@ -57,25 +57,23 @@ class ProcessMakerV4Adapter implements WorkflowAdapterInterface
 
     public function startProcess(string $processId, string $startEventNodeId, array $variables): array
     {
-        return $this->send(
-            'POST',
-            "/api/1.0/process_events/{$processId}",
-            ['event' => $startEventNodeId],
-            $variables,
-            function (Response $response): array {
-                $request = $response->json('data', []);
+        // PM4 v4 does not expose a REST API endpoint to start/create a new
+        // process instance. Process instances can only be started through the
+        // PM4 web UI (session-based auth) or via direct database insertion.
+        // This method is kept for interface compliance but will always return
+        // a not-implemented result for PM4 v4.
+        Log::warning('ProcessMaker startProcess not supported via REST API in PM4 v4', [
+            'action' => 'start_process',
+            'process_id' => $processId,
+            'start_event_node_id' => $startEventNodeId,
+        ]);
 
-                return [
-                    'success' => true,
-                    'request_id' => $request['id'] ?? null,
-                    'status' => $request['status'] ?? 'ACTIVE',
-                    'data' => $request['data'] ?? [],
-                    'response' => $response->json(),
-                ];
-            },
-            'start_process',
-            ['process_id' => $processId, 'start_event_node_id' => $startEventNodeId],
-        );
+        return [
+            'success' => false,
+            'error' => 'ProcessMaker v4 does not support starting processes via REST API. Use the PM4 web UI to start a case.',
+            'status' => null,
+            'response' => null,
+        ];
     }
 
     public function getProcessStatus(string $requestId): array

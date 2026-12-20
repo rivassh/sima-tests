@@ -60,6 +60,12 @@ services:
             - PROCESSMAKER_FARGOSTAR_CASE_START_EVENT_NODE_ID=${PROCESSMAKER_FARGOSTAR_CASE_START_EVENT_NODE_ID}
             - PROCESSMAKER_FARGOSTAR_LETTER_PROCESS_ID=${PROCESSMAKER_FARGOSTAR_LETTER_PROCESS_ID}
             - PROCESSMAKER_FARGOSTAR_LETTER_START_EVENT_NODE_ID=${PROCESSMAKER_FARGOSTAR_LETTER_START_EVENT_NODE_ID}
+            - HTTP_PROXY=${APP_HTTP_PROXY:-}
+            - HTTPS_PROXY=${APP_HTTPS_PROXY:-}
+            - ALL_PROXY=${APP_ALL_PROXY:-}
+            - http_proxy=${APP_HTTP_PROXY:-}
+            - https_proxy=${APP_HTTPS_PROXY:-}
+            - all_proxy=${APP_ALL_PROXY:-}
             - NO_PROXY=localhost,127.0.0.1,sima-app,sima-worker,sima-scheduler,sima-test,sima-db,sima-redis,sima-nginx,sima-phpmyadmin,mimo-adapter,egress,172.20.0.8
             - no_proxy=localhost,127.0.0.1,sima-app,sima-worker,sima-scheduler,sima-test,sima-db,sima-redis,sima-nginx,sima-phpmyadmin,mimo-adapter,egress,172.20.0.8
         ports:
@@ -118,6 +124,12 @@ services:
             - PROCESSMAKER_FARGOSTAR_CASE_START_EVENT_NODE_ID=${PROCESSMAKER_FARGOSTAR_CASE_START_EVENT_NODE_ID}
             - PROCESSMAKER_FARGOSTAR_LETTER_PROCESS_ID=${PROCESSMAKER_FARGOSTAR_LETTER_PROCESS_ID}
             - PROCESSMAKER_FARGOSTAR_LETTER_START_EVENT_NODE_ID=${PROCESSMAKER_FARGOSTAR_LETTER_START_EVENT_NODE_ID}
+            - HTTP_PROXY=${APP_HTTP_PROXY:-}
+            - HTTPS_PROXY=${APP_HTTPS_PROXY:-}
+            - ALL_PROXY=${APP_ALL_PROXY:-}
+            - http_proxy=${APP_HTTP_PROXY:-}
+            - https_proxy=${APP_HTTPS_PROXY:-}
+            - all_proxy=${APP_ALL_PROXY:-}
             - NO_PROXY=localhost,127.0.0.1,sima-app,sima-worker,sima-scheduler,sima-test,sima-db,sima-redis,sima-nginx,sima-phpmyadmin,mimo-adapter,egress,172.20.0.8
             - no_proxy=localhost,127.0.0.1,sima-app,sima-worker,sima-scheduler,sima-test,sima-db,sima-redis,sima-nginx,sima-phpmyadmin,mimo-adapter,egress,172.20.0.8
         command: ["php", "artisan", "horizon"]
