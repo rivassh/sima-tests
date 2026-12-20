@@ -708,6 +708,36 @@ class ChatQueryService
             }
         }
 
+        // Tools-enabled fallback: if the LLM returned an empty response (no
+        // content, no tool_calls) while tools were offered, retry once with
+        // tools disabled so the user still gets an answer instead of a hard 502.
+        if ($sanitizedAnswer === '' && ! empty($tools)) {
+            Log::warning('chat.tools.empty_response_fallback', [
+                'trace_id' => $traceId,
+                'span_id' => $spanId,
+                'conversation_id' => (int) $conversation->id,
+                'tool_count' => count($tools),
+                'tool_names' => array_map(static fn (array $t): string => (string) (($t['function']['name'] ?? '')), $tools),
+            ]);
+
+            $plainResponse = $this->llmProvider->complete($enhancedMessages, $model, $temperature, $maxTokens);
+            $plainContent = (string) ($plainResponse['choices'][0]['message']['content'] ?? $plainResponse['content'] ?? '');
+            $sanitizedAnswer = $this->sanitizeAssistantContent($plainContent, $intentName, $userLang);
+
+            if ($sanitizedAnswer !== '') {
+                $this->observability->emit('chat.turn.end', [
+                    'trace_id' => $traceId,
+                    'span_id' => $spanId,
+                    'conversation_id' => (int) $conversation->id,
+                    'user_id' => $userId,
+                    'model' => $model,
+                    'status' => 'tools_fallback',
+                    'tool_rounds' => $round,
+                    'validation_outcome' => 'not_required',
+                ]);
+            }
+        }
+
         if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,
@@ -2043,6 +2073,55 @@ class ChatQueryService
         try {
             $response = $this->llmProvider->completeWithTools($enhancedMessages, $tools, $model, $temperature, $maxTokens, $toolChoice);
         } catch (\Throwable $e) {
+            // Fallback: when tools are forced (tool_choice=required) but the
+            // model cannot handle them (rate limit, empty response, etc.),
+            // retry once with plain completion so the user still gets an answer.
+            if ($toolChoice === 'required') {
+                Log::warning('chat.tools.required_fallback', [
+                    'trace_id' => $traceId,
+                    'span_id' => $spanId,
+                    'conversation_id' => (int) $conversation->id,
+                    'error' => $e->getMessage(),
+                ]);
+
+                try {
+                    $plainResponse = $this->llmProvider->complete($enhancedMessages, $model, $temperature, $maxTokens);
+                    $plainContent = (string) ($plainResponse['choices'][0]['message']['content'] ?? $plainResponse['content'] ?? '');
+                    $sanitizedAnswer = $this->sanitizeAssistantContent($plainContent, $intentName, $userLang);
+
+                    if ($sanitizedAnswer !== '') {
+                        $this->observability->emit('chat.turn.end', [
+                            'trace_id' => $traceId,
+                            'span_id' => $spanId,
+                            'conversation_id' => (int) $conversation->id,
+                            'user_id' => $userId,
+                            'model' => $model,
+                            'status' => 'required_tools_fallback',
+                            'tool_rounds' => 0,
+                            'validation_outcome' => 'not_required',
+                        ]);
+
+                        yield $this->statusEvent('finalizing', 'در حال نوشتن پاسخ...');
+                        yield ['event' => 'assistant_message', 'data' => [
+                            'content' => $sanitizedAnswer,
+                            'content_format' => 'markdown',
+                            'sources' => $this->grounding,
+                            'structured' => $this->structuredEventPayload($sanitizedAnswer),
+                            'tool_calls' => [],
+                        ]];
+                        yield ['event' => 'done', 'data' => ['message' => '[DONE]']];
+
+                        return;
+                    }
+                } catch (\Throwable $fallbackE) {
+                    Log::warning('chat.tools.required_fallback_failed', [
+                        'trace_id' => $traceId,
+                        'span_id' => $spanId,
+                        'error' => $fallbackE->getMessage(),
+                    ]);
+                }
+            }
+
             yield ['event' => 'error', 'data' => ['message' => 'LLM request failed: '.$e->getMessage(), 'trace_id' => $traceId]];
 
             return;
@@ -2306,18 +2385,72 @@ class ChatQueryService
             try {
                 $response = $this->llmProvider->completeWithTools($enhancedMessages, $tools, $model, $temperature, $maxTokens, 'auto');
             } catch (\Throwable $e) {
-                $this->observability->emit('chat.turn.end', [
-                    'trace_id' => $traceId,
-                    'span_id' => $spanId,
-                    'status' => 'provider_error',
-                    'tool_rounds' => $round,
-                    'model' => $model,
-                    'validation_outcome' => $lastValidationOutcome,
-                ]);
+                // Fallback: when the follow-up tool-calling call fails (rate
+                // limit, provider error, etc.) but tools already ran, retry
+                // once with plain completion to synthesize an answer from the
+                // context and tool results gathered so far.
+                if (! empty($executedToolCalls)) {
+                    Log::warning('chat.tools.loop_fallback', [
+                        'trace_id' => $traceId,
+                        'span_id' => $spanId,
+                        'conversation_id' => (int) $conversation->id,
+                        'tool_rounds' => $round,
+                        'error' => $e->getMessage(),
+                    ]);
 
-                yield ['event' => 'error', 'data' => ['message' => 'LLM tool loop failed: '.$e->getMessage(), 'trace_id' => $traceId]];
+                    try {
+                        $plainResponse = $this->llmProvider->complete($enhancedMessages, $model, $temperature, $maxTokens);
+                        $plainContent = (string) ($plainResponse['choices'][0]['message']['content'] ?? $plainResponse['content'] ?? '');
+                        $sanitizedAnswer = $this->sanitizeAssistantContent($plainContent, $intentName, $userLang);
 
-                return;
+                        if ($sanitizedAnswer !== '') {
+                            $response = [
+                                'choices' => [[
+                                    'message' => ['content' => $sanitizedAnswer],
+                                    'finish_reason' => 'stop',
+                                ]],
+                            ];
+                            $this->observability->emit('chat.turn.end', [
+                                'trace_id' => $traceId,
+                                'span_id' => $spanId,
+                                'conversation_id' => (int) $conversation->id,
+                                'user_id' => $userId,
+                                'model' => $model,
+                                'status' => 'tool_loop_fallback',
+                                'tool_rounds' => $round,
+                                'validation_outcome' => $lastValidationOutcome,
+                            ]);
+                        } else {
+                            throw $e;
+                        }
+                    } catch (\Throwable $fallbackE) {
+                        $this->observability->emit('chat.turn.end', [
+                            'trace_id' => $traceId,
+                            'span_id' => $spanId,
+                            'status' => 'provider_error',
+                            'tool_rounds' => $round,
+                            'model' => $model,
+                            'validation_outcome' => $lastValidationOutcome,
+                        ]);
+
+                        yield ['event' => 'error', 'data' => ['message' => 'LLM tool loop failed: '.$e->getMessage(), 'trace_id' => $traceId]];
+
+                        return;
+                    }
+                } else {
+                    $this->observability->emit('chat.turn.end', [
+                        'trace_id' => $traceId,
+                        'span_id' => $spanId,
+                        'status' => 'provider_error',
+                        'tool_rounds' => $round,
+                        'model' => $model,
+                        'validation_outcome' => $lastValidationOutcome,
+                    ]);
+
+                    yield ['event' => 'error', 'data' => ['message' => 'LLM tool loop failed: '.$e->getMessage(), 'trace_id' => $traceId]];
+
+                    return;
+                }
             }
         }
 
@@ -2400,6 +2533,37 @@ class ChatQueryService
                 }
             }
         }
+
+        // Tools-enabled fallback: if the LLM returned an empty response (no
+        // content, no tool_calls) while tools were offered, retry once with
+        // tools disabled so the user still gets an answer instead of a hard error.
+        if ($sanitizedAnswer === '' && ! empty($tools)) {
+            Log::warning('chat.tools.empty_response_fallback', [
+                'trace_id' => $traceId,
+                'span_id' => $spanId,
+                'conversation_id' => (int) $conversation->id,
+                'tool_count' => count($tools),
+                'tool_names' => array_map(static fn (array $t): string => (string) (($t['function']['name'] ?? '')), $tools),
+            ]);
+
+            $plainResponse = $this->llmProvider->complete($enhancedMessages, $model, $temperature, $maxTokens);
+            $plainContent = (string) ($plainResponse['choices'][0]['message']['content'] ?? $plainResponse['content'] ?? '');
+            $sanitizedAnswer = $this->sanitizeAssistantContent($plainContent, $intentName, $userLang);
+
+            if ($sanitizedAnswer !== '') {
+                $this->observability->emit('chat.turn.end', [
+                    'trace_id' => $traceId,
+                    'span_id' => $spanId,
+                    'conversation_id' => (int) $conversation->id,
+                    'user_id' => $userId,
+                    'model' => $model,
+                    'status' => 'tools_fallback',
+                    'tool_rounds' => $round,
+                    'validation_outcome' => 'not_required',
+                ]);
+            }
+        }
+
         if ($sanitizedAnswer === '') {
             $this->observability->emit('chat.turn.end', [
                 'trace_id' => $traceId,

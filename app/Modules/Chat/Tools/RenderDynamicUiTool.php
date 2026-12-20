@@ -148,7 +148,7 @@ class RenderDynamicUiTool implements ToolInterface
             }
 
             $rows[$index] = array_merge($row, [
-                'name' => 'نام کارجو در داده‌ها موجود نیست',
+                'name' => (string) $candidate->full_name,
                 'skills' => $candidate->skills,
             ]);
         }

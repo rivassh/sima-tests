@@ -20,10 +20,11 @@ class StreamTimeout
 {
     /**
      * Default deadline in seconds.
-     * Kept below nginx's 60s proxy_read_timeout to yield a clean error
+     * Kept below nginx's 180s proxy_read_timeout and PHP-FPM's
+     * 180s request_terminate_timeout to yield a clean error
      * instead of a raw 504.
      */
-    public const DEFAULT_DEADLINE = 55;
+    public const DEFAULT_DEADLINE = 170;
 
     public function __construct(protected int $deadlineSeconds = self::DEFAULT_DEADLINE)
     {
