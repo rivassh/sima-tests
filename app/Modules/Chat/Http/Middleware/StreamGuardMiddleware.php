@@ -3,21 +3,19 @@
 namespace App\Modules\Chat\Http\Middleware;
 
 use Closure;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * Layer 1 — Request validation + Layer 2 — Rate limiting for SSE streaming.
  *
- * Each layer is a standalone class so it can be added, removed, or reordered
- * in the pipeline without touching the controller. The middleware runs
- * BEFORE the stream starts, so any rejection returns a normal 4xx response
- * instead of a half-open SSE stream.
- *
- * Design pattern: Decorator / Pipeline — every guard wraps the same closure
- * and short-circuits on failure. Adding a new guard = adding a new class +
- * one line in the pipeline.
+ * The middleware is registered in the route pipeline so Laravel releases the
+ * concurrency slot in terminate() after the response (including a streamed
+ * SSE response) has been fully sent. Rejections return a JSON 429 with a
+ * Retry-After header instead of aborting with an unhangable error.
  */
 class StreamGuardMiddleware
 {
@@ -40,15 +38,56 @@ class StreamGuardMiddleware
      */
     protected const MAX_REQUESTS_PER_MINUTE = 10;
 
+    /**
+     * Lifetime of the concurrency counter bucket.
+     */
+    protected const CONCURRENCY_WINDOW_SECONDS = 60;
+
     public function handle(Request $request, Closure $next)
     {
         // Layer 1 — Validate the request payload before opening the stream.
         $this->validateRequest($request);
 
-        // Layer 2 — Rate limit before opening the stream.
-        $this->rateLimit($request);
+        $key = $this->rateLimitKey($request);
+
+        // Layer 2 — Per-minute request limit.
+        if (!$this->allowPerMinute($key)) {
+            Log::warning('chat.rate_limited', [
+                'key' => $key,
+                'limit' => self::MAX_REQUESTS_PER_MINUTE,
+            ]);
+
+            return $this->tooManyRequests(
+                'Too many requests per minute. Please slow down.',
+                self::CONCURRENCY_WINDOW_SECONDS
+            );
+        }
+
+        // Layer 3 — Concurrent request limit. The slot is released in
+        // terminate() once the response has finished streaming.
+        if (!$this->acquireConcurrency($key)) {
+            Log::warning('chat.stream_concurrency_rejected', [
+                'key' => $key,
+                'limit' => self::MAX_CONCURRENT_PER_USER,
+            ]);
+
+            return $this->tooManyRequests(
+                'Too many concurrent streaming requests. Please wait and retry.',
+                self::CONCURRENCY_WINDOW_SECONDS
+            );
+        }
+
+        $request->attributes->set('_chat_concurrency_acquired', true);
 
         return $next($request);
+    }
+
+    public function terminate(Request $request, $response): void
+    {
+        if ($request->attributes->get('_chat_concurrency_acquired') === true) {
+            $this->releaseConcurrency($this->rateLimitKey($request));
+            $request->attributes->set('_chat_concurrency_acquired', false);
+        }
     }
 
     /**
@@ -73,37 +112,53 @@ class StreamGuardMiddleware
         }
     }
 
-    /**
-     * Per-user/IP rate limit using Laravel's RateLimiter.
-     * Keyed by user id when authenticated, IP otherwise.
-     */
-    public function rateLimit(Request $request): void
+    private function allowPerMinute(string $key): bool
     {
-        $key = $this->rateLimitKey($request);
-
-        // Concurrent-connection limit (sliding window).
-        $active = RateLimiter::attempt(
-            "stream_concurrent:{$key}",
-            self::MAX_CONCURRENT_PER_USER,
-            fn() => true,
-            60
-        );
-
-        if (!$active) {
-            abort(429, 'Too many concurrent streaming requests. Please wait and retry.');
-        }
-
-        // Per-minute request limit.
-        $allowed = RateLimiter::attempt(
+        return RateLimiter::attempt(
             "stream_per_minute:{$key}",
             self::MAX_REQUESTS_PER_MINUTE,
             fn() => true,
-            60
+            self::CONCURRENCY_WINDOW_SECONDS
         );
+    }
 
-        if (!$allowed) {
-            abort(429, 'Too many requests per minute. Please slow down.');
+    private function acquireConcurrency(string $key): bool
+    {
+        $bucket = "stream_concurrent:{$key}";
+
+        if (!Cache::has($bucket)) {
+            Cache::put($bucket, 1, self::CONCURRENCY_WINDOW_SECONDS);
+
+            return true;
         }
+
+        $current = (int) Cache::get($bucket, 0);
+
+        if ($current >= self::MAX_CONCURRENT_PER_USER) {
+            return false;
+        }
+
+        Cache::increment($bucket);
+
+        return true;
+    }
+
+    private function releaseConcurrency(string $key): void
+    {
+        $bucket = "stream_concurrent:{$key}";
+        $remaining = Cache::decrement($bucket);
+
+        if ($remaining <= 0) {
+            Cache::forget($bucket);
+        }
+    }
+
+    private function tooManyRequests(string $message, int $retryAfter): JsonResponse
+    {
+        return response()->json([
+            'error' => 'too_many_requests',
+            'message' => $message,
+        ], 429)->header('Retry-After', (string) $retryAfter);
     }
 
     protected function rateLimitKey(Request $request): string

@@ -11,6 +11,7 @@ use App\Http\Controllers\Search\SearchController;
 use App\Http\Controllers\TalentAcquisitionController;
 use App\Modules\Assessment\AssessmentController;
 use App\Modules\Chat\Http\Controllers\ChatController;
+use App\Modules\Chat\Http\Middleware\StreamGuardMiddleware;
 use App\Modules\HR\Http\Controllers\API\DepartmentController;
 use App\Modules\HR\Http\Controllers\API\FormAssignmentController;
 use App\Modules\HR\Http\Controllers\API\FormSubmissionReviewController;
@@ -260,7 +261,8 @@ Route::middleware(['api', \App\Http\Middleware\ApiVersionMiddleware::class])->gr
             Route::get('my-forms/{assignmentId}/task', [MyFormsController::class, 'task']);
             // 1st evaluation: plain OpenAI chat-completions payload
             Route::post('chat/completions', [ChatController::class, 'completions'])
-                ->name('chat.completions');
+                ->name('chat.completions')
+                ->middleware(StreamGuardMiddleware::class);
 
             // Explicit data collection action; bypasses the LLM completion flow.
             Route::post('chat/collect', [ChatController::class, 'collectJobVisionData'])
@@ -346,6 +348,7 @@ Route::middleware(['api', 'apiVersion'])->prefix('v2')->group(function () {
     Route::middleware(['auth:sanctum'])->group(function () {
         Route::post('chat/completions', [ChatController::class, 'completions'])
             ->name('v2.chat.completions')
+            ->middleware(StreamGuardMiddleware::class)
             ->middleware('throttle:chat_completions');
 
         Route::post('chat/query', [ChatController::class, 'query'])

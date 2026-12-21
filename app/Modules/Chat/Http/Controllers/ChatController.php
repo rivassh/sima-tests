@@ -8,7 +8,6 @@ use App\Models\Candidate;
 use App\Models\JobPost;
 use App\Modules\Chat\Contracts\CollectionRegistryInterface;
 use App\Modules\Chat\Contracts\StructuredResponse;
-use App\Modules\Chat\Http\Middleware\StreamGuardMiddleware;
 use App\Modules\Chat\Models\ChatConversation;
 use App\Modules\Chat\Models\ChatError;
 use App\Modules\Chat\Models\ChatGuest;
@@ -52,6 +51,8 @@ class ChatController extends Controller
     protected ChatQueryService $chatService;
 
     protected JobVisionProgressTracker $progressTracker;
+
+    protected ?string $requestId = null;
 
     public function __construct(ChatQueryService $chatService)
     {
@@ -148,6 +149,8 @@ class ChatController extends Controller
             'tool_choice' => 'sometimes|in:auto,none,required',
         ]);
 
+        $this->requestId = $request->header('X-Request-ID') ?: (string) Str::uuid();
+
         $topicSlug = $validated['topic_slug'] ?? null;
 
         $conversationId = $validated['conversation_uuid'] ?? (isset($validated['conversation_id']) ? (string) $validated['conversation_id'] : null);
@@ -195,11 +198,6 @@ class ChatController extends Controller
         );
 
         if ($stream) {
-            // Layer 1+2: Guard — validate request + rate limit before streaming.
-            $guard = app(StreamGuardMiddleware::class);
-            $guard->validateRequest($request);
-            $guard->rateLimit($request);
-
             // Layer 5: Language detection — reject unsupported languages.
             $langDetector = app(LanguageDetector::class);
             $langError = $langDetector->enforce($request, ['persian', 'english', 'mixed']);
@@ -279,9 +277,11 @@ class ChatController extends Controller
                 return response()->stream(function () use ($guardedStream, $conversationId, $messageUuid, $validated) {
                     (new SseEventStream)->emit($guardedStream, function (\Throwable $e) use ($conversationId, $messageUuid, $validated): void {
                         Log::error('Chat stream failed mid-flight', [
+                            'request_id' => $this->requestId,
                             'conversation_id' => $conversationId,
                             'message_uuid' => $messageUuid,
                             'model' => $validated['model'] ?? 'youse',
+                            'exception' => $e::class,
                             'error' => $e->getMessage(),
                         ]);
 
@@ -294,12 +294,21 @@ class ChatController extends Controller
                         }
                     });
                 }, 200, [
-                    'Content-Type' => 'text/event-stream',
+                    'Content-Type' => 'text/event-stream; charset=utf-8',
                     'Cache-Control' => 'no-cache',
                     'Connection' => 'keep-alive',
                     'X-Accel-Buffering' => 'no',
+                    'X-Request-ID' => $this->requestId ?? '',
                 ]);
             } catch (\Throwable $e) {
+                Log::error('chat.stream_failed', [
+                    'request_id' => $this->requestId,
+                    'conversation_id' => $conversationId,
+                    'message_uuid' => $messageUuid,
+                    'model' => $validated['model'] ?? 'youse',
+                    'exception' => $e::class,
+                    'error' => $e->getMessage(),
+                ]);
                 $this->persistError($conversationId, $messageUuid, 'stream_error', $e->getMessage(), [
                     'model' => $validated['model'] ?? 'youse',
                 ]);
@@ -311,11 +320,6 @@ class ChatController extends Controller
         }
 
         if (! empty($resolvedTools)) {
-            // Layer 1+2: Guard — validate request + rate limit before streaming.
-            $guard = app(StreamGuardMiddleware::class);
-            $guard->validateRequest($request);
-            $guard->rateLimit($request);
-
             // Layer 5: Language detection — reject unsupported languages.
             $langDetector = app(LanguageDetector::class);
             $langError = $langDetector->enforce($request, ['persian', 'english', 'mixed']);
@@ -416,11 +420,6 @@ $response = $this->chatService->completeWithTools(
         // as the streaming and tools paths so the default non-streaming path is
         // not a bypass for rate limiting, language, moderation, circuit
         // breaking, or cost budgeting.
-        // Layer 1+2: Guard — validate request + rate limit.
-        $guard = app(StreamGuardMiddleware::class);
-        $guard->validateRequest($request);
-        $guard->rateLimit($request);
-
         // Layer 5: Language detection — reject unsupported languages.
         $langDetector = app(LanguageDetector::class);
         $langError = $langDetector->enforce($request, ['persian', 'english', 'mixed']);
@@ -853,16 +852,48 @@ $response = $this->chatService->complete(
     /**
      * Return a streamed SSE error response.
      */
-    protected function streamErrorResponse(array $data): StreamedResponse
+    protected function streamErrorResponse(mixed $data): StreamedResponse
     {
-        return response()->stream(function () use ($data) {
+        $payload = $this->normalizeErrorData($data);
+        $payload['request_id'] = $this->requestId;
+
+        Log::warning('chat.stream_error_response', [
+            'request_id' => $this->requestId,
+            'error' => $payload,
+        ]);
+
+        return response()->stream(function () use ($payload) {
             echo "event: error\n";
-            echo 'data: '.json_encode($data, JSON_UNESCAPED_UNICODE)."\n\n";
+            echo 'data: '.json_encode($payload, JSON_UNESCAPED_UNICODE)."\n\n";
+            echo "event: done\n";
+            echo 'data: '.json_encode(['message' => '[DONE]'])."\n\n";
         }, 200, [
-            'Content-Type' => 'text/event-stream',
+            'Content-Type' => 'text/event-stream; charset=utf-8',
             'Cache-Control' => 'no-cache',
             'X-Accel-Buffering' => 'no',
+            'X-Request-ID' => $this->requestId ?? '',
         ]);
+    }
+
+    private function normalizeErrorData(mixed $data): array
+    {
+        if (is_array($data)) {
+            return $data;
+        }
+
+        if (is_object($data)) {
+            $encoded = json_encode($data);
+
+            return json_decode($encoded === false ? '{}' : $encoded, true) ?? [];
+        }
+
+        if (is_string($data)) {
+            $decoded = json_decode($data, true);
+
+            return is_array($decoded) ? $decoded : ['message' => $data];
+        }
+
+        return ['message' => (string) $data];
     }
 
     /**
@@ -879,9 +910,10 @@ $response = $this->chatService->complete(
             echo "event: done\n";
             echo 'data: '.json_encode(['message' => '[DONE]'])."\n\n";
         }, 200, [
-            'Content-Type' => 'text/event-stream',
+            'Content-Type' => 'text/event-stream; charset=utf-8',
             'Cache-Control' => 'no-cache',
             'X-Accel-Buffering' => 'no',
+            'X-Request-ID' => $this->requestId ?? '',
         ]);
     }
 
@@ -1098,7 +1130,11 @@ $response = $this->chatService->complete(
             }
 
             $content = (string) $message['content'];
+            $content = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $content) ?? $content;
+
             if (mb_strlen($content) <= $limit) {
+                $message['content'] = $content;
+
                 return $message;
             }
 

@@ -143,3 +143,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     - [.kilo/plans/1794941257980-hr-kanban-jobboard-status-plan.md](.kilo/plans/1794941257980-hr-kanban-jobboard-status-plan.md) — job-board status columns/per-job board/profile/crawl completion.
     - [.kilo/plans/1794950411447-candidate-profile-per-job-kanban-plan.md](.kilo/plans/1794950411447-candidate-profile-per-job-kanban-plan.md) — candidate profile page + per-job kanban.
 
+
+### Fixed
+- **Chat completions TypeError 500 on special characters.** `streamErrorResponse()` accepted only `array` while call sites passed `JsonResponse::getData()` (a `stdClass`); it now accepts `mixed`, deep-normalizes objects to arrays, emits a well-formed `error`/`done` SSE pair, and includes `request_id`. Files: [ChatController.php](app/Modules/Chat/Http/Controllers/ChatController.php:856).
+- **Chat concurrency hard block.** `StreamGuardMiddleware` leaked per-user concurrency counters (no release) and aborted without `Retry-After`. It is now route middleware for the v1/v2 `/chat/completions` endpoints, releases slots in `terminate()` after the response/stream finishes, and returns `429` with `Retry-After: 60`. Files: [StreamGuardMiddleware.php](app/Modules/Chat/Http/Middleware/StreamGuardMiddleware.php:43), [routes/ui/api.php](routes/ui/api.php:262,347).
+- **SSE charset/request ID and control characters.** All SSE responses now use `text/event-stream; charset=utf-8` and echo `X-Request-ID`; stream errors are logged with the request ID; `sanitizeMessages()` strips control characters before truncation/empty filtering. Files: [ChatController.php](app/Modules/Chat/Http/Controllers/ChatController.php:856,1130).
