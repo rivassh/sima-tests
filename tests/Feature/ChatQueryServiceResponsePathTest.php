@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Modules\Chat\Contracts\ChatProviderInterface;
 use App\Modules\Chat\Contracts\ConversationRepositoryInterface;
 use App\Modules\Chat\Contracts\RagRetrieverInterface;
+use App\Modules\Chat\Contracts\StructuredResponse;
 use App\Modules\Chat\Models\ChatConversation;
 use App\Modules\Chat\Models\Prompt;
 use App\Modules\Chat\Repositories\PromptRepository;
@@ -20,6 +21,7 @@ use App\Modules\Chat\Services\TopicRegistry;
 use App\Modules\Chat\Tools\ToolRegistry;
 use Mockery;
 use Tests\TestCase;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 
 /**
  * Integration tests verifying stripMonologue() is applied at ALL 6 response paths:
@@ -32,6 +34,7 @@ use Tests\TestCase;
  */
 class ChatQueryServiceResponsePathTest extends TestCase
 {
+    use RefreshDatabase;
     protected ChatProviderInterface $mockProvider;
 
     protected ConversationRepositoryInterface $mockRepo;
@@ -518,6 +521,117 @@ class ChatQueryServiceResponsePathTest extends TestCase
         $this->assertEquals('success', $data['status']);
         $this->assertArrayHasKey('links', $data['data']);
         $this->assertEquals([['url' => '/chat/jobs/3', 'internal' => true, 'label' => 'Job 3']], $data['data']['links']);
+    }
+
+    public function test_format_response_emits_contract_valid_structured_payload(): void
+    {
+        $reflection = new \ReflectionClass($this->service);
+        $method = $reflection->getMethod('formatResponse');
+        $method->setAccessible(true);
+
+        $sources = ['collection' => 'jobvision-chat', 'chunks' => 2];
+        $links = [['url' => '/chat/jobs/1', 'internal' => true, 'label' => 'Job 1']];
+
+        $response = $method->invoke(
+            $this->service,
+            $this->cotResponse("Executive intro.\n\n## Skills\n\n- FEA"),
+            'test-model',
+            1,
+            [],
+            null,
+            $sources,
+            $links,
+        );
+
+        $this->assertEquals(200, $response->getStatusCode());
+        $data = json_decode($response->getContent(), true);
+        $structured = $data['data']['structured'] ?? null;
+
+        $this->assertIsArray($structured, 'formatResponse must emit a structured payload');
+        $this->assertSame([], StructuredResponse::validate($structured));
+        $this->assertSame('Executive intro.', $structured['summary']);
+        $this->assertSame('Skills', $structured['sections'][0]['title']);
+        // Sources are normalized to a JSON array (associative keys are dropped
+        // by StructuredResponse::fromFinalAnswer()).
+        $this->assertSame(array_values($sources), $structured['sources']);
+        $this->assertSame($links, $structured['links']);
+    }
+
+    public function test_complete_with_tools_streaming_emits_contract_valid_structured_payload(): void
+    {
+        $this->mockProvider->expects($this->once())
+            ->method('completeWithTools')
+            ->willReturn($this->cotResponse("Executive intro.\n\n## Skills\n\n- FEA"));
+
+        $generator = $this->service->completeWithToolsStreaming(
+            messages: [['role' => 'user', 'content' => 'test']],
+            model: 'test-model',
+            temperature: 0.3,
+            maxTokens: null,
+            tools: [],
+            maxToolRounds: 5,
+            conversationId: null,
+            userId: 'test-user'
+        );
+
+        $events = iterator_to_array($generator);
+        $assistantEvent = null;
+        foreach ($events as $event) {
+            if ($event['event'] === 'assistant_message') {
+                $assistantEvent = $event;
+            }
+        }
+
+        $this->assertNotNull($assistantEvent, 'assistant_message event must be emitted');
+        $structured = $assistantEvent['data']['structured'] ?? null;
+
+        $this->assertIsArray($structured, 'streaming assistant_message must carry a structured payload');
+        $this->assertSame([], StructuredResponse::validate($structured));
+        $this->assertSame('Executive intro.', $structured['summary']);
+        $this->assertSame('Skills', $structured['sections'][0]['title']);
+    }
+
+    public function test_complete_stream_emits_contract_valid_structured_payload(): void
+    {
+        // The default mock `complete` is reserved by setUp() for the intent
+        // classifier; build a dedicated provider for the answer path.
+        $provider = $this->createMock(ChatProviderInterface::class);
+        $provider->method('complete')
+            ->willReturn($this->cotResponse("Executive intro.\n\n## Skills\n\n- FEA"));
+
+        $service = new ChatQueryService(
+            $provider,
+            new IntentParser,
+            new LLMClassifier($provider, new PromptRepository(300), new IntentParser, $this->domainRegistry),
+            new PromptBuilder($this->createMock(RagRetrieverInterface::class)),
+            $this->createMock(RagRetrieverInterface::class),
+            $this->history,
+            $this->toolRegistry,
+            $this->topicRegistry,
+            $this->domainRegistry
+        );
+
+        $generator = $service->completeStream(
+            messages: [['role' => 'user', 'content' => 'test']],
+            model: 'test-model',
+            temperature: 0.3,
+            maxTokens: null
+        );
+
+        $events = iterator_to_array($generator);
+        $assistantEvent = null;
+        foreach ($events as $event) {
+            if ($event['event'] === 'assistant_message') {
+                $assistantEvent = $event;
+            }
+        }
+
+        $this->assertNotNull($assistantEvent, 'assistant_message event must be emitted');
+        $structured = $assistantEvent['data']['structured'] ?? null;
+
+        $this->assertIsArray($structured, 'completeStream assistant_message must carry a structured payload');
+        $this->assertSame([], StructuredResponse::validate($structured));
+        $this->assertSame('Executive intro.', $structured['summary']);
     }
 
     public function test_complete_with_tools_streaming_emits_thinking_when_verbose(): void

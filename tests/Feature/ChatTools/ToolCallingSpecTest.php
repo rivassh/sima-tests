@@ -19,15 +19,18 @@ use App\Modules\Chat\Services\IntentParser;
 use App\Modules\Chat\Services\LLMClassifier;
 use App\Modules\Chat\Services\PromptBuilder;
 use App\Modules\Chat\Services\TopicRegistry;
+use App\Modules\Chat\Tools\CandidatesTool;
 use App\Modules\Chat\Tools\InfrastructureException;
 use App\Modules\Chat\Tools\ProviderRequestException;
 use App\Modules\Chat\Tools\ToolRegistry;
 use App\Modules\Chat\Tools\UnknownToolException;
 use Mockery;
 use Tests\TestCase;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 
 class ToolCallingSpecTest extends TestCase
 {
+    use RefreshDatabase;
     protected function setUp(): void
     {
         parent::setUp();
@@ -135,6 +138,32 @@ class ToolCallingSpecTest extends TestCase
 
         $this->expectException(UnknownToolException::class);
         $registry->call('calculate_vat', []);
+    }
+
+    public function test_candidates_arguments_are_sanitized_before_schema_validation(): void
+    {
+        $registry = new ToolRegistry;
+        $registry->registerTool(new CandidatesTool);
+
+        $sanitize = (new \ReflectionClass($registry))->getMethod('filterCandidatesArguments');
+        $filtered = $sanitize->invoke($registry, [
+            'job_requirements' => [
+                ['skill' => 'PHP', 'email' => 'a@b.c', 'weight' => 2],
+                'Laravel',
+                ['phone' => '0912'],
+            ],
+            'limit' => '5',
+            'unexpected' => true,
+        ]);
+
+        $this->assertSame([
+            'job_requirements' => [
+                ['skill' => 'PHP', 'weight' => 2],
+                ['skill' => 'Laravel'],
+            ],
+            'limit' => '5',
+        ], $filtered);
+        $this->assertSame([], $registry->validateArguments('candidates', $filtered));
     }
 
     public function test_callable_tool_can_be_registered_without_touching_orchestrator(): void

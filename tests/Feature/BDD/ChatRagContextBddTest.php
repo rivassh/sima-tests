@@ -5,11 +5,10 @@ declare(strict_types=1);
 namespace Tests\Feature\BDD;
 
 use App\Models\JobPost;
-use App\Models\User;
 use Illuminate\Support\Facades\Http;
-use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 
 /**
  * BDD Feature: Auto-Grounded RAG Context
@@ -22,11 +21,10 @@ use Tests\TestCase;
  */
 class ChatRagContextBddTest extends TestCase
 {
+    use RefreshDatabase;
     protected function setUp(): void
     {
         parent::setUp();
-
-        Sanctum::actingAs(User::factory()->create());
 
         JobPost::create([
             'external_id' => '9001',
@@ -64,19 +62,7 @@ class ChatRagContextBddTest extends TestCase
 
         Http::fake([
             '*' => function ($request) use (&$captured) {
-                $data = $request->data() ?? [];
-                $messages = $data['messages'] ?? [];
-                // Skip classifier requests (they contain "intent classifier" in system prompt)
-                $isClassifier = false;
-                foreach ($messages as $msg) {
-                    if (isset($msg['content']) && str_contains($msg['content'], 'intent classifier')) {
-                        $isClassifier = true;
-                        break;
-                    }
-                }
-                if (! $isClassifier) {
-                    $captured[] = $messages;
-                }
+                $captured[] = $request->data()['messages'] ?? [];
                 return Http::response($this->llmReply(), 200);
             },
         ]);
@@ -104,19 +90,7 @@ class ChatRagContextBddTest extends TestCase
 
         Http::fake([
             '*' => function ($request) use (&$captured) {
-                $data = $request->data() ?? [];
-                $messages = $data['messages'] ?? [];
-                // Skip classifier requests
-                $isClassifier = false;
-                foreach ($messages as $msg) {
-                    if (isset($msg['content']) && str_contains($msg['content'], 'intent classifier')) {
-                        $isClassifier = true;
-                        break;
-                    }
-                }
-                if (! $isClassifier) {
-                    $captured[] = $messages;
-                }
+                $captured[] = $request->data()['messages'] ?? [];
                 return Http::response($this->llmReply(), 200);
             },
         ]);
@@ -142,19 +116,7 @@ class ChatRagContextBddTest extends TestCase
 
         Http::fake([
             '*' => function ($request) use (&$captured) {
-                $data = $request->data() ?? [];
-                $messages = $data['messages'] ?? [];
-                // Skip classifier requests
-                $isClassifier = false;
-                foreach ($messages as $msg) {
-                    if (isset($msg['content']) && str_contains($msg['content'], 'intent classifier')) {
-                        $isClassifier = true;
-                        break;
-                    }
-                }
-                if (! $isClassifier) {
-                    $captured[] = $messages;
-                }
+                $captured[] = $request->data()['messages'] ?? [];
                 return Http::response($this->llmReply(), 200);
             },
         ]);
@@ -183,19 +145,7 @@ class ChatRagContextBddTest extends TestCase
 
         Http::fake([
             '*' => function ($request) use (&$captured) {
-                $data = $request->data() ?? [];
-                $messages = $data['messages'] ?? [];
-                // Skip classifier requests
-                $isClassifier = false;
-                foreach ($messages as $msg) {
-                    if (isset($msg['content']) && str_contains($msg['content'], 'intent classifier')) {
-                        $isClassifier = true;
-                        break;
-                    }
-                }
-                if (! $isClassifier) {
-                    $captured[] = $messages;
-                }
+                $captured[] = $request->data()['messages'] ?? [];
                 return Http::response($this->llmReply(), 200);
             },
         ]);

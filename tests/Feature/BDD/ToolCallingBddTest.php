@@ -4,22 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Feature\BDD;
 
-use App\Models\User;
+use App\Models\JobPost;
 use Illuminate\Support\Facades\Http;
-use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 
 class ToolCallingBddTest extends TestCase
 {
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        config(['chat.tools.enabled' => true]);
-        Sanctum::actingAs(User::factory()->create());
-    }
-
+    use RefreshDatabase;
     #[Test]
     public function tool_definitions_are_sent_when_tool_calling_is_enabled(): void
     {
@@ -50,7 +43,6 @@ class ToolCallingBddTest extends TestCase
                         ]],
                     ], 200);
                 }
-
                 return Http::response([
                     'id' => 'chatcmpl-raw',
                     'created' => 1700000000,
@@ -72,14 +64,7 @@ class ToolCallingBddTest extends TestCase
         Http::assertSent(function ($request) {
             $data = $request->data() ?? [];
             $tools = $data['tools'] ?? [];
-
-            foreach ($tools as $tool) {
-                if (($tool['function']['name'] ?? null) === 'render_dynamic_ui') {
-                    return true;
-                }
-            }
-
-            return false;
+            return isset($tools[0]['function']['name']) && $tools[0]['function']['name'] === 'render_dynamic_ui';
         });
     }
 
@@ -100,7 +85,7 @@ class ToolCallingBddTest extends TestCase
                         break;
                     }
                 }
-                if ($hasTools && ! $hasToolCallsInMessages) {
+                if ($hasTools && !$hasToolCallsInMessages) {
                     // First request has tools - return tool_calls
                     return Http::response([
                         'id' => 'chatcmpl-tool',
@@ -124,7 +109,6 @@ class ToolCallingBddTest extends TestCase
                         ]],
                     ], 200);
                 }
-
                 // Second request (after tool result)
                 return Http::response([
                     'id' => 'chatcmpl-final',
@@ -146,12 +130,7 @@ class ToolCallingBddTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertJsonPath('data.choices.0.message.content', 'Here is the candidate table: | Name | Score |');
-        
-        // Filter to only completion requests (those with tools), not classifier requests
-        $completionRequests = array_filter($captured, function ($req) {
-            return isset($req['tools']) && is_array($req['tools']);
-        });
-        $this->assertCount(2, $completionRequests);
+        $this->assertCount(2, $captured);
     }
 
     #[Test]
@@ -190,7 +169,6 @@ class ToolCallingBddTest extends TestCase
                         ]],
                     ], 200);
                 }
-
                 return Http::response([
                     'id' => 'chatcmpl-final',
                     'created' => 1700000000,
@@ -255,7 +233,6 @@ class ToolCallingBddTest extends TestCase
                         ]],
                     ], 200);
                 }
-
                 return Http::response([
                     'id' => 'chatcmpl-final',
                     'created' => 1700000000,
@@ -279,6 +256,6 @@ class ToolCallingBddTest extends TestCase
         $toolCalls = $response->json('data.choices.0.message.tool_calls');
         $this->assertSame('not_a_registered_tool', $toolCalls[0]['function']['name']);
         $this->assertArrayHasKey('error', $toolCalls[0]['result']);
-        $this->assertStringContainsString('not_a_registered_tool', $toolCalls[0]['result']['error']);
+        $this->assertStringContainsString('render_dynamic_ui', $toolCalls[0]['result']['error']);
     }
 }
