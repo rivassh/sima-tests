@@ -6,6 +6,7 @@ namespace Tests\Feature\BDD;
 
 use App\Models\Candidate;
 use App\Models\JobPost;
+use App\Services\Talent\Crawlers\JobVisionApiClient;
 use App\Services\Talent\Crawlers\JobVisionApplicationCrawler;
 use App\Services\Talent\Crawlers\JobVisionCollectionService;
 use Illuminate\Support\Facades\Cache;
@@ -250,5 +251,104 @@ class JobVisionCrawlerBddTest extends TestCase
 
         $this->assertFalse($result['success']);
         $this->assertStringContainsString('not found', $result['error']);
+    }
+
+    #[Test]
+    public function application_crawler_incremental_skips_stored_applications(): void
+    {
+        $jobPost = JobPost::create([
+            'external_id' => '4211',
+            'source' => 'jobvision',
+            'title' => 'Senior Mechanical Engineer',
+            'company' => 'Kroobi Company',
+            'location' => 'Tehran',
+            'status' => 'closed',
+        ]);
+
+        Candidate::create([
+            'id' => 'candidate-7777',
+            'external_id' => '7777',
+            'source' => 'jobvision',
+            'job_post_id' => $jobPost->id,
+            'full_name' => 'Existing Mehran',
+            'status' => Candidate::STATUS_APPLIED,
+        ]);
+        Candidate::create([
+            'id' => 'candidate-7778',
+            'external_id' => '7778',
+            'source' => 'jobvision',
+            'job_post_id' => $jobPost->id,
+            'full_name' => 'Existing Sara',
+            'status' => Candidate::STATUS_APPLIED,
+        ]);
+
+        // Stub the API client so all applications are already stored; the
+        // summary endpoint should never be called.
+        $api = $this->createMock(JobVisionApiClient::class);
+        $api->method('getFilteredApplicationIds')->willReturn([7777, 7778]);
+        $api->expects($this->never())->method('getListOfApplicationsSummary');
+
+        $this->app->instance(JobVisionApiClient::class, $api);
+
+        $result = app(JobVisionApplicationCrawler::class)->crawlNewApplications(4211);
+
+        $this->assertTrue($result['success']);
+        $this->assertSame(0, $result['count']);
+        $this->assertSame(2, Candidate::where('source', 'jobvision')->count());
+    }
+
+    #[Test]
+    public function application_crawler_incremental_crawls_only_new_applications(): void
+    {
+        $jobPost = JobPost::create([
+            'external_id' => '4211',
+            'source' => 'jobvision',
+            'title' => 'Senior Mechanical Engineer',
+            'company' => 'Kroobi Company',
+            'location' => 'Tehran',
+            'status' => 'closed',
+        ]);
+
+        Candidate::create([
+            'id' => 'candidate-7777',
+            'external_id' => '7777',
+            'source' => 'jobvision',
+            'job_post_id' => $jobPost->id,
+            'full_name' => 'Existing Mehran',
+            'status' => Candidate::STATUS_APPLIED,
+        ]);
+
+        $newApplicationPayload = [
+            'isSuccess' => true,
+            'data' => ['listOfApplicationSummaries' => [
+                [
+                    'applicationId' => 7778,
+                    'personalInfo' => ['fullName' => 'Sara Hosseini'],
+                    'skills' => ['Azure', 'CI/CD'],
+                    'workHistory' => [],
+                    'educationHistory' => [],
+                    'publicProfiles' => [],
+                    'resumeText' => '',
+                ],
+            ]],
+        ];
+
+        $api = $this->createMock(JobVisionApiClient::class);
+        $api->method('getFilteredApplicationIds')->willReturn([7777, 7778]);
+        $api->method('getListOfApplicationsSummary')->willReturn([$newApplicationPayload['data']['listOfApplicationSummaries'][0]]);
+
+        $this->app->instance(JobVisionApiClient::class, $api);
+
+        $result = app(JobVisionApplicationCrawler::class)->crawlNewApplications(4211);
+
+        $this->assertTrue($result['success']);
+        $this->assertSame(1, $result['count']);
+
+        $this->assertDatabaseHas('candidates', [
+            'external_id' => '7778',
+            'source' => 'jobvision',
+            'full_name' => 'Sara Hosseini',
+        ]);
+        $this->assertSame(2, Candidate::where('source', 'jobvision')->count());
     }
 }
