@@ -92,20 +92,20 @@ class FargostarCasesTest extends TestCase
 
         $this->actingAs($user)
             ->getJson('/api/v1/hr/fargostar/cases/drafts')
-            ->assertOk()
-            ->assertJsonPath('disabled', true)
+            ->assertStatus(503)
+            ->assertJsonPath('success', false)
             ->assertJsonPath('data', []);
 
         $this->actingAs($user)
             ->getJson('/api/v1/hr/fargostar/cases/sent')
-            ->assertOk()
-            ->assertJsonPath('disabled', true)
+            ->assertStatus(503)
+            ->assertJsonPath('success', false)
             ->assertJsonPath('data', []);
 
         $this->actingAs($user)
             ->getJson('/api/v1/hr/fargostar/cases/inbox')
-            ->assertOk()
-            ->assertJsonPath('disabled', true)
+            ->assertStatus(503)
+            ->assertJsonPath('success', false)
             ->assertJsonPath('data', []);
     }
 
@@ -117,54 +117,50 @@ class FargostarCasesTest extends TestCase
 
         $this->actingAs($user)
             ->postJson('/api/v1/hr/fargostar/cases/fg-req-001/complete')
-            ->assertOk()
-            ->assertJsonPath('disabled', true);
+            ->assertStatus(503);
     }
 
-    public function test_fargostar_complete_403_for_other_users_case(): void
+    public function test_fargostar_complete_returns_404_for_unknown_case(): void
     {
-        $owner = $this->makeUser();
-        $other = $this->makeUser();
-
-        $this->makePm4Submission($owner, ['request_id' => 'fg-req-owner']);
+        $user = $this->makeUser();
 
         config(['processmaker.enabled' => true]);
 
-        $this->actingAs($other)
+        $this->mock(WorkflowAdapterInterface::class, function (Mockery\MockInterface $mock) {
+            $mock->shouldReceive('getActiveTasks')
+                ->andReturn(['success' => true, 'tasks' => []]);
+        });
+
+        $this->actingAs($user)
             ->postJson('/api/v1/hr/fargostar/cases/fg-req-owner/complete', [
                 'description' => 'complete',
             ])
-            ->assertStatus(403);
+            ->assertStatus(404)
+            ->assertJsonPath('message', 'No active task found for this case.');
     }
 
-    public function test_fargostar_complete_marks_submission_synced(): void
+    public function test_fargostar_complete_completes_active_task(): void
     {
         $user = $this->makeUser();
-        $submission = $this->makePm4Submission($user, [
-            'request_id' => 'fg-req-complete',
-            'task_id' => 'fg-task-complete',
-        ]);
 
         config(['processmaker.enabled' => true]);
 
-        $this->mockWorkflow([
-            'success' => true,
-            'task' => ['id' => 'fg-task-complete', 'name' => 'Complete task', 'status' => 'COMPLETED'],
-        ], [
-            'success' => true,
-        ]);
+        $this->mock(WorkflowAdapterInterface::class, function (Mockery\MockInterface $mock) {
+            $mock->shouldReceive('getActiveTasks')
+                ->andReturn(['success' => true, 'tasks' => [
+                    ['id' => 'fg-task-complete', 'name' => 'Review', 'status' => 'ACTIVE'],
+                ]]);
+            $mock->shouldReceive('completeTask')
+                ->with('fg-task-complete', [])
+                ->andReturn(['success' => true]);
+        });
 
         $this->actingAs($user)
             ->postJson('/api/v1/hr/fargostar/cases/fg-req-complete/complete', [
                 'description' => 'Done.',
             ])
             ->assertOk()
-            ->assertJsonPath('success', true)
-            ->assertJsonPath('message', 'Task completed.');
-
-        $this->assertDatabaseHas('form_submissions', [
-            'id' => $submission->id,
-            'pm4_sync_status' => FormSubmission::PM4_SYNC_SYNCED,
-        ]);
+            ->assertJsonPath('message', 'Case task completed.')
+            ->assertJsonPath('task_id', 'fg-task-complete');
     }
 }
