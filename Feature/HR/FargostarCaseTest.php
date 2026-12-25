@@ -73,6 +73,11 @@ class FargostarCaseTest extends TestCase
 
     public function test_list_filters_by_fargostar_process_ids(): void
     {
+        config([
+            'processmaker.process_ids.fargostar_case.process_id' => '2',
+            'processmaker.process_ids.fargostar_case.label' => 'فراگستر - پرونده',
+        ]);
+
         $user = $this->makeUser();
 
         $this->mockWorkflow([
@@ -107,6 +112,11 @@ class FargostarCaseTest extends TestCase
 
     public function test_list_filters_by_user_for_drafts_and_sent(): void
     {
+        config([
+            'processmaker.process_ids.fargostar_case.process_id' => '2',
+            'processmaker.process_ids.fargostar_case.label' => 'فراگستر - پرونده',
+        ]);
+
         $user = $this->makeUser();
         $otherUser = $this->makeUser();
 
